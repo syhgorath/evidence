@@ -61,7 +61,7 @@ Bitti: KeyLab'da kısayol → bulgu evidence'ta, bağlamda ekran + sürüm + son
 ## 5. Dağıtım
 
 - [x] Sürümleme ve `CHANGELOG.md`.
-- [ ] GitHub Actions ile sürüm: etiket → macOS'ta `Evidence.app` zip + CGO'suz CLI ikilileri, SHA256 ve imza.
+- [x] Sürüm betiği (`scripts/release.sh`): `Evidence.app` zip + CGO'suz CLI ikilileri + SHA256, etiket ve Release. Kalan: GitHub Actions'ta otomatik derleme, imzalı özet.
 - [ ] Uygulama içi güncelleme (KeyLab'daki imzalı güncelleme akışı örnek alınır; kendiliğinden ağa çıkmaz).
 - [ ] Homebrew cask/formülü.
 - [ ] Apple Developer ID ve noter onayı (ücretli; karar bakımcıda).

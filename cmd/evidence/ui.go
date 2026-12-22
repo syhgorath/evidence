@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"evidence"
 	"evidence/internal/capture"
 	"evidence/internal/store"
 	"evidence/internal/web"
@@ -40,7 +41,7 @@ func runUI(browser, noOpen bool, out io.Writer) error {
 		return err
 	}
 	srv := web.New(st)
-	srv.Version = version
+	srv.Version = evidence.Build().String()
 	ln, url, err := srv.Listen()
 	if err != nil {
 		return err

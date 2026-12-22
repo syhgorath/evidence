@@ -70,7 +70,13 @@ Uyumluluk kuralları:
 - Alan silmek, adını ya da anlamını değiştirmek biçimi artırır ve `Open` içinde taşıma gerektirir.
 - MCP araç adları ve zorunlu parametreleri kararlı API'dir; değişiklik yeni araç adıyla yapılır, eskisi bir sürüm boyunca kalır.
 
-Sürüm çıkarma: `VERSION`'ı artır, `CHANGELOG.md`'de `[Unreleased]` içeriğini yeni başlığa taşı, PR → CI yeşil → `main`. (Otomatik sürüm iş akışı yol haritasında.)
+`evidence version` ve arayüz, Go'nun derlemeye gömdüğü VCS bilgisinden commit'i de gösterir: `0.2.0 (47ac120)`;
+commit'lenmemiş değişiklikle derlenmişse bu da yazılır. Böylece açık uygulamanın ya da MCP ikilisinin hangi koddan
+derlendiği tek bakışta görülür.
+
+Sürüm çıkarma: `VERSION`'ı artır, `CHANGELOG.md`'de `[Unreleased]` içeriğini yeni başlığa taşı, commit → `main`'e it →
+CI yeşil → `scripts/release.sh --dry-run` (denetler ve derler, yayınlamaz) → `scripts/release.sh` (onay → `vX.Y.Z`
+etiketi → GitHub Release: `Evidence-X.Y.Z-macos.zip`, CGO'suz CLI ikilileri, `SHA256SUMS`; yüklenenler indirilip doğrulanır).
 
 ## Güvenlik
 

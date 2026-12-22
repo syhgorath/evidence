@@ -5,12 +5,16 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 
 ## [Unreleased]
 
+## [0.2.0] - 22-12-2026
+
 ### Eklendi
 - **Global kısayol** (varsayılan ⌃⌥E): uygulama arka plandayken bölge seçimi → pencere öne gelir, yeni bulgu formu görselle açılır. Ayar: `EVIDENCE_HOTKEY` ya da depo kökündeki `config.json` (`{"hotkey": "cmd+shift+e"}`), `off` kapatır. Kenar çubuğunda kısayol ve sürüm gösterilir; kısayol kaydedilemezse nedeni yazar.
 - **Kalıcı imza:** `scripts/setup-signing.sh` kendinden imzalı kod imzalama sertifikası üretir; `build-app.sh` varsa onunla imzalar, ekran kaydı izni derlemeler arasında kalır.
 - Sürüm tek kaynaktan: kökteki `VERSION` ikiliye gömülür; `CHANGELOG` başlığı testle denetlenir.
 - Depo biçim sürümü (`store.json`): daha yeni biçimli depo eski sürümle açılmaz.
 - `docs/architecture.md`: bileşenler, veri, durum makinesi, sürümleme ve güvenlik.
+- `evidence version` ve arayüzdeki sürüm satırı derlendiği commit'i de gösterir (`0.2.0 (47ac120)`; commit'lenmemiş değişiklikle derlenmişse belirtir).
+- `scripts/release.sh`: denetimler (main, temiz ağaç, origin ile eşit, CHANGELOG başlığı, CI yeşil) → `Evidence.app` zip + CGO'suz CLI ikilileri + `SHA256SUMS` → onay → etiket → GitHub Release → yüklenenleri doğrulama; `--dry-run` hiçbir şey yayınlamaz.
 - Uygulama simgesi (`assets/icon.png`, `scripts/make-icon.swift` ile CoreGraphics'te çizilir); `.app` paketinde ve arayüzde.
 
 - **Menü çubuğu simgesi:** "Bulgu yakala", "Evidence'ı aç", onay bekleyen/aktif sayıları ve "Çık"; onay bekleyen varsa sayısı simgenin yanında. Pencereyi kapatmak (kırmızı düğme, ⌘W) artık uygulamadan çıkmaz: pencere gizlenir, Dock simgesi kalkar, kısayol çalışmaya devam eder. Çıkış: ⌘Q ya da menüden "Çık".

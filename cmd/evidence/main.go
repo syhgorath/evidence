@@ -120,7 +120,7 @@ func run(args []string, out, errw io.Writer) error {
 		fmt.Fprint(out, usage)
 		return nil
 	case "version", "-v", "--version":
-		fmt.Fprintln(out, "evidence", version)
+		fmt.Fprintln(out, "evidence", evidence.Build())
 		return nil
 
 	case "init":
