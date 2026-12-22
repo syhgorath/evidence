@@ -48,6 +48,14 @@ Bitti: arka plandaki başka bir uygulamadayken kısayol → bölge → başlık 
 
 Bitti: yeni bir repoda `evidence link` → yeni Claude oturumu → "bulgulara bak" ek ayar gerekmeden çalışıyor.
 
+## 3.5 X-ray (dışarıdan) — tamamlandı
+
+- [x] Yerel bölge seçici (koordinatlı yakalama, pencere seçimi).
+- [x] Erişilebilirlik ağacından bölgedeki öğeler; uygulama, pencere, sayfa adresi.
+- [x] OCR (Vision).
+- [x] Maskeleme, kaydetmeden önce önizleme ve parça seçimi; MCP/Markdown özeti.
+- Kalan: görsel dosyası için renk/boyut bilgisi; Chrome'da DOM kimliklerinin gerçek ortamda denenmesi.
+
 ## 4. Adaptörler (uygulamanın içinden kayıt + otomatik bağlam)
 
 Amaç: Jam/Shake benzeri — kayıt uygulamanın içinden açılır, AI'ın işine yarayan bağlam kendiliğinden eklenir.

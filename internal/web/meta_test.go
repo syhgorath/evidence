@@ -58,3 +58,37 @@ func TestArchiveExportPriorityAPI(t *testing.T) {
 		t.Fatalf("arşivden çıkar: %d %s", r.StatusCode, b)
 	}
 }
+
+func TestCreateWithXRayAndAccessibility(t *testing.T) {
+	e := setup(t)
+	xr := `{"source":"macos","app":{"name":"Safari"},"url":"http://x/?t=a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8",` +
+		`"elements":[{"role":"AXTextField","subrole":"AXSecureTextField","value":"gizli"},{"role":"AXButton","title":"Kaydet","dom_id":"save"}],"text":["Sunucular"]}`
+	body, ct := multipartBody(t, map[string]string{"project": "k", "title": "x-ray'li", "xray": xr}, nil)
+	r, b := e.do(t, "POST", "/api/findings", body, ct)
+	if r.StatusCode != 201 {
+		t.Fatalf("oluştur: %d %s", r.StatusCode, b)
+	}
+	f, _ := e.srv.Store.Get("k", 1)
+	if f.XRay == nil || f.XRay.App.Name != "Safari" || f.XRay.Elements[0].Value != "" || !strings.Contains(f.XRay.URL, "t=•••") {
+		t.Fatalf("x-ray temizlenmeli: %+v", f.XRay)
+	}
+	body, ct = multipartBody(t, map[string]string{"project": "k", "title": "y", "xray": "{bozuk"}, nil)
+	if r, _ = e.do(t, "POST", "/api/findings", body, ct); r.StatusCode != 400 {
+		t.Fatalf("bozuk x-ray: %d", r.StatusCode)
+	}
+	if _, b = e.do(t, "GET", "/api/permission", nil, ""); !bytes.Contains(b, []byte(`"accessibility":"unknown"`)) {
+		t.Fatalf("izin: %s", b)
+	}
+	asked := 0
+	e.srv.AccessibilityStatus = func() string { return "denied" }
+	e.srv.RequestAccessibility = func() { asked++ }
+	e.srv.RequestPermission = func() { t.Fatal("ekran izni istenmemeli") }
+	if r, b = e.do(t, "POST", "/api/permission/request?kind=accessibility", nil, ""); r.StatusCode != 200 || asked != 1 || !bytes.Contains(b, []byte(`"accessibility":"denied"`)) {
+		t.Fatalf("erişilebilirlik isteği: %d %d %s", r.StatusCode, asked, b)
+	}
+	// pencereli modda snap bekleyen yakalama döner
+	e.srv.CaptureX = func() ([]byte, *store.XRay, error) { return pngBytes(t), &store.XRay{Window: "W"}, nil }
+	if r, b = e.do(t, "POST", "/api/snap", nil, ""); r.StatusCode != 200 || !bytes.Contains(b, []byte(`"pending"`)) {
+		t.Fatalf("snap: %d %s", r.StatusCode, b)
+	}
+}

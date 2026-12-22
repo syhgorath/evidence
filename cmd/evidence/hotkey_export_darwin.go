@@ -14,3 +14,8 @@ func evidenceHotkeyFired() {
 func evidenceMenuCapture() {
 	go fireMenuCapture()
 }
+
+//export evidenceSelectionDone
+func evidenceSelectionDone(ok C.int, x, y, w, h C.double) {
+	go selectionDone(ok == 1, float64(x), float64(y), float64(w), float64(h))
+}

@@ -1,7 +1,8 @@
 // Kısayol, sürüm ve izin bilgisi; Go pencere katmanının çağırdığı window.evidence* kancaları.
 
 import { $, api, el, state, toast } from './core.js';
-import { addShot, openNew } from './newform.js';
+import { addShot, openNew, takePending } from './newform.js';
+import { setXRay } from './xray.js';
 
 /* ---------- kısayol, sürüm, izin ---------- */
 
@@ -40,9 +41,10 @@ window.evidenceNeedPermission = async () => {
 // opts: { app: ön plandaki uygulama, returnAfter: pencere gizliydi → kayıttan sonra yeniden gizlen }
 window.evidenceQuickCapture = async (id, opts = {}) => {
   try {
-    const blob = await api('/api/pending?id=' + encodeURIComponent(id), { method: 'POST' });
+    const { blob, xray } = await takePending(id);
     if (!$('#dlg-new').open) openNew({ quick: true, ...opts });
     addShot(blob);
+    setXRay(xray);
     $('#form-new').title.focus();
   } catch (e) { toast(e.message, true); }
 };

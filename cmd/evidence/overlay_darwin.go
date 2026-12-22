@@ -1,0 +1,205 @@
+//go:build webview && darwin
+
+package main
+
+// Yerel bölge seçici: her ekrana yarı saydam bir katman açar; sürükleyerek bölge seçilir, tek tıklama
+// tıklanan pencereyi seçer, Esc iptal eder. Seçim sırasında Evidence'ın kendi pencereleri gizlenir.
+// Sonuç ekran koordinatıdır (nokta, ana ekranın sol üst köşesi başlangıç) — screencapture -R ve erişilebilirlik
+// sorgusu aynı koordinatları kullanır. //export'lu geri çağırma hotkey_export_darwin.go'dadır.
+
+/*
+#cgo CFLAGS: -x objective-c
+#cgo LDFLAGS: -framework Cocoa -framework CoreGraphics
+#import <Cocoa/Cocoa.h>
+#import <CoreGraphics/CoreGraphics.h>
+#include <unistd.h>
+
+extern void evidenceSelectionDone(int ok, double x, double y, double w, double h);
+
+static NSMutableArray *evidenceOverlays = nil;
+static NSMutableArray *evidenceHiddenWindows = nil;
+
+// Cocoa global (sol alt) → Quartz global (sol üst, ana ekrana göre).
+static NSPoint evidenceToQuartz(NSPoint p) {
+	CGFloat h = [[NSScreen screens][0] frame].size.height;
+	return NSMakePoint(p.x, h - p.y);
+}
+
+// evidenceWindowAt: Quartz noktasındaki en öndeki (kendi süreç dışı, katman 0) pencerenin sınırları.
+static NSRect evidenceWindowAt(NSPoint q) {
+	NSRect found = NSZeroRect;
+	CFArrayRef list = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID);
+	if (list == NULL) return found;
+	for (NSDictionary *w in (__bridge NSArray *)list) {
+		if ([w[(id)kCGWindowOwnerPID] intValue] == getpid() || [w[(id)kCGWindowLayer] intValue] != 0) continue;
+		CGRect r;
+		if (!CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)w[(id)kCGWindowBounds], &r)) continue;
+		if (CGRectContainsPoint(r, NSPointToCGPoint(q))) { found = NSRectFromCGRect(r); break; }
+	}
+	CFRelease(list);
+	return found;
+}
+
+static void evidenceFinishSelection(int ok, NSRect quartz) {
+	for (NSWindow *w in evidenceOverlays) [w orderOut:nil];
+	[evidenceOverlays removeAllObjects];
+	evidenceSelectionDone(ok, quartz.origin.x, quartz.origin.y, quartz.size.width, quartz.size.height);
+}
+
+@interface EvidenceSelectView : NSView
+@property NSPoint start;
+@property NSPoint current;
+@property BOOL dragging;
+@end
+
+@implementation EvidenceSelectView
+- (BOOL)acceptsFirstResponder { return YES; }
+- (BOOL)acceptsFirstMouse:(NSEvent *)e { return YES; }
+- (void)resetCursorRects { [self addCursorRect:self.bounds cursor:[NSCursor crosshairCursor]]; }
+- (NSRect)selection {
+	return NSMakeRect(MIN(self.start.x, self.current.x), MIN(self.start.y, self.current.y),
+		fabs(self.start.x - self.current.x), fabs(self.start.y - self.current.y));
+}
+- (void)drawRect:(NSRect)dirty {
+	[[NSColor colorWithWhite:0 alpha:0.28] set];
+	NSRectFill(self.bounds);
+	if (!self.dragging) return;
+	NSRect s = [self selection];
+	[[NSColor clearColor] set];
+	NSRectFillUsingOperation(s, NSCompositingOperationClear);
+	[[NSColor whiteColor] set];
+	NSFrameRectWithWidth(s, 1.5);
+	NSString *label = [NSString stringWithFormat:@"%.0f × %.0f", s.size.width, s.size.height];
+	NSDictionary *attrs = @{NSFontAttributeName: [NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightSemibold],
+		NSForegroundColorAttributeName: [NSColor whiteColor], NSBackgroundColorAttributeName: [NSColor colorWithWhite:0 alpha:0.6]};
+	[label drawAtPoint:NSMakePoint(NSMinX(s), NSMaxY(s) + 4) withAttributes:attrs];
+}
+- (void)mouseDown:(NSEvent *)e {
+	self.start = self.current = [self convertPoint:e.locationInWindow fromView:nil];
+	self.dragging = YES;
+	[self setNeedsDisplay:YES];
+}
+- (void)mouseDragged:(NSEvent *)e {
+	self.current = [self convertPoint:e.locationInWindow fromView:nil];
+	[self setNeedsDisplay:YES];
+}
+- (void)mouseUp:(NSEvent *)e {
+	self.current = [self convertPoint:e.locationInWindow fromView:nil];
+	self.dragging = NO;
+	NSRect s = [self selection];
+	NSRect inScreen = [self.window convertRectToScreen:s];
+	if (s.size.width < 4 || s.size.height < 4) {
+		// tek tıklama: tıklanan pencere
+		NSPoint q = evidenceToQuartz([self.window convertPointToScreen:self.current]);
+		NSRect win = evidenceWindowAt(q);
+		evidenceFinishSelection(win.size.width > 0, win);
+		return;
+	}
+	NSPoint topLeft = evidenceToQuartz(NSMakePoint(NSMinX(inScreen), NSMaxY(inScreen)));
+	evidenceFinishSelection(1, NSMakeRect(topLeft.x, topLeft.y, inScreen.size.width, inScreen.size.height));
+}
+- (void)keyDown:(NSEvent *)e {
+	if (e.keyCode == 53) evidenceFinishSelection(0, NSZeroRect); // Esc
+}
+- (void)rightMouseDown:(NSEvent *)e { evidenceFinishSelection(0, NSZeroRect); }
+@end
+
+// evidenceStartSelection: Evidence pencerelerini gizler, her ekrana seçim katmanı açar.
+static void evidenceStartSelection(void) {
+	// cgo ARC'sız derler: statik diziler alloc/init ile (autorelease edilmesinler)
+	if (evidenceOverlays == nil) evidenceOverlays = [[NSMutableArray alloc] init];
+	if (evidenceHiddenWindows == nil) evidenceHiddenWindows = [[NSMutableArray alloc] init];
+	[evidenceHiddenWindows removeAllObjects];
+	// Etkinleştirme gizli uygulamanın pencerelerini geri getirir; o yüzden önce açıp hepsini ekrandan kaldırıyoruz
+	// (aksi halde Evidence'ın penceresi seçilen bölgenin görüntüsüne girer). Geri getirmek çağıranın kararı.
+	[NSApp unhide:nil];
+	[NSApp activateIgnoringOtherApps:YES];
+	for (NSWindow *w in [NSApp windows]) {
+		if ([w canBecomeMainWindow] && ([w isVisible] || [w isMiniaturized])) { [evidenceHiddenWindows addObject:w]; [w orderOut:nil]; }
+	}
+	for (NSScreen *screen in [NSScreen screens]) {
+		NSWindow *w = [[NSWindow alloc] initWithContentRect:screen.frame styleMask:NSWindowStyleMaskBorderless
+			backing:NSBackingStoreBuffered defer:NO];
+		w.level = NSScreenSaverWindowLevel;
+		w.opaque = NO;
+		w.backgroundColor = [NSColor clearColor];
+		w.hasShadow = NO;
+		w.releasedWhenClosed = NO;
+		w.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary;
+		EvidenceSelectView *v = [[EvidenceSelectView alloc] initWithFrame:NSMakeRect(0, 0, screen.frame.size.width, screen.frame.size.height)];
+		w.contentView = v;
+		[v release];
+		[w setFrame:screen.frame display:YES];
+		[w makeKeyAndOrderFront:nil];
+		[w makeFirstResponder:v];
+		[evidenceOverlays addObject:w]; // dizi tutar; diziden çıkınca bırakılır
+		[w release];
+	}
+}
+
+static void evidenceCancelSelection(void) { evidenceFinishSelection(0, NSZeroRect); }
+
+// evidenceRestoreWindows: seçimden önce görünür olan Evidence pencerelerini geri getirir.
+static void evidenceRestoreWindows(void) {
+	for (NSWindow *w in evidenceHiddenWindows) [w orderFront:nil];
+	[evidenceHiddenWindows removeAllObjects];
+}
+*/
+import "C"
+
+import (
+	"errors"
+	"sync"
+	"time"
+
+	"evidence/internal/store"
+)
+
+type selection struct {
+	ok   bool
+	rect store.XRayRect
+}
+
+var (
+	selMu sync.Mutex
+	selCh chan selection
+)
+
+func selectionDone(ok bool, x, y, w, h float64) {
+	selMu.Lock()
+	ch := selCh
+	selCh = nil
+	selMu.Unlock()
+	if ch != nil {
+		ch <- selection{ok, store.XRayRect{X: int(x + 0.5), Y: int(y + 0.5), W: int(w + 0.5), H: int(h + 0.5)}}
+	}
+}
+
+// errSelectionCancelled: kullanıcı Esc ile vazgeçti (ya da tıklanan yerde pencere yoktu).
+var errSelectionCancelled = errors.New("seçim iptal edildi")
+
+// selectRegion: seçim katmanını açar ve kullanıcının seçimini bekler (goroutine'den çağrılır).
+func selectRegion(dispatch func(func())) (store.XRayRect, error) {
+	ch := make(chan selection, 1)
+	selMu.Lock()
+	if selCh != nil {
+		selMu.Unlock()
+		return store.XRayRect{}, errors.New("başka bir seçim sürüyor")
+	}
+	selCh = ch
+	selMu.Unlock()
+	dispatch(func() { C.evidenceStartSelection() })
+	select {
+	case s := <-ch:
+		if !s.ok {
+			return store.XRayRect{}, errSelectionCancelled
+		}
+		return s.rect, nil
+	case <-time.After(3 * time.Minute):
+		dispatch(func() { C.evidenceCancelSelection() })
+		return store.XRayRect{}, errSelectionCancelled
+	}
+}
+
+// restoreWindows: seçimden önce açık olan Evidence pencerelerini geri getirir (ana iş parçacığında).
+func restoreWindows() { C.evidenceRestoreWindows() }

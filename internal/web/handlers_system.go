@@ -3,6 +3,7 @@ package web
 // Sistem uçları: ekran yakalama, pano, kısayolla bekleyen görsel, sürüm/kısayol bilgisi, izin, yeniden başlatma.
 
 import (
+	"encoding/base64"
 	"net/http"
 
 	"evidence/internal/store"
@@ -24,7 +25,24 @@ func (s *Server) sendImage(w http.ResponseWriter, get func() ([]byte, error)) {
 	_, _ = w.Write(b)
 }
 
-func (s *Server) snap(w http.ResponseWriter, r *http.Request) { s.sendImage(w, s.Capture) }
+// snap: pencereli uygulamada bölge seçimi + x-ray → bekleyen yakalama kimliği; tarayıcı modunda doğrudan görsel.
+func (s *Server) snap(w http.ResponseWriter, r *http.Request) {
+	if s.CaptureX == nil {
+		s.sendImage(w, s.Capture)
+		return
+	}
+	if !s.snapping.TryLock() {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "başka bir yakalama sürüyor"})
+		return
+	}
+	defer s.snapping.Unlock()
+	data, xray, err := s.CaptureX()
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"pending": s.AddPending(data, xray)})
+}
 
 func (s *Server) clip(w http.ResponseWriter, r *http.Request) { s.sendImage(w, s.Clip) }
 
@@ -34,11 +52,11 @@ func (s *Server) info(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"version": s.Version, "hotkey": s.hotkey, "hotkeyError": s.hotkeyErr})
 }
 
-// takePending: bekleyen görseli verir ve siler (POST: bir kez alınır).
+// takePending: bekleyen görseli ve x-ray'i JSON olarak verir ve siler (POST: bir kez alınır).
 func (s *Server) takePending(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("id")
 	s.mu.Lock()
-	data, ok := s.pending[id]
+	pc, ok := s.pending[id]
 	if ok {
 		delete(s.pending, id)
 		for i, k := range s.pendingKeys {
@@ -53,9 +71,9 @@ func (s *Server) takePending(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, store.ErrNotFound)
 		return
 	}
-	w.Header().Set("Content-Type", http.DetectContentType(data))
-	w.Header().Set("Cache-Control", "no-store")
-	_, _ = w.Write(data)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"image": base64.StdEncoding.EncodeToString(pc.data), "mime": http.DetectContentType(pc.data), "xray": pc.xray,
+	})
 }
 
 func (s *Server) permission(w http.ResponseWriter, r *http.Request) {
@@ -63,7 +81,12 @@ func (s *Server) permission(w http.ResponseWriter, r *http.Request) {
 	if s.PermissionStatus != nil {
 		st = s.PermissionStatus()
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"screen": st, "canRequest": s.RequestPermission != nil, "canRelaunch": s.Relaunch != nil})
+	ax := "unknown"
+	if s.AccessibilityStatus != nil {
+		ax = s.AccessibilityStatus()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"screen": st, "accessibility": ax,
+		"canRequest": s.RequestPermission != nil, "canRelaunch": s.Relaunch != nil})
 }
 
 func (s *Server) permissionRequest(w http.ResponseWriter, r *http.Request) {
@@ -71,7 +94,11 @@ func (s *Server) permissionRequest(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "izin isteği yalnız Evidence.app içinde"})
 		return
 	}
-	s.RequestPermission()
+	if r.URL.Query().Get("kind") == "accessibility" && s.RequestAccessibility != nil {
+		s.RequestAccessibility()
+	} else {
+		s.RequestPermission()
+	}
 	s.permission(w, r)
 }
 

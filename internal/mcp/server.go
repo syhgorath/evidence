@@ -304,6 +304,9 @@ func (s *Server) get(id int, withImages bool) toolResult {
 	if w := reopenWarning(tries); w != "" {
 		res.Content = append([]map[string]any{text(w)}, res.Content...)
 	}
+	if f.XRay != nil {
+		res.Content = append(res.Content, text("X-ray (ekran görüntüsünün altındaki yapı; öğe kimlikleri ve sınıfları kodda aramak için):\n"+f.XRay.Summary()))
+	}
 	if !withImages {
 		return res
 	}

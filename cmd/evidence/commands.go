@@ -360,3 +360,29 @@ func cmdArchive(c *cmdCtx) error {
 	fmt.Fprintf(c.out, "%s #%d %s\n", proj, f.ID, state)
 	return nil
 }
+
+// cmdOCR: görüntüdeki yazılar (macOS Vision); x-ray'in OCR kısmını denemek için.
+func cmdOCR(c *cmdCtx) error {
+	if err := c.parse(); err != nil {
+		return err
+	}
+	if len(c.pos) != 1 {
+		return errors.New("kullanım: evidence ocr <görsel.png>")
+	}
+	if !ocrSupported {
+		return errors.New("OCR yalnız macOS'ta (cgo ile derlenmiş ikili)")
+	}
+	b, err := os.ReadFile(c.pos[0])
+	if err != nil {
+		return err
+	}
+	lines := ocrLines(b)
+	if len(lines) == 0 {
+		fmt.Fprintln(c.out, "(yazı bulunamadı)")
+		return nil
+	}
+	for _, l := range lines {
+		fmt.Fprintln(c.out, store.MaskSecrets(l))
+	}
+	return nil
+}

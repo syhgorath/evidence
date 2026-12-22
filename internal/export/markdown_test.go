@@ -57,3 +57,12 @@ func TestListAndHistoryLimit(t *testing.T) {
 		t.Fatal("etiketler")
 	}
 }
+
+func TestFindingXRay(t *testing.T) {
+	f := sample()
+	f.XRay = &store.XRay{Window: "Ayarlar", Elements: []store.XRayElem{{Role: "AXButton", Title: "Kaydet"}}}
+	md := Finding(f, func(*store.Finding, string) string { return "" })
+	if !strings.Contains(md, "### X-ray\n\n```text\nPencere: Ayarlar\nBölgedeki öğeler:\n- AXButton \"Kaydet\"\n```") {
+		t.Fatalf("x-ray bölümü:\n%s", md)
+	}
+}

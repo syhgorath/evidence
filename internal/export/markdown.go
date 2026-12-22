@@ -53,6 +53,9 @@ func Finding(f *store.Finding, img ImagePath) string {
 	section(&b, "Tekrarlama adımları", f.Steps)
 	contextTable(&b, f.Context)
 	images(&b, f, img)
+	if f.XRay != nil {
+		fmt.Fprintf(&b, "\n### X-ray\n\n```text\n%s\n```\n", f.XRay.Summary())
+	}
 	history(&b, f.History)
 	return b.String()
 }

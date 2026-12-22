@@ -38,3 +38,19 @@ func TestReopenedFindingWarning(t *testing.T) {
 		t.Fatal("geçersiz commit reddedilmeli")
 	}
 }
+
+func TestGetIncludesXRaySummary(t *testing.T) {
+	s := newServer(t)
+	s.Store.Create("keylab", store.New{Title: "x", XRay: &store.XRay{
+		App:      &store.XRayApp{Name: "KeyLab"},
+		Elements: []store.XRayElem{{Role: "AXButton", Title: "Kaydet", DOMID: "save"}},
+		Text:     []string{"Sunucular"},
+	}})
+	r := callTool(t, s, "evidence_get", map[string]any{"id": 1, "images": false})
+	last := r.Content[len(r.Content)-1]["text"].(string)
+	for _, want := range []string{"X-ray", "Uygulama: KeyLab", `AXButton "Kaydet" #save`, "Sunucular"} {
+		if !strings.Contains(last, want) {
+			t.Errorf("özette yok %q:\n%s", want, last)
+		}
+	}
+}

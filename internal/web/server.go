@@ -29,7 +29,12 @@ type Server struct {
 	Store *store.Store
 	// Capture/Clip: test için değiştirilebilir.
 	Capture func() ([]byte, error)
-	Clip    func() ([]byte, error)
+	// CaptureX: pencereli uygulamada bölge seçimi + x-ray (doluysa "Ekrandan seç" bunu kullanır).
+	CaptureX func() ([]byte, *store.XRay, error)
+	// Erişilebilirlik izni (x-ray'in arayüz öğeleri için; pencereli uygulama doldurur).
+	AccessibilityStatus  func() string
+	RequestAccessibility func()
+	Clip                 func() ([]byte, error)
 
 	Version string
 	// İzin kancaları (pencereli uygulama doldurur; boşsa izin durumu "unknown", istek/yeniden başlatma yok).
@@ -49,7 +54,7 @@ type Server struct {
 	snapping    sync.Mutex
 	hotkey      string // ⌃⌥E (boşsa kapalı)
 	hotkeyErr   string
-	pending     map[string][]byte // kısayolla yakalanıp arayüzün alacağı görseller (tek kullanımlık)
+	pending     map[string]pendingCapture // kısayolla yakalanıp arayüzün alacağı görseller (tek kullanımlık)
 	pendingKeys []string
 }
 
@@ -62,15 +67,21 @@ func (s *Server) SetHotkey(label, errMsg string) {
 
 const maxPending = 5
 
-// AddPending: görseli bekletir, arayüzün bir kez alabileceği kimliği döner. En eski taşan silinir.
-func (s *Server) AddPending(data []byte) string {
+// pendingCapture: yakalanan görsel ve (varsa) x-ray'i.
+type pendingCapture struct {
+	data []byte
+	xray *store.XRay
+}
+
+// AddPending: görseli (ve x-ray'i) bekletir, arayüzün bir kez alabileceği kimliği döner. En eski taşan silinir.
+func (s *Server) AddPending(data []byte, xray *store.XRay) string {
 	id := randHex(8)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.pending == nil {
-		s.pending = map[string][]byte{}
+		s.pending = map[string]pendingCapture{}
 	}
-	s.pending[id] = data
+	s.pending[id] = pendingCapture{data, xray}
 	s.pendingKeys = append(s.pendingKeys, id)
 	for len(s.pendingKeys) > maxPending {
 		delete(s.pending, s.pendingKeys[0])

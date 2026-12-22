@@ -2,7 +2,11 @@
 
 package main
 
-import "errors"
+import (
+	"errors"
+
+	"evidence/internal/store"
+)
 
 // Varsayılan derleme (CGO'suz): gömülü pencere, menü çubuğu simgesi ve global kısayol yok;
 // arayüz varsayılan tarayıcıda açılır. İzin durumu bilinmez (süreç bir .app değildir).
@@ -22,3 +26,12 @@ func loginItemStatus() string                      { return "unsupported" }
 func setLoginItem(on bool) error                   { return errors.New("yalnız Evidence.app içinde") }
 func unregisterHotkey()                            {}
 func registerHotkey(h hotkeySpec, fn func()) error { return errors.New("yalnız Evidence.app içinde") }
+
+func selectRegion(dispatch func(func())) (store.XRayRect, error) {
+	return store.XRayRect{}, errors.New("bölge seçimi yalnız Evidence.app içinde")
+}
+func restoreWindows()                            {}
+func xrayRegion(r store.XRayRect) *store.XRay    { return nil }
+func accessibilityPermission(prompt bool) string { return "unknown" }
+
+var errSelectionCancelled = errors.New("seçim iptal edildi")

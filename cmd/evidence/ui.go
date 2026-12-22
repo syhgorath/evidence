@@ -35,6 +35,9 @@ func jsString(s string) string { b, _ := json.Marshal(s); return string(b) }
 // screenSettingsURL: Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem Ses Kaydı.
 const screenSettingsURL = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
 
+// accessibilitySettingsURL: Gizlilik ve Güvenlik › Erişilebilirlik (x-ray'in arayüz öğeleri için).
+const accessibilitySettingsURL = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+
 // runUI: yerel arayüz sunucusunu başlatır; gömülü pencere varsa onu açar (çıkışta döner),
 // yoksa adresi varsayılan tarayıcıda açar ve Ctrl+C'ye kadar çalışır.
 func runUI(browser, noOpen bool, out io.Writer) error {
@@ -105,6 +108,17 @@ func windowSetup(srv *web.Server, st *store.Store) windowHooks {
 // wirePermission: arayüzün izin kartı için denetim, istek ve yeniden başlatma.
 func wirePermission(srv *web.Server, dispatch func(func())) {
 	srv.PermissionStatus = screenPermission
+	srv.AccessibilityStatus = func() string { return accessibilityPermission(false) }
+	srv.RequestAccessibility = func() {
+		if accessibilityPermission(true) != "granted" {
+			_ = exec.Command("/usr/bin/open", accessibilitySettingsURL).Start()
+		}
+	}
+	// "Ekrandan seç": bölge seçimi + x-ray; pencere açıktı, seçimden sonra (vazgeçilse de) geri gelir.
+	srv.CaptureX = func() ([]byte, *store.XRay, error) {
+		defer dispatch(restoreWindows)
+		return captureWithXRay(dispatch)
+	}
 	srv.RequestPermission = func() {
 		done := make(chan bool, 1)
 		dispatch(func() { done <- requestScreenPermission() })
@@ -173,21 +187,26 @@ func quickCapture(srv *web.Server, front func(js string), dispatch func(func()))
 		front("window.evidenceNeedPermission && evidenceNeedPermission()")
 		return
 	}
-	// Seçimden önce: hangi uygulama öndeydi (bağlam için) ve pencere açık mıydı (kayıttan sonra geri gizlenmek için).
-	app, visible := "", true
-	if dispatch != nil {
-		app = onMain(dispatch, frontmostApp)
-		visible = onMain(dispatch, windowVisible)
+	if dispatch == nil {
+		return // pencere kurulmadan kısayol gelmez (OnReady Run'dan önce)
 	}
-	data, err := srv.Capture()
+	// Seçimden önce: hangi uygulama öndeydi (bağlam için) ve pencere açık mıydı (sonra geri gizlenmek için).
+	app := onMain(dispatch, frontmostApp)
+	visible := onMain(dispatch, windowVisible)
+	data, xr, err := captureWithXRay(dispatch)
 	if errors.Is(err, capture.ErrCancelled) {
+		if visible {
+			dispatch(restoreWindows)
+		} else {
+			dispatch(hideApp)
+		}
 		return
 	}
 	if err != nil {
 		front("window.evidenceToast && evidenceToast(" + jsString(err.Error()) + ", true)")
 		return
 	}
-	id := srv.AddPending(data)
+	id := srv.AddPending(data, xr)
 	opts, _ := json.Marshal(map[string]any{"app": app, "returnAfter": !visible})
 	front("window.evidenceQuickCapture && evidenceQuickCapture(" + jsString(id) + ", " + string(opts) + ")")
 }

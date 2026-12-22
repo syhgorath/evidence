@@ -83,3 +83,27 @@ func Clipboard() ([]byte, error) {
 	}
 	return b, err
 }
+
+// Rect: verilen ekran bölgesinin (nokta, sol üst köşe) görüntüsü; bölgeyi kullanıcı başka yoldan seçtiğinde.
+func Rect(x, y, w, h int) ([]byte, error) {
+	if runtime.GOOS != "darwin" {
+		return nil, errors.New("ekran görüntüsü yalnız macOS'ta")
+	}
+	if w <= 0 || h <= 0 {
+		return nil, ErrCancelled
+	}
+	p, done, err := tempPNG()
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	region := fmt.Sprintf("%d,%d,%d,%d", x, y, w, h)
+	if outb, err := exec.Command("screencapture", "-x", "-t", "png", "-R", region, p).CombinedOutput(); err != nil {
+		msg := strings.TrimSpace(string(outb))
+		if strings.Contains(msg, "could not create image") {
+			return nil, ErrNoPermission
+		}
+		return nil, fmt.Errorf("screencapture: %s", strings.TrimSpace(msg+" "+err.Error()))
+	}
+	return os.ReadFile(p)
+}

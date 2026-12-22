@@ -41,6 +41,11 @@ ya da `EVIDENCE_HOTKEY`; `off` kapatır. Kısayolu ⚙ Ayarlar'dan tuşlara basa
 "Oturum açılışında başlat" var. Evidence gizliyken kısayolla kayıt yaparsanız, kayıttan sonra Evidence yeniden gizlenir
 ve kaldığınız uygulamaya dönersiniz; o uygulamanın adı bağlama `app=` olarak yazılır.
 
+**X-ray:** yakaladığınız bölgenin altındaki yapı da kaydedilir: hangi uygulama/pencere/sayfa, bölgedeki düğme ve
+metinler (web içeriğinde HTML id ve sınıfları) ve görüntüdeki yazılar. AI hatanın yerini kodda bununla bulur. Kaydetmeden
+önce formda görünür, istemediğiniz parçanın işaretini kaldırırsınız; parolalar alınmaz, token'lar maskelenir. Arayüz
+öğeleri için ⚙ Ayarlar'dan Erişilebilirlik izni verin (izin yoksa yalnız uygulama, pencere ve yazılar).
+
 **Menü çubuğu:** pencereyi kapatmak uygulamadan çıkmaz; Evidence menü çubuğunda kalır ("Bulgu yakala",
 "Evidence'ı aç", onay bekleyen sayısı). Çıkmak için ⌘Q ya da menüden "Çık".
 

@@ -52,8 +52,8 @@ export async function addImagesTo(f, blobs) {
 
 export async function grabInto(f, path, btn) {
   if (path === '/api/snap' && state.perm.screen === 'denied') { window.evidenceNeedPermission(); return; }
-  const blob = await grabBlob(path, btn);
-  if (blob) await addImagesTo(f, [blob]);
+  const got = await grabBlob(path, btn);
+  if (got) await addImagesTo(f, [got.blob]); // var olan bulguya yalnız görsel eklenir (x-ray oluştururken alınır)
 }
 
 export async function removeImage(f, name) {

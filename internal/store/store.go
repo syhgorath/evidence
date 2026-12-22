@@ -86,6 +86,7 @@ type Finding struct {
 	Priority    string            `json:"priority,omitempty"` // high | low; boş = normal
 	Tags        []string          `json:"tags,omitempty"`
 	Archived    bool              `json:"archived,omitempty"` // yalnız kapanmış bulgu; listelerde ayrı durur
+	XRay        *XRay             `json:"xray,omitempty"`     // ekran görüntüsünün altındaki yapı (bkz. xray.go)
 	Images      []string          `json:"images,omitempty"`
 	NextShot    int               `json:"next_shot,omitempty"` // sonraki görsel numarası: adlar hiç yinelenmez (önbellek güvenliği)
 	CreatedAt   time.Time         `json:"created_at"`
@@ -103,6 +104,7 @@ type New struct {
 	Source      string
 	Priority    string
 	Tags        []string
+	XRay        *XRay
 	Images      []Image
 }
 
@@ -233,6 +235,9 @@ func validateNew(in New) (New, error) {
 	if out.Tags, err = cleanTags(in.Tags); err != nil {
 		return out, err
 	}
+	if out.XRay, err = SanitizeXRay(in.XRay); err != nil {
+		return out, err
+	}
 	for _, img := range in.Images {
 		if _, err := imageExt(img); err != nil {
 			return out, err
@@ -276,7 +281,7 @@ func (s *Store) Create(project string, in New) (*Finding, error) {
 		Expected:    clean(in.Expected, maxText),
 		Steps:       clean(in.Steps, maxText),
 		Context:     in.Context, Status: StatusOpen, Source: src,
-		Priority: in.Priority, Tags: in.Tags,
+		Priority: in.Priority, Tags: in.Tags, XRay: in.XRay,
 		CreatedAt: now, UpdatedAt: now,
 		History: []Event{{At: now, By: src, Status: StatusOpen, Note: "oluşturuldu"}},
 	}

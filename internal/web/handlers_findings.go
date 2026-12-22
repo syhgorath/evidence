@@ -151,6 +151,12 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 		Priority:    r.FormValue("priority"),
 		Tags:        splitList(r.FormValue("tags")),
 	}
+	if x := r.FormValue("xray"); x != "" {
+		if err := json.Unmarshal([]byte(x), &in.XRay); err != nil {
+			writeErr(w, store.ErrBadInput)
+			return
+		}
+	}
 	if c := r.FormValue("context"); c != "" {
 		if err := json.Unmarshal([]byte(c), &in.Context); err != nil {
 			writeErr(w, store.ErrBadInput)

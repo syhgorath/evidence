@@ -3,6 +3,8 @@
 import { $, api, el, parseContext, state, toast } from './core.js';
 import { openImageEditor } from './editor.js';
 import { refresh } from './refresh.js';
+import { setXRay } from './xray.js';
+import { pickXRay } from './xraydata.js';
 
 /* ---------- yeni bulgu ---------- */
 
@@ -16,6 +18,7 @@ export function openNew(opts = {}) {
   state.quick = opts.quick ? { returnAfter: !!opts.returnAfter } : null;
   form.project.value = (opts.quick && localStorage.getItem('lastProject')) || state.project || '';
   if (opts.app) form.context.value = 'app=' + opts.app;
+  setXRay(null);
   $('#dlg-new').showModal();
   (form.project.value ? form.title : form.project).focus();
 }
@@ -59,12 +62,16 @@ export function renderShots() {
   )));
 }
 
+// grabBlob: pano ya da ekrandan görsel. Pencereli uygulamada "Ekrandan seç" bekleyen yakalama döner
+// ({pending}); o zaman görselle birlikte x-ray de alınır. Dönüş: { blob, xray } ya da hata/iptalde null.
 export async function grabBlob(path, btn) {
   const label = btn.textContent;
   btn.disabled = true;
   btn.textContent = path === '/api/snap' ? 'Bölge seçin…' : 'Okunuyor…';
   try {
-    return await api(path, { method: 'POST' });
+    const r = await api(path, { method: 'POST' });
+    if (r && r.pending) return await takePending(r.pending);
+    return { blob: r, xray: null };
   } catch (e) {
     toast(e.message, true);
     return null;
@@ -74,12 +81,21 @@ export async function grabBlob(path, btn) {
   }
 }
 
-export async function grab(path, btn) {
-  const blob = await grabBlob(path, btn);
-  if (blob) addShot(blob);
+// takePending: bekleyen yakalamayı (base64 görsel + x-ray) bir kez alır.
+export async function takePending(id) {
+  const p = await api('/api/pending?id=' + encodeURIComponent(id), { method: 'POST' });
+  const bin = atob(p.image);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return { blob: new Blob([bytes], { type: p.mime }), xray: p.xray || null };
 }
 
-
+export async function grab(path, btn) {
+  const got = await grabBlob(path, btn);
+  if (!got) return;
+  addShot(got.blob);
+  if (got.xray) setXRay(got.xray);
+}
 
 export async function saveNew(ev) {
   ev.preventDefault();
@@ -94,6 +110,8 @@ export async function saveNew(ev) {
     if (Object.keys(ctx).length) fd.append('context', JSON.stringify(ctx));
   } catch (e) { err.textContent = e.message; err.hidden = false; return; }
   state.shots.forEach((s, i) => fd.append('images', s.blob, `shot-${i + 1}.${s.blob.type === 'image/png' ? 'png' : 'jpg'}`));
+  const xr = pickXRay(state.xray, state.xrayPick);
+  if (xr) fd.append('xray', JSON.stringify(xr));
   const btn = $('#btn-save');
   btn.disabled = true;
   try {

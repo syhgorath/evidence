@@ -24,6 +24,8 @@ export const state = {
   source: localStorage.getItem('source') || '', // kaynak süzgeci: '' | user | ai
   imagesOnly: localStorage.getItem('imagesOnly') === '1',
   quick: null, // kısayolla açılan hızlı kayıt: { returnAfter }
+  xray: null, // yeni bulgu formundaki yakalamanın x-ray'i
+  xrayPick: { meta: true, elements: true, text: true },
 };
 
 export const $ = (sel, root = document) => root.querySelector(sel);

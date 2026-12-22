@@ -6,6 +6,10 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 ## [Unreleased]
 
 ### Eklendi
+- **X-ray (dışarıdan):** yakalanan bölgenin altındaki yapı bulguya eklenir: uygulama (ad, sürüm), pencere başlığı, web içeriğinde sayfa adresi, bölgedeki arayüz öğeleri (rol, başlık, değer, geliştirici kimliği, HTML id ve sınıfları, konum, üst öğe zinciri — macOS erişilebilirlik) ve görüntüdeki yazılar (OCR, Vision; Türkçe destekli). Kaydetmeden önce önizlenir, parça parça çıkarılabilir; ayrıntıda açılır kart; MCP `evidence_get` ve Markdown okunur özetini verir.
+- **Yerel bölge seçici:** sürükleyerek bölge, tek tıklamayla pencere seçimi, Esc iptal; seçim sırasında Evidence pencereleri gizlenir. Görüntü seçilen koordinatlarla alınır (x-ray aynı koordinatları kullanır).
+- Gizlilik: parola alanlarının değeri hiç alınmaz; token/anahtar/JWT ve `password=`, `Authorization:` gibi değerler maskelenir (tireli adlar, UUID'ler maskelenmez).
+- Ayarlar'da Erişilebilirlik izni bölümü (izin yoksa x-ray uygulama, pencere ve OCR ile sınırlı kalır). `evidence ocr <görsel>` komutu.
 - **`evidence link`:** projeyi AI'a bağlar: `.evidence.json` (yoksa), `.mcp.json` (Claude Code), `-cursor` ile `.cursor/mcp.json`, `-hook` ile oturum başı hatırlatması (`.claude/settings.local.json`). Dosyadaki diğer sunucular/hook'lar korunur; önce neyin değişeceğini gösterir, onay ister (`-yes`, `-dry-run`); dosya git'te takip ediliyorsa uyarır. Codex için yapılandırma parçasını yazar.
 - **Oturum başı hatırlatması** (`evidence hook session-start`): "keylab projesinde 3 açık bulgu (1 yüksek öncelikli), 1 düzeltme onay bekliyor" satırını Claude Code oturumunun bağlamına ekler; bulgu yoksa ya da hata olursa sessiz kalır.
 - **Yeniden açılan bulgu:** `evidence_get`, bulgu daha önce düzeltildi sanılıp yeniden açıldıysa AI'ın önceki denemelerini (not, dosyalar) ve kullanıcının yeniden açma notunu yanıtın başında gösterir (`previous_attempts`).

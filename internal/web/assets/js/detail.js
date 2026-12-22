@@ -5,6 +5,7 @@ import { renderList } from './list.js';
 import { refresh } from './refresh.js';
 import { copyMarkdown, priorityBadge, searchTag, setArchived, tagChips } from './meta.js';
 import { shotsCard } from './shots.js';
+import { xrayCard } from './xray.js';
 import { loadTrash } from './sidebar.js';
 
 /* ---------- ayrıntı ---------- */
@@ -139,6 +140,7 @@ export function renderDetail() {
       ? el('div', { class: 'd-meta' }, priorityBadge(f.priority), ...tagChips(f.tags, searchTag)) : null,
     el('div', { class: 'actions' }, ...acts),
     shotsCard(f),
+    xrayCard(f),
     section('Açıklama', f.description),
     section('Beklenen', f.expected),
     section('Tekrarlama adımları', f.steps),

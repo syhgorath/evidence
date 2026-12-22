@@ -36,6 +36,7 @@ Kullanım:
   evidence link    [-repo klasör] [-cursor] [-hook] [-dry-run] [-yes]
                                                    projeyi AI'a bağla (.mcp.json; önce gösterir)
   evidence hook session-start [-repo klasör]       Claude Code oturum başı hatırlatması
+  evidence ocr     <görsel.png>                     görüntüdeki yazılar (x-ray OCR'ını denemek için)
   evidence version
 
 Ortak: -p proje (verilmezse .evidence.json ya da klasör adı), -C klasör.
@@ -85,7 +86,7 @@ func init() {
 		"projects": cmdProjects, "ui": cmdUI, "export": cmdExport,
 		"archive": cmdArchive, "unarchive": cmdArchive,
 		"mcp": cmdMCP, "-mcp": cmdMCP, "mcp-config": cmdMCPConfig,
-		"link": cmdLink, "hook": cmdHook,
+		"link": cmdLink, "hook": cmdHook, "ocr": cmdOCR,
 	}
 }
 

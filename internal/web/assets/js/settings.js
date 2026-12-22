@@ -34,6 +34,7 @@ function mcpSection(conns) {
 
 async function render(s) {
   const conns = await api('/api/mcp').catch(() => []);
+  const perm = await api('/api/permission').catch(() => ({}));
   const body = $('#settings-body');
   const hkText = el('b', { id: 'hk-current' }, s.hotkey_label || (s.hotkey === 'off' ? 'kapalı' : '—'));
   const rec = el('button', { type: 'button', class: 'btn', id: 'hk-record', disabled: !s.supported,
@@ -55,6 +56,7 @@ async function render(s) {
       el('label', { class: 'check' }, login, ' Mac açılınca Evidence menü çubuğunda başlasın'),
       el('p', { class: 'muted', id: 'login-state' }, LOGIN[s.login_item] || s.login_item),
     ),
+    axSection(perm),
     mcpSection(conns),
   );
 }
@@ -96,4 +98,23 @@ async function saveLogin(on) {
     toast(e.message, true);
     render(await api('/api/settings'));
   }
+}
+
+// axSection: x-ray'in arayüz öğeleri için Erişilebilirlik izni.
+function axSection(perm) {
+  const st = perm.accessibility;
+  const text = { granted: 'Verildi: x-ray bölgedeki arayüz öğelerini (düğme, metin, HTML kimliği/sınıfı) okur.',
+    denied: 'Verilmedi: x-ray yalnız uygulama, pencere ve görüntüdeki yazıları içerir.',
+    unknown: 'Yalnız Evidence.app içinde.' }[st] || '';
+  return el('section', { class: 'set-row' },
+    el('h3', {}, 'X-ray: Erişilebilirlik izni'),
+    el('p', { class: st === 'granted' ? '' : 'muted' }, text),
+    st === 'denied' ? el('div', { class: 'set-actions' },
+      el('button', { type: 'button', class: 'btn', onclick: requestAX }, 'İzin ver'),
+      el('span', { class: 'muted' }, 'Ayarlar\'da Evidence\'ı açın; uygulamayı yeniden başlatmak gerekebilir.')) : null);
+}
+
+async function requestAX() {
+  try { await api('/api/permission/request?kind=accessibility', { method: 'POST' }); } catch (e) { toast(e.message, true); }
+  setTimeout(async () => render(await api('/api/settings')), 1500);
 }

@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"image"
@@ -203,21 +204,28 @@ func TestPendingAndInfo(t *testing.T) {
 		t.Fatalf("info: %s", b)
 	}
 	img := pngBytes(t)
-	id := e.srv.AddPending(img)
+	id := e.srv.AddPending(img, &store.XRay{Window: "KeyLab"})
 	if r, _ = e.do(t, "GET", "/api/pending?id="+id, nil, ""); r.StatusCode == 200 {
 		t.Fatal("GET ile alınmamalı")
 	}
 	r, b = e.do(t, "POST", "/api/pending?id="+id, nil, "")
-	if r.StatusCode != 200 || !bytes.Equal(b, img) {
-		t.Fatalf("pending: %d", r.StatusCode)
+	var pc struct {
+		Image string      `json:"image"`
+		Mime  string      `json:"mime"`
+		XRay  *store.XRay `json:"xray"`
+	}
+	json.Unmarshal(b, &pc)
+	raw, _ := base64.StdEncoding.DecodeString(pc.Image)
+	if r.StatusCode != 200 || !bytes.Equal(raw, img) || pc.Mime != "image/png" || pc.XRay == nil || pc.XRay.Window != "KeyLab" {
+		t.Fatalf("pending: %d %s", r.StatusCode, b)
 	}
 	if r, _ = e.do(t, "POST", "/api/pending?id="+id, nil, ""); r.StatusCode != 404 {
 		t.Fatalf("tek kullanımlık olmalı: %d", r.StatusCode)
 	}
 	// taşanlar en eskiden silinir
-	first := e.srv.AddPending(img)
+	first := e.srv.AddPending(img, nil)
 	for i := 0; i < maxPending; i++ {
-		e.srv.AddPending(img)
+		e.srv.AddPending(img, nil)
 	}
 	if r, _ = e.do(t, "POST", "/api/pending?id="+first, nil, ""); r.StatusCode != 404 {
 		t.Fatalf("en eski silinmeli: %d", r.StatusCode)
