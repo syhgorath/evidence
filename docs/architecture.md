@@ -74,8 +74,13 @@ Uyumluluk kuralları:
 commit'lenmemiş değişiklikle derlenmişse bu da yazılır. Böylece açık uygulamanın ya da MCP ikilisinin hangi koddan
 derlendiği tek bakışta görülür.
 
+**CI:** GitHub'da `linux` işi asıl kapıdır; `macos` işi (pencereli derleme) yalnız `main`'e push'ta ve bilgi amaçlıdır,
+çünkü macOS runner kapasitesi yetersiz kaldığında iş başlamadan iptal olabiliyor. Aynı denetimlerin tamamı, macOS
+pencere derlemesi dahil, yerelde `scripts/check.sh` ile çalışır. Self-hosted runner kullanılmaz: repo public olduğu
+için dışarıdan gelen bir PR geliştiricinin makinesinde kod çalıştırabilirdi.
+
 Sürüm çıkarma: `VERSION`'ı artır, `CHANGELOG.md`'de `[Unreleased]` içeriğini yeni başlığa taşı, commit → `main`'e it →
-CI yeşil → `scripts/release.sh --dry-run` (denetler ve derler, yayınlamaz) → `scripts/release.sh` (onay → `vX.Y.Z`
+GitHub CI (linux) yeşil ya da `--local-ci` → `scripts/release.sh --dry-run` (denetler ve derler, yayınlamaz) → `scripts/release.sh` (onay → `vX.Y.Z`
 etiketi → GitHub Release: `Evidence-X.Y.Z-macos.zip`, CGO'suz CLI ikilileri, `SHA256SUMS`; yüklenenler indirilip doğrulanır).
 
 ## Güvenlik

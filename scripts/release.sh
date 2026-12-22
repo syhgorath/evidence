@@ -5,7 +5,9 @@
 #   scripts/release.sh --dry-run          denetler ve dist/release/<sürüm>/ altına derler; hiçbir şey yayınlamaz
 #   scripts/release.sh                    aynısı, sonra onay sorar (y/N), etiketi iter ve Release'i açar
 #   --yes          onayı atlar
-#   --no-ci-check  CI denetimini atlar (ör. GitHub'da macOS runner kapasitesi yüzünden iş iptal edildiyse)
+#   --local-ci     GitHub CI yerine bu makinede scripts/check.sh çalıştırır (aynı denetimler + macOS pencere derlemesi);
+#                  GitHub'ın macOS runner kapasitesi yayını engellemesin diye
+#   --no-ci-check  hiçbir CI denetimi yapmaz (önerilmez)
 #
 # Önce: VERSION'ı artırın, CHANGELOG.md'de [Unreleased] içeriğini "## [X.Y.Z] - GG-AA-YYYY" başlığına taşıyın,
 # commit'leyip main'e itin ve CI'ın yeşil olmasını bekleyin.
@@ -14,11 +16,12 @@ set -euo pipefail
 die() { echo "HATA: $*" >&2; exit 1; }
 step() { echo "▸ $*"; }
 
-DRY=0; YES=0; CI_CHECK=1
+DRY=0; YES=0; CI_CHECK=1 # 1: GitHub CI, 2: yerel CI, 0: yok
 for a in "$@"; do
     case "$a" in
         --dry-run) DRY=1 ;;
         --yes) YES=1 ;;
+        --local-ci) CI_CHECK=2 ;;
         --no-ci-check) CI_CHECK=0 ;;
         *) die "bilinmeyen seçenek: $a" ;;
     esac
@@ -48,12 +51,21 @@ else
     TAG_EXISTS=0
 fi
 if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then die "$TAG Release'i zaten var"; fi
-if [ "$CI_CHECK" = 1 ]; then
-    CI="$(gh run list -R "$REPO" --workflow ci.yml --commit "$HEAD" --json conclusion,status -q '.[0] | "\(.status) \(.conclusion)"' 2>/dev/null || true)"
-    [ "$CI" = "completed success" ] || die "bu commit için CI yeşil değil ('${CI:-koşu yok}'); bekleyin ya da --no-ci-check"
-fi
+case "$CI_CHECK" in
+    1)
+        # Kapı linux işidir; macOS işi bilgi amaçlıdır (runner kapasitesi yüzünden iptal olabilir).
+        RUN="$(gh run list -R "$REPO" --workflow ci.yml --commit "$HEAD" --json databaseId -q '.[0].databaseId' 2>/dev/null || true)"
+        [ -n "$RUN" ] || die "bu commit için GitHub CI koşusu yok; bekleyin ya da --local-ci"
+        CI="$(gh run view "$RUN" -R "$REPO" --json jobs -q '.jobs[] | select(.name == "linux") | "\(.status) \(.conclusion)"' 2>/dev/null || true)"
+        [ "$CI" = "completed success" ] || die "bu commit için GitHub CI linux işi yeşil değil ('${CI:-iş yok}'); bekleyin ya da --local-ci"
+        CI_NOTE="GitHub CI (linux) yeşil" ;;
+    2)
+        step "yerel CI (scripts/check.sh)"
+        "$ROOT/scripts/check.sh" || die "yerel CI başarısız"
+        CI_NOTE="yerel CI geçti" ;;
+    0) CI_NOTE="CI denetlenmedi (--no-ci-check)" ;;
+esac
 SHORT="${HEAD:0:7}"
-if [ "$CI_CHECK" = 1 ]; then CI_NOTE="CI yeşil"; else CI_NOTE="CI denetlenmedi (--no-ci-check)"; fi
 echo "  sürüm $VER, commit $SHORT, $CI_NOTE"
 
 # --- derleme ---

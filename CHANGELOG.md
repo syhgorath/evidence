@@ -14,7 +14,11 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - Depo biçim sürümü (`store.json`): daha yeni biçimli depo eski sürümle açılmaz.
 - `docs/architecture.md`: bileşenler, veri, durum makinesi, sürümleme ve güvenlik.
 - `evidence version` ve arayüzdeki sürüm satırı derlendiği commit'i de gösterir (`0.2.0 (47ac120)`; commit'lenmemiş değişiklikle derlenmişse belirtir).
-- `scripts/release.sh`: denetimler (main, temiz ağaç, origin ile eşit, CHANGELOG başlığı, CI yeşil) → `Evidence.app` zip + CGO'suz CLI ikilileri + `SHA256SUMS` → onay → etiket → GitHub Release → yüklenenleri doğrulama; `--dry-run` hiçbir şey yayınlamaz.
+- `scripts/release.sh`: denetimler (main, temiz ağaç, origin ile eşit, CHANGELOG başlığı, CI yeşil) → `Evidence.app` zip + CGO'suz CLI ikilileri + `SHA256SUMS` → onay → etiket → GitHub Release → yüklenenleri doğrulama; `--dry-run` hiçbir şey yayınlamaz, `--local-ci` GitHub CI yerine yerel CI'ı çalıştırır.
+- `scripts/check.sh`: CI denetimlerinin aynısını yerelde çalıştırır, macOS'ta pencereli derlemeyi de denetler.
+
+### Değişti
+- CI ikiye ayrıldı: **linux** işi her push ve PR'da asıl kapıdır (JS ve betik sözdizimi denetimi eklendi); **macos** işi yalnız `main`'e push'ta ve bilgi amaçlıdır (GitHub'ın macOS arm64 kapasitesi yetersiz kaldığında iş başlamadan iptal oluyordu).
 - Uygulama simgesi (`assets/icon.png`, `scripts/make-icon.swift` ile CoreGraphics'te çizilir); `.app` paketinde ve arayüzde.
 
 - **Menü çubuğu simgesi:** "Bulgu yakala", "Evidence'ı aç", onay bekleyen/aktif sayıları ve "Çık"; onay bekleyen varsa sayısı simgenin yanında. Pencereyi kapatmak (kırmızı düğme, ⌘W) artık uygulamadan çıkmaz: pencere gizlenir, Dock simgesi kalkar, kısayol çalışmaya devam eder. Çıkış: ⌘Q ya da menüden "Çık".

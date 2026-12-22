@@ -62,3 +62,5 @@ MCP araçları: `evidence_list`, `evidence_get` (görseller image olarak, büyü
 `evidence_start`, `evidence_fixed` (not zorunlu), `evidence_comment`, `evidence_add`.
 
 Mimari, veri biçimi ve sürümleme: [docs/architecture.md](docs/architecture.md) · Yol haritası: [ROADMAP.md](ROADMAP.md) · Değişiklikler: [CHANGELOG.md](CHANGELOG.md)
+
+Geliştirme: `scripts/check.sh` (yerel CI) · sürüm: `scripts/release.sh --local-ci --dry-run`, sonra `scripts/release.sh --local-ci`

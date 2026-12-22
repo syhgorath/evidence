@@ -8,12 +8,10 @@ permissions:
   contents: read
 
 jobs:
-  go:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-26.04, macos-latest]
-    runs-on: ${{ matrix.os }}
+  # Asıl kapı: testler, vet, biçim, CGO'suz derleme, JS ve betik sözdizimi.
+  linux:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -27,10 +25,31 @@ jobs:
       - name: Testler
         run: go test -race -count=1 ./...
       - name: Derleme (tek ikili, CGO'suz)
-        run: CGO_ENABLED=0 go build -trimpath -o /tmp/evidence ./cmd/evidence && /tmp/evidence version
-      # macOS'ta pencereli derleme (WKWebView; CGO + -tags webview)
-      - name: Pencere derlemesi (macOS)
-        if: runner.os == 'macOS'
+        run: |
+          CGO_ENABLED=0 go build -trimpath -o /tmp/evidence ./cmd/evidence && /tmp/evidence version
+          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -o /dev/null ./cmd/evidence
+      - name: Arayüz JS sözdizimi
+        run: node --check internal/web/assets/app.js
+      - name: Betik sözdizimi
+        run: for f in scripts/*.sh; do bash -n "$f"; done
+
+  # Bilgi amaçlı: macOS'a özgü pencereli derleme (CGO + -tags webview). GitHub'ın macOS arm64 runner kapasitesi
+  # yetersiz kaldığında iş başlamadan iptal olabiliyor; bu yüzden yalnız main'e push'ta çalışır ve sonucu kapı
+  # değildir. Aynı denetim yerelde scripts/check.sh ile yapılır (scripts/release.sh --local-ci).
+  macos:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Testler
+        run: go test -count=1 ./...
+      - name: Pencere derlemesi (-tags webview)
         run: |
           go mod verify
           CGO_ENABLED=1 go vet -tags webview ./cmd/evidence
