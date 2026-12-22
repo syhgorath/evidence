@@ -106,13 +106,45 @@ type Store struct {
 	now  func() time.Time
 }
 
-// Open: kökü (yoksa) oluşturur.
+// Format: bu sürümün yazdığı depo biçimi. Biçim değişirse artırılır ve Open eski biçimi taşır;
+// daha yeni biçimli bir depo, onu bozmamak için açılmaz.
+const Format = 1
+
+const metaFile = "store.json"
+
+type storeMeta struct {
+	Format int `json:"format"`
+}
+
+// ErrNewerFormat: depo daha yeni bir evidence sürümüyle oluşturulmuş.
+var ErrNewerFormat = errors.New("depo daha yeni bir evidence sürümüyle oluşturulmuş; evidence'ı güncelleyin")
+
+// Open: kökü (yoksa) oluşturur ve biçimini denetler.
 func Open(root string) (*Store, error) {
 	if root == "" {
 		return nil, errors.New("depo kökü boş")
 	}
 	if err := os.MkdirAll(filepath.Join(root, "projects"), 0o700); err != nil {
 		return nil, err
+	}
+	mp := filepath.Join(root, metaFile)
+	b, err := os.ReadFile(mp)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		mb, _ := json.Marshal(storeMeta{Format: Format})
+		if err := writeAtomic(mp, append(mb, '\n')); err != nil {
+			return nil, err
+		}
+	case err != nil:
+		return nil, err
+	default:
+		var m storeMeta
+		if err := json.Unmarshal(b, &m); err != nil || m.Format < 1 {
+			return nil, fmt.Errorf("%s bozuk", mp)
+		}
+		if m.Format > Format {
+			return nil, fmt.Errorf("%w (depo biçimi %d, desteklenen %d)", ErrNewerFormat, m.Format, Format)
+		}
 	}
 	return &Store{Root: root, now: func() time.Time { return time.Now().UTC().Truncate(time.Second) }}, nil
 }

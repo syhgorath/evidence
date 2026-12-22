@@ -193,3 +193,36 @@ func TestSnapAndClip(t *testing.T) {
 		t.Fatalf("GET snap yakalamayı tetiklememeli: %d", r.StatusCode)
 	}
 }
+
+func TestPendingAndInfo(t *testing.T) {
+	e := setup(t)
+	e.srv.Version = "9.9.9"
+	e.srv.SetHotkey("⌃⌥E", "")
+	r, b := e.do(t, "GET", "/api/info", nil, "")
+	if r.StatusCode != 200 || !bytes.Contains(b, []byte(`"version":"9.9.9"`)) || !bytes.Contains(b, []byte("⌃⌥E")) {
+		t.Fatalf("info: %s", b)
+	}
+	img := pngBytes(t)
+	id := e.srv.AddPending(img)
+	if r, _ = e.do(t, "GET", "/api/pending?id="+id, nil, ""); r.StatusCode == 200 {
+		t.Fatal("GET ile alınmamalı")
+	}
+	r, b = e.do(t, "POST", "/api/pending?id="+id, nil, "")
+	if r.StatusCode != 200 || !bytes.Equal(b, img) {
+		t.Fatalf("pending: %d", r.StatusCode)
+	}
+	if r, _ = e.do(t, "POST", "/api/pending?id="+id, nil, ""); r.StatusCode != 404 {
+		t.Fatalf("tek kullanımlık olmalı: %d", r.StatusCode)
+	}
+	// taşanlar en eskiden silinir
+	first := e.srv.AddPending(img)
+	for i := 0; i < maxPending; i++ {
+		e.srv.AddPending(img)
+	}
+	if r, _ = e.do(t, "POST", "/api/pending?id="+first, nil, ""); r.StatusCode != 404 {
+		t.Fatalf("en eski silinmeli: %d", r.StatusCode)
+	}
+	if len(e.srv.pending) != maxPending || len(e.srv.pendingKeys) != maxPending {
+		t.Fatalf("sınır: %d %d", len(e.srv.pending), len(e.srv.pendingKeys))
+	}
+}

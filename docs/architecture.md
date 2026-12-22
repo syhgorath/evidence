@@ -1,0 +1,81 @@
+# Mimari
+
+```
+                ┌──────────────────────── evidence (tek ikili) ────────────────────────┐
+  AI istemcisi  │  evidence mcp   ──┐                                                   │
+  (Claude Code, │  (stdio MCP)      │                                                   │
+   Cursor …) ◀──┤                   ├──▶ internal/store ──▶ ~/Library/Application Support/evidence
+                │  evidence ui    ──┤     (dosya deposu)        store.json, config.json, projects/
+  Kullanıcı  ◀──┤  (webview +       │                                                   │
+                │   yerel API)    ──┘   internal/capture (screencapture, pano)          │
+                │  evidence add/list/verify … (CLI)                                     │
+                └───────────────────────────────────────────────────────────────────────┘
+```
+
+Tüm yüzler (CLI, MCP, arayüz) aynı depo paketini kullanır; aralarında süreç ya da ağ bağı yoktur.
+Aynı anda çalışan birden çok süreç (ör. açık pencere + AI'ın MCP sunucusu) proje başına dosya kilidiyle sıraya girer.
+
+## Paketler
+
+| Paket | Görev |
+|---|---|
+| `evidence` (kök) | Sürüm (`VERSION` gömülü) |
+| `cmd/evidence` | CLI, `ui` ve `mcp` giriş noktaları; pencere, menü ve global kısayol (`-tags webview`, cgo) |
+| `internal/store` | Bulgu deposu, proje çözümleme (`.evidence.json`), biçim sürümü |
+| `internal/mcp` | stdio JSON-RPC 2.0 MCP sunucusu, görsel küçültme |
+| `internal/web` | Arayüzün yerel HTTP API'si ve gömülü varlıklar (`assets/`) |
+| `internal/capture` | macOS bölge yakalama ve panodan görsel okuma |
+
+## Veri
+
+```
+<kök>/store.json                     {"format": 1}
+<kök>/config.json                    {"hotkey": "ctrl+alt+e"}   (isteğe bağlı)
+<kök>/projects/<proje>/.lock
+<kök>/projects/<proje>/<no>/finding.json
+<kök>/projects/<proje>/<no>/shot-N.png|jpg
+```
+
+- Kök: `$EVIDENCE_HOME`, yoksa `~/Library/Application Support/evidence`.
+- Yazmalar geçici dosya + `fsync` + `rename` ile atomik; bulgu numarası proje kilidi altında verilir.
+- Dışarıdan gelen metin temizlenir (denetim karakterleri, uzunluk sınırları), görsel türü içerikten denetlenir (PNG/JPEG, ≤ 20 MiB, ≤ 10 adet).
+
+### Durum makinesi
+
+```
+open ──▶ in_progress ──▶ fixed ──▶ verified
+  ▲            │            │
+  └────────────┴── reopen ──┘          wontfix (kullanıcı)
+```
+
+AI (MCP) yalnız `in_progress` ve `fixed` yazabilir, kapalı (`verified`/`wontfix`) bulguyu değiştiremez, yalnız not ekler.
+Kullanıcı her duruma geçebilir. Her geçiş `history`'ye kim (`user`/`ai`), ne zaman ve notla yazılır.
+
+## Sürümleme
+
+Üç ayrı sürüm vardır; birbirinden bağımsız artar:
+
+| Ne | Nerede | Ne zaman artar |
+|---|---|---|
+| **Uygulama** (SemVer) | `VERSION` → `evidence.Version()` (ikiliye gömülü), `Info.plist`, `/api/info`, MCP `serverInfo` | Her yayında. `CHANGELOG.md`'de `## [X.Y.Z] - GG-AA-YYYY` başlığı zorunlu (`TestVersionConsistency`) |
+| **Depo biçimi** | `store.Format`, `<kök>/store.json` | `finding.json` ya da klasör düzeni geriye uyumsuz değişince. Yeni sürüm eski biçimi taşır; eski sürüm yeni biçimi **açmaz** (`ErrNewerFormat`), veri bozulmaz |
+| **MCP protokolü** | `internal/mcp` `supportedProtocols` | İstemcinin istediği desteklenen en yeni sürüm seçilir |
+
+Uyumluluk kuralları:
+- `finding.json`'a alan **eklemek** biçim artırmaz (bilinmeyen alanlar okunurken yok sayılır, `omitempty`).
+- Alan silmek, adını ya da anlamını değiştirmek biçimi artırır ve `Open` içinde taşıma gerektirir.
+- MCP araç adları ve zorunlu parametreleri kararlı API'dir; değişiklik yeni araç adıyla yapılır, eskisi bir sürüm boyunca kalır.
+
+Sürüm çıkarma: `VERSION`'ı artır, `CHANGELOG.md`'de `[Unreleased]` içeriğini yeni başlığa taşı, PR → CI yeşil → `main`. (Otomatik sürüm iş akışı yol haritasında.)
+
+## Güvenlik
+
+- **Yerel API:** yalnız `127.0.0.1`, rastgele port. Açılış adresindeki tek kullanımlık jeton `HttpOnly`, `SameSite=Strict` oturum çerezine çevrilir. `Host` başlığı denetlenir (DNS rebinding), yazma isteklerinde `Origin` aynı köken olmalı. Sıkı CSP (`'self'`).
+- **MCP:** stdio; sunucu tek projeye bağlıdır (`-repo` / `.evidence.json`), başka projenin bulgularını göremez. Bulgu metni AI'a veri olarak sunulur; sunucu talimatı bunu açıkça söyler.
+- **Görsel yolu:** yalnız bulgunun kendi listesindeki dosya adları okunur (yol dışına çıkılamaz).
+
+## macOS bütünleşmesi
+
+- **Pencere:** `webview_go` (WKWebView), yalnız `-tags webview` derlemesinde. Ana menü cgo ile kurulur (yoksa ⌘C/⌘V/⌘Q çalışmaz).
+- **Global kısayol:** Carbon `RegisterEventHotKey` — erişilebilirlik izni gerektirmez. Basınca: `screencapture -i` (goroutine) → görsel sunucuda tek kullanımlık bekletilir → ana iş parçacığında uygulama öne gelir, `evidenceQuickCapture(id)` ile form görselle açılır. Esc ile iptalde hiçbir şey olmaz. Ayar: `EVIDENCE_HOTKEY` > `config.json` > `ctrl+alt+e`; `off` kapatır. Tuş kodları fiziksel (ANSI) konumdur.
+- **Ekran kaydı izni ve imza:** macOS izni uygulamanın imza kimliğine (designated requirement) bağlar. Ad-hoc imzada kimlik içerik özetidir ve her derlemede değişir → izin sıfırlanır. `scripts/setup-signing.sh` bir kez kendinden imzalı kod imzalama sertifikası üretir; `build-app.sh` onunla imzalar ve kimlik `certificate leaf = H"…"` olur, derlemeler arasında sabit kalır. Sertifika sistem güvenine eklenmez, yalnız kod imzalar (CA değildir).

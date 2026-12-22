@@ -1,0 +1,21 @@
+# Değişiklik günlüğü
+
+Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/), sürümleme [SemVer](https://semver.org/lang/tr/).
+Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] - GG-AA-YYYY` başlığına taşıma (test denetler).
+
+## [Unreleased]
+
+### Eklendi
+- **Global kısayol** (varsayılan ⌃⌥E): uygulama arka plandayken bölge seçimi → pencere öne gelir, yeni bulgu formu görselle açılır. Ayar: `EVIDENCE_HOTKEY` ya da depo kökündeki `config.json` (`{"hotkey": "cmd+shift+e"}`), `off` kapatır. Kenar çubuğunda kısayol ve sürüm gösterilir; kısayol kaydedilemezse nedeni yazar.
+- **Kalıcı imza:** `scripts/setup-signing.sh` kendinden imzalı kod imzalama sertifikası üretir; `build-app.sh` varsa onunla imzalar, ekran kaydı izni derlemeler arasında kalır.
+- Sürüm tek kaynaktan: kökteki `VERSION` ikiliye gömülür; `CHANGELOG` başlığı testle denetlenir.
+- Depo biçim sürümü (`store.json`): daha yeni biçimli depo eski sürümle açılmaz.
+- `docs/architecture.md`: bileşenler, veri, durum makinesi, sürümleme ve güvenlik.
+
+## [0.1.0] - 22-12-2026
+
+### Eklendi
+- Dosya tabanlı bulgu deposu (bulgu başına klasör, atomik yazma, proje kilidi).
+- stdio MCP sunucusu: `evidence_list`, `evidence_get` (görsellerle), `evidence_start`, `evidence_fixed`, `evidence_comment`, `evidence_add`; `bulgulara-bak` prompt'u. AI bulguyu kapatamaz.
+- CLI: `init`, `add` (`-snap`, `-clip`, `-i`), `list`, `show`, `verify`, `reopen`, `wontfix`, `note`, `projects`, `ui`, `mcp`, `mcp-config`.
+- Masaüstü arayüzü: tokenlı yerel API, gömülü pencere (`-tags webview`), `Evidence.app` betiği.

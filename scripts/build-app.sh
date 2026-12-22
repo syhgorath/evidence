@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Evidence.app üretir (gömülü pencereli derleme, ad-hoc imza).
 # Kullanım: scripts/build-app.sh [--install]   (--install: ~/Applications'a kopyalar)
-# Not: ekran kaydı izni uygulamanın imzasına bağlıdır; ad-hoc imzalı her yeni derlemeden sonra
-# macOS izni yeniden isteyebilir (Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem Ses Kaydı).
+# İmza: "Evidence Local Signing" sertifikası varsa onunla (bkz. scripts/setup-signing.sh) imzalanır; ekran kaydı
+# izni derlemeler arasında kalır. Yoksa ad-hoc imzalanır ve macOS izni her yeni derlemede yeniden isteyebilir.
+#   EVIDENCE_SIGN_IDENTITY=<ad>   EVIDENCE_SIGN_KEYCHAIN=<yol>
 set -euo pipefail
 
 die() { echo "HATA: $*" >&2; exit 1; }
@@ -10,9 +11,9 @@ die() { echo "HATA: $*" >&2; exit 1; }
 for c in go codesign plutil; do command -v "$c" >/dev/null || die "$c yok"; done
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VER="$(sed -n 's/^var version = "\(.*\)"/\1/p' "$ROOT/cmd/evidence/main.go")"
-[ -n "$VER" ] || die "sürüm okunamadı"
-SHORT="${VER%%-*}"
+VER="$(tr -d '[:space:]' < "$ROOT/VERSION")"
+[[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "VERSION geçersiz: '$VER'"
+SHORT="$VER"
 OUT="$ROOT/dist"
 APP="$OUT/Evidence.app"
 
@@ -41,9 +42,20 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 plutil -lint "$APP/Contents/Info.plist" >/dev/null || die "Info.plist geçersiz"
-codesign --force --deep -s - "$APP" >/dev/null 2>&1 || die "ad-hoc imza atılamadı"
+IDENT="${EVIDENCE_SIGN_IDENTITY:-Evidence Local Signing}"
+KCARGS=()
+[ -n "${EVIDENCE_SIGN_KEYCHAIN:-}" ] && KCARGS=(--keychain "$EVIDENCE_SIGN_KEYCHAIN")
+if security find-certificate -c "$IDENT" ${EVIDENCE_SIGN_KEYCHAIN:+"$EVIDENCE_SIGN_KEYCHAIN"} >/dev/null 2>&1; then
+    codesign --force --deep ${KCARGS[@]+"${KCARGS[@]}"} -s "$IDENT" "$APP" >/dev/null 2>&1 \
+        || die "'$IDENT' ile imzalanamadı (anahtar zinciri kilitli ya da erişim reddedildi?)"
+    SIGNED="kalıcı imza: $IDENT"
+else
+    codesign --force --deep -s - "$APP" >/dev/null 2>&1 || die "ad-hoc imza atılamadı"
+    SIGNED="ad-hoc imza (ekran kaydı izni her derlemede sıfırlanabilir; kalıcı imza için scripts/setup-signing.sh)"
+fi
 codesign --verify --deep --strict "$APP" || die "imza doğrulanamadı"
-echo "✅ $APP ($VER)"
+echo "✅ $APP ($VER, $SIGNED)"
+codesign -d -r- "$APP" 2>&1 | sed -n 's/^designated => /   kimlik: /p'
 
 if [ "${1:-}" = "--install" ]; then
     mkdir -p "$HOME/Applications"

@@ -34,11 +34,43 @@ type Server struct {
 	Capture func() ([]byte, error)
 	Clip    func() ([]byte, error)
 
-	mu        sync.Mutex
-	openToken string // tek kullanımlık
-	session   string
-	host      string // 127.0.0.1:port
-	snapping  sync.Mutex
+	Version string
+
+	mu          sync.Mutex
+	openToken   string // tek kullanımlık
+	session     string
+	host        string // 127.0.0.1:port
+	snapping    sync.Mutex
+	hotkey      string // ⌃⌥E (boşsa kapalı)
+	hotkeyErr   string
+	pending     map[string][]byte // kısayolla yakalanıp arayüzün alacağı görseller (tek kullanımlık)
+	pendingKeys []string
+}
+
+// SetHotkey: arayüzde gösterilecek kısayol etiketi ya da neden çalışmadığı.
+func (s *Server) SetHotkey(label, errMsg string) {
+	s.mu.Lock()
+	s.hotkey, s.hotkeyErr = label, errMsg
+	s.mu.Unlock()
+}
+
+const maxPending = 5
+
+// AddPending: görseli bekletir, arayüzün bir kez alabileceği kimliği döner. En eski taşan silinir.
+func (s *Server) AddPending(data []byte) string {
+	id := randHex(8)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.pending == nil {
+		s.pending = map[string][]byte{}
+	}
+	s.pending[id] = data
+	s.pendingKeys = append(s.pendingKeys, id)
+	for len(s.pendingKeys) > maxPending {
+		delete(s.pending, s.pendingKeys[0])
+		s.pendingKeys = s.pendingKeys[1:]
+	}
+	return id
 }
 
 func randHex(n int) string {
@@ -79,6 +111,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/status", s.auth(http.HandlerFunc(s.status)))
 	mux.Handle("POST /api/snap", s.auth(http.HandlerFunc(s.snap)))
 	mux.Handle("POST /api/clip", s.auth(http.HandlerFunc(s.clip)))
+	mux.Handle("GET /api/info", s.auth(http.HandlerFunc(s.info)))
+	mux.Handle("POST /api/pending", s.auth(http.HandlerFunc(s.takePending)))
 	return s.guard(mux)
 }
 
@@ -325,3 +359,33 @@ func (s *Server) sendImage(w http.ResponseWriter, get func() ([]byte, error)) {
 
 func (s *Server) snap(w http.ResponseWriter, r *http.Request) { s.sendImage(w, s.Capture) }
 func (s *Server) clip(w http.ResponseWriter, r *http.Request) { s.sendImage(w, s.Clip) }
+
+func (s *Server) info(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]string{"version": s.Version, "hotkey": s.hotkey, "hotkeyError": s.hotkeyErr})
+}
+
+// takePending: bekleyen görseli verir ve siler (POST: bir kez alınır).
+func (s *Server) takePending(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("id")
+	s.mu.Lock()
+	data, ok := s.pending[id]
+	if ok {
+		delete(s.pending, id)
+		for i, k := range s.pendingKeys {
+			if k == id {
+				s.pendingKeys = append(s.pendingKeys[:i], s.pendingKeys[i+1:]...)
+				break
+			}
+		}
+	}
+	s.mu.Unlock()
+	if !ok {
+		writeErr(w, store.ErrNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", http.DetectContentType(data))
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(data)
+}

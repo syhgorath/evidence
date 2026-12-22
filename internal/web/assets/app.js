@@ -385,6 +385,31 @@ async function refresh(withDetail) {
   }
 }
 
+/* ---------- kısayol ve sürüm ---------- */
+
+async function loadInfo() {
+  try {
+    const info = await api('/api/info');
+    $('#version').textContent = info.version ? 'v' + info.version : '';
+    const hk = $('#hotkey-info');
+    hk.replaceChildren();
+    hk.classList.toggle('bad', !!info.hotkeyError);
+    if (info.hotkey) hk.append('Hızlı kayıt: ', el('b', {}, info.hotkey));
+    else if (info.hotkeyError) hk.append('Kısayol çalışmıyor: ' + info.hotkeyError);
+  } catch {}
+}
+
+// Pencere katmanı (Go) kısayolla yakalanan görseli bu fonksiyonla verir.
+window.evidenceQuickCapture = async (id) => {
+  try {
+    const blob = await api('/api/pending?id=' + encodeURIComponent(id), { method: 'POST' });
+    if (!$('#dlg-new').open) openNew();
+    addShot(blob);
+    $('#form-new').title.focus();
+  } catch (e) { toast(e.message, true); }
+};
+window.evidenceToast = (msg, bad) => toast(msg, bad);
+
 function wire() {
   $('#btn-new').addEventListener('click', openNew);
   $('#form-new').addEventListener('submit', saveNew);
@@ -427,4 +452,5 @@ function wire() {
 }
 
 wire();
+loadInfo();
 refresh(true);

@@ -23,6 +23,7 @@ evidence reopen 3 -n "hâlâ taşıyor"
 ## Masaüstü arayüzü
 
 ```bash
+scripts/setup-signing.sh          # bir kez: kalıcı imza sertifikası (ekran kaydı izni derlemeler arasında kalır)
 scripts/build-app.sh --install    # dist/Evidence.app üretir, ~/Applications'a kopyalar
 evidence ui                       # pencereli derlemede pencere (go build -tags webview)
 evidence ui -browser              # tarayıcıda
@@ -30,9 +31,13 @@ evidence ui -browser              # tarayıcıda
 
 Projeler, bulgular (Aktif / Onay bekliyor / Tümü), ayrıntı ve geçmiş; **⌘N** yeni bulgu:
 görseli ⌘V ile yapıştır, sürükle, "Ekrandan seç" ya da "Panodan al". Liste 4 saniyede bir
-tazelenir, AI'ın yaptığı değişiklikler kendiliğinden görünür. "Ekrandan seç" için Evidence.app'e
+tazelenir, AI'ın yaptığı değişiklikler kendiliğinden görünür.
+
+**Global kısayol ⌃⌥E:** uygulama açıkken (arka planda ya da küçültülmüş) herhangi bir yerde basın → bölgeyi seçin →
+form görselle açılır, başlığı yazıp ⌘↵. Değiştirmek için `config.json` (depo kökünde) `{"hotkey": "cmd+shift+e"}`
+ya da `EVIDENCE_HOTKEY`; `off` kapatır. Pencereyi kapatmak uygulamadan çıkar; arka planda tutmak için ⌘H ya da ⌘M. "Ekrandan seç" için Evidence.app'e
 ekran kaydı izni verin (Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem Ses Kaydı).
-Ad-hoc imzalı her yeni derlemeden sonra macOS bu izni yeniden isteyebilir.
+`setup-signing.sh` çalıştırılmadıysa (ad-hoc imza) macOS bu izni her yeni derlemede yeniden ister.
 
 Arayüz yalnız 127.0.0.1'de çalışır; tek kullanımlık açılış jetonu oturum çerezine çevrilir,
 Host ve Origin denetlenir.
@@ -47,3 +52,5 @@ Depo: `$EVIDENCE_HOME`, yoksa `~/Library/Application Support/evidence/projects/<
 
 MCP araçları: `evidence_list`, `evidence_get` (görseller image olarak, büyükse 1568 px'e küçültülür),
 `evidence_start`, `evidence_fixed` (not zorunlu), `evidence_comment`, `evidence_add`.
+
+Mimari, veri biçimi ve sürümleme: [docs/architecture.md](docs/architecture.md) · Yol haritası: [ROADMAP.md](ROADMAP.md) · Değişiklikler: [CHANGELOG.md](CHANGELOG.md)

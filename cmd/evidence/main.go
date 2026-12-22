@@ -12,12 +12,13 @@ import (
 	"strconv"
 	"strings"
 
+	"evidence"
 	"evidence/internal/capture"
 	"evidence/internal/mcp"
 	"evidence/internal/store"
 )
 
-var version = "0.1.0-dev"
+var version = evidence.Version()
 
 const usage = `evidence: proje bulguları (hata kayıtları) ve AI için MCP sunucusu
 

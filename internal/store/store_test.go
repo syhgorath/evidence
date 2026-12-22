@@ -173,3 +173,25 @@ func TestResolveProject(t *testing.T) {
 		t.Fatal(SlugFromName("My Repo!"))
 	}
 }
+
+func TestFormatGuard(t *testing.T) {
+	root := t.TempDir()
+	if _, err := Open(root); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(filepath.Join(root, "store.json"))
+	if string(b) != "{\"format\":1}\n" {
+		t.Fatalf("store.json: %q", b)
+	}
+	if _, err := Open(root); err != nil {
+		t.Fatalf("aynı biçim açılmalı: %v", err)
+	}
+	os.WriteFile(filepath.Join(root, "store.json"), []byte(`{"format":2}`), 0o600)
+	if _, err := Open(root); !errors.Is(err, ErrNewerFormat) {
+		t.Fatalf("yeni biçim reddedilmeli: %v", err)
+	}
+	os.WriteFile(filepath.Join(root, "store.json"), []byte(`bozuk`), 0o600)
+	if _, err := Open(root); err == nil {
+		t.Fatal("bozuk meta reddedilmeli")
+	}
+}
