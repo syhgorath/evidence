@@ -1,0 +1,175 @@
+//go:build webview && darwin
+
+package main
+
+// Menü çubuğu simgesi (NSStatusItem), "kapat = gizle" ve ekran kaydı izni (CoreGraphics).
+// Pencere kapatılınca (kırmızı düğme, ⌘W) uygulama çıkmaz: pencere gizlenir, Dock simgesi kalkar
+// (accessory), menü çubuğu simgesi ve global kısayol çalışmaya devam eder. Çıkış: ⌘Q ya da menüden "Çık".
+// //export'lu geri çağırmalar hotkey_export_darwin.go'dadır.
+
+/*
+#cgo CFLAGS: -x objective-c
+#cgo LDFLAGS: -framework Cocoa -framework CoreGraphics
+#import <Cocoa/Cocoa.h>
+#import <CoreGraphics/CoreGraphics.h>
+
+extern void evidenceMenuCapture(void);
+
+static void evidenceShowWindow(void) {
+	[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+	[NSApp unhide:nil];
+	for (NSWindow *w in [NSApp windows]) {
+		if ([w isMiniaturized]) [w deminiaturize:nil];
+		[w makeKeyAndOrderFront:nil];
+	}
+	[NSApp activateIgnoringOtherApps:YES];
+}
+
+static void evidenceHideWindow(void) {
+	for (NSWindow *w in [NSApp windows]) [w orderOut:nil];
+	[NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+}
+
+@interface EvidenceMenuTarget : NSObject
+@end
+@implementation EvidenceMenuTarget
+- (void)capture:(id)sender { evidenceMenuCapture(); }
+- (void)show:(id)sender { evidenceShowWindow(); }
+- (void)hideWindow:(id)sender { evidenceHideWindow(); }
+- (void)quit:(id)sender { [NSApp terminate:nil]; }
+@end
+
+static NSStatusItem *evidenceStatusItem = nil;
+static NSMenuItem *evidenceInfoItem = nil;
+static EvidenceMenuTarget *evidenceTarget = nil;
+
+// Şablon simge: vizör köşeleri + nokta (menü çubuğunda açık/koyu temaya göre renklenir).
+static NSImage *evidenceStatusImage(void) {
+	NSImage *img = [NSImage imageWithSize:NSMakeSize(18, 18) flipped:NO drawingHandler:^BOOL(NSRect r) {
+		[[NSColor blackColor] set];
+		CGFloat a = 4.2, lo = 2.5, hi = 15.5;
+		NSBezierPath *p = [NSBezierPath bezierPath];
+		[p setLineWidth:1.7];
+		[p setLineCapStyle:NSLineCapStyleRound];
+		[p setLineJoinStyle:NSLineJoinStyleRound];
+		// sol üst, sağ üst, sol alt, sağ alt
+		[p moveToPoint:NSMakePoint(lo, hi - a)]; [p lineToPoint:NSMakePoint(lo, hi)]; [p lineToPoint:NSMakePoint(lo + a, hi)];
+		[p moveToPoint:NSMakePoint(hi - a, hi)]; [p lineToPoint:NSMakePoint(hi, hi)]; [p lineToPoint:NSMakePoint(hi, hi - a)];
+		[p moveToPoint:NSMakePoint(lo, lo + a)]; [p lineToPoint:NSMakePoint(lo, lo)]; [p lineToPoint:NSMakePoint(lo + a, lo)];
+		[p moveToPoint:NSMakePoint(hi - a, lo)]; [p lineToPoint:NSMakePoint(hi, lo)]; [p lineToPoint:NSMakePoint(hi, lo + a)];
+		[p stroke];
+		[[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(9 - 2.8, 9 - 2.8, 5.6, 5.6)] fill];
+		return YES;
+	}];
+	[img setTemplate:YES];
+	return img;
+}
+
+static NSMenuItem *evidenceAddItem(NSMenu *m, NSString *title, SEL action, NSString *key, NSUInteger mods) {
+	NSMenuItem *it = [[NSMenuItem alloc] initWithTitle:title action:action keyEquivalent:key];
+	[it setTarget:evidenceTarget];
+	if ([key length] > 0) [it setKeyEquivalentModifierMask:mods];
+	[m addItem:it];
+	return it;
+}
+
+static void evidenceInstallStatusItem(const char *chotkey) {
+	if (evidenceStatusItem != nil) return;
+	evidenceTarget = [[EvidenceMenuTarget alloc] init];
+	NSString *hk = [NSString stringWithUTF8String:chotkey];
+
+	evidenceStatusItem = [[NSStatusBar systemStatusBar] statusItemWithLength:NSVariableStatusItemLength];
+	evidenceStatusItem.button.image = evidenceStatusImage();
+	evidenceStatusItem.button.imagePosition = NSImageLeft;
+	evidenceStatusItem.button.toolTip = @"Evidence";
+
+	NSMenu *menu = [[NSMenu alloc] init];
+	NSString *cap = [hk length] > 0 ? [NSString stringWithFormat:@"Bulgu yakala  %@", hk] : @"Bulgu yakala";
+	evidenceAddItem(menu, cap, @selector(capture:), @"", 0);
+	evidenceAddItem(menu, @"Evidence'ı aç", @selector(show:), @"", 0);
+	[menu addItem:[NSMenuItem separatorItem]];
+	evidenceInfoItem = [[NSMenuItem alloc] initWithTitle:@"…" action:nil keyEquivalent:@""];
+	[evidenceInfoItem setEnabled:NO];
+	[menu addItem:evidenceInfoItem];
+	[menu addItem:[NSMenuItem separatorItem]];
+	evidenceAddItem(menu, @"Çık", @selector(quit:), @"q", NSEventModifierFlagCommand);
+	evidenceStatusItem.menu = menu;
+
+	// Kapat = gizle: kırmızı düğme ve ⌘W pencereyi gizler, uygulamayı kapatmaz.
+	for (NSWindow *w in [NSApp windows]) {
+		NSButton *b = [w standardWindowButton:NSWindowCloseButton];
+		[b setTarget:evidenceTarget];
+		[b setAction:@selector(hideWindow:)];
+	}
+	NSMenuItem *winItem = [[NSMenuItem alloc] init];
+	NSMenu *winMenu = [[NSMenu alloc] initWithTitle:@"Window"];
+	evidenceAddItem(winMenu, @"Close Window", @selector(hideWindow:), @"w", NSEventModifierFlagCommand);
+	NSMenuItem *mini = [winMenu addItemWithTitle:@"Minimize" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
+	[mini setKeyEquivalentModifierMask:NSEventModifierFlagCommand];
+	[winItem setSubmenu:winMenu];
+	[[NSApp mainMenu] addItem:winItem];
+}
+
+// evidenceSetStatus: onay bekleyen sayısı simgenin yanında; bilgi satırı menüde.
+static void evidenceSetStatus(int fixed, int active) {
+	if (evidenceStatusItem == nil) return;
+	evidenceStatusItem.button.title = fixed > 0 ? [NSString stringWithFormat:@" %d", fixed] : @"";
+	evidenceInfoItem.title = [NSString stringWithFormat:@"Onay bekleyen %d · aktif %d", fixed, active];
+}
+
+static void evidenceTerminate(void) { [NSApp terminate:nil]; }
+
+static int evidenceScreenPreflight(void) { return CGPreflightScreenCaptureAccess() ? 1 : 0; }
+static int evidenceScreenRequest(void) { return CGRequestScreenCaptureAccess() ? 1 : 0; }
+*/
+import "C"
+
+import (
+	"sync"
+	"unsafe"
+)
+
+var (
+	menuMu        sync.Mutex
+	menuCaptureFn func()
+)
+
+// installStatusItem: ana iş parçacığında (webview.New sonrası, Run öncesi).
+func installStatusItem(hotkeyLabel string, onCapture func()) {
+	menuMu.Lock()
+	menuCaptureFn = onCapture
+	menuMu.Unlock()
+	cs := C.CString(hotkeyLabel)
+	defer C.free(unsafe.Pointer(cs))
+	C.evidenceInstallStatusItem(cs)
+}
+
+func fireMenuCapture() {
+	menuMu.Lock()
+	fn := menuCaptureFn
+	menuMu.Unlock()
+	if fn != nil {
+		fn()
+	}
+}
+
+// setStatus: ana iş parçacığında.
+func setStatus(fixed, active int) { C.evidenceSetStatus(C.int(fixed), C.int(active)) }
+
+// showWindow: ana iş parçacığında; uygulamayı Dock'a geri getirip öne alır.
+func showWindow() { C.evidenceShowWindow() }
+
+// screenPermission: bu süreç ekranı kaydedebilir mi (istem göstermez). macOS izni yeniden başlatmada uygular.
+func screenPermission() string {
+	if C.evidenceScreenPreflight() == 1 {
+		return "granted"
+	}
+	return "denied"
+}
+
+// requestScreenPermission: ilk seferde sistem istemini gösterir ve uygulamayı Ayarlar listesine ekler.
+// Ana iş parçacığında çağrılmalı.
+func requestScreenPermission() bool { return C.evidenceScreenRequest() == 1 }
+
+// terminateApp: ana iş parçacığında.
+func terminateApp() { C.evidenceTerminate() }

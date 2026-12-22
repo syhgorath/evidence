@@ -399,6 +399,26 @@ async function loadInfo() {
   } catch {}
 }
 
+// İzin kartı: yalnız pencereli uygulamada (durum "unknown" ise gizli).
+let perm = { screen: 'unknown' };
+async function loadPermission() {
+  try { perm = await api('/api/permission'); } catch { return; }
+  const card = $('#perm');
+  card.hidden = perm.screen !== 'denied';
+  $('#btn-perm').hidden = !perm.canRequest;
+  $('#btn-relaunch').hidden = !perm.canRelaunch;
+}
+
+window.evidenceNeedPermission = async () => {
+  await loadPermission();
+  const card = $('#perm');
+  card.hidden = false;
+  card.classList.remove('flash');
+  void card.offsetWidth; // animasyonu yeniden başlat
+  card.classList.add('flash');
+  toast('Ekrandan seçmek için ekran kaydı izni gerekli', true);
+};
+
 // Pencere katmanı (Go) kısayolla yakalanan görseli bu fonksiyonla verir.
 window.evidenceQuickCapture = async (id) => {
   try {
@@ -422,7 +442,18 @@ function wire() {
     localStorage.setItem('filter', f);
     loadList();
   });
-  $('#btn-snap').addEventListener('click', (e) => grab('/api/snap', e.currentTarget));
+  $('#btn-perm').addEventListener('click', async () => {
+    try { perm = await api('/api/permission/request', { method: 'POST' }); } catch (e) { toast(e.message, true); return; }
+    if (perm.screen === 'granted') { $('#perm').hidden = true; toast('İzin var'); return; }
+    toast('Ayarlar\'da Evidence\'ı açın, sonra "Yeniden başlat"');
+  });
+  $('#btn-relaunch').addEventListener('click', async () => {
+    try { await api('/api/relaunch', { method: 'POST' }); toast('Yeniden başlatılıyor…'); } catch (e) { toast(e.message, true); }
+  });
+  $('#btn-snap').addEventListener('click', (e) => {
+    if (perm.screen === 'denied') { window.evidenceNeedPermission(); return; }
+    grab('/api/snap', e.currentTarget);
+  });
   $('#btn-clip').addEventListener('click', (e) => grab('/api/clip', e.currentTarget));
   $('#file').addEventListener('change', (e) => { [...e.target.files].forEach(addShot); e.target.value = ''; });
 
@@ -448,9 +479,11 @@ function wire() {
   });
 
   setInterval(() => { if (!document.hidden) refresh(false); }, 4000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(false); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(false); loadPermission(); } });
+  window.addEventListener('focus', loadPermission);
 }
 
 wire();
 loadInfo();
+loadPermission();
 refresh(true);

@@ -8,9 +8,8 @@ package main
 
 /*
 #cgo CFLAGS: -x objective-c
-#cgo LDFLAGS: -framework Carbon -framework Cocoa
+#cgo LDFLAGS: -framework Carbon
 #import <Carbon/Carbon.h>
-#import <Cocoa/Cocoa.h>
 
 extern void evidenceHotkeyFired(void);
 
@@ -37,15 +36,6 @@ static int evidenceRegisterHotkey(UInt32 keyCode, UInt32 mods) {
 	return (int)RegisterEventHotKey(keyCode, mods, hid, GetApplicationEventTarget(), 0, &evidenceHotkeyRef);
 }
 
-// evidenceActivate: uygulamayı öne getirir, küçültülmüş pencereyi açar.
-static void evidenceActivate(void) {
-	[NSApp unhide:nil];
-	for (NSWindow *w in [NSApp windows]) {
-		if ([w isMiniaturized]) [w deminiaturize:nil];
-		[w makeKeyAndOrderFront:nil];
-	}
-	[NSApp activateIgnoringOtherApps:YES];
-}
 */
 import "C"
 
@@ -83,4 +73,5 @@ func fireHotkey() {
 }
 
 // activateApp: ana iş parçacığında çağrılmalı (webview Dispatch içinden).
-func activateApp() { C.evidenceActivate() }
+// Pencere gizliyse (Dock'tan kalkmışsa) geri getirir.
+func activateApp() { showWindow() }

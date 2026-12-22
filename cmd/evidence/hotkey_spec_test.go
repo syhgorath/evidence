@@ -50,3 +50,10 @@ func TestHotkeySetting(t *testing.T) {
 		t.Fatalf("ortam değişkeni öncelikli olmalı: %q", got)
 	}
 }
+
+func TestAppBundle(t *testing.T) {
+	// test ikilisi bir .app içinde değil
+	if b := appBundle(); b != "" {
+		t.Fatalf("beklenmeyen paket: %q", b)
+	}
+}

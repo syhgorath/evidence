@@ -13,6 +13,9 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - `docs/architecture.md`: bileşenler, veri, durum makinesi, sürümleme ve güvenlik.
 - Uygulama simgesi (`assets/icon.png`, `scripts/make-icon.swift` ile CoreGraphics'te çizilir); `.app` paketinde ve arayüzde.
 
+- **Menü çubuğu simgesi:** "Bulgu yakala", "Evidence'ı aç", onay bekleyen/aktif sayıları ve "Çık"; onay bekleyen varsa sayısı simgenin yanında. Pencereyi kapatmak (kırmızı düğme, ⌘W) artık uygulamadan çıkmaz: pencere gizlenir, Dock simgesi kalkar, kısayol çalışmaya devam eder. Çıkış: ⌘Q ya da menüden "Çık".
+- **İzin rehberi:** ekran kaydı izni uygulamanın kendisinden denetlenir (`CGPreflightScreenCaptureAccess`) ve istenir (`CGRequestScreenCaptureAccess`). İzin yoksa kenar çubuğunda "Ayarları aç" / "Yeniden başlat" kartı çıkar; kısayol ve "Ekrandan seç" seçimi başlatmadan bu karta yönlendirir. Pencere her öne geldiğinde durum yeniden denetlenir.
+
 ### Düzeltildi
 - `build-app.sh` çıktısı `dist/build.noindex/`'e taşındı ve Launch Services kaydı silinir: derleme kopyası artık kurulu uygulamanın yanında ikinci bir "Evidence" olarak görünmüyor.
 

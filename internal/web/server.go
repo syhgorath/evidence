@@ -35,6 +35,10 @@ type Server struct {
 	Clip    func() ([]byte, error)
 
 	Version string
+	// İzin kancaları (pencereli uygulama doldurur; boşsa izin durumu "unknown", istek/yeniden başlatma yok).
+	PermissionStatus  func() string // "granted" | "denied" | "unknown"
+	RequestPermission func()        // sistem istemi; izin yoksa Ayarlar'ı açar
+	Relaunch          func() error  // uygulamayı yeniden başlatır (izin yeniden başlatmada geçerli olur)
 
 	mu          sync.Mutex
 	openToken   string // tek kullanımlık
@@ -112,6 +116,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/snap", s.auth(http.HandlerFunc(s.snap)))
 	mux.Handle("POST /api/clip", s.auth(http.HandlerFunc(s.clip)))
 	mux.Handle("GET /api/info", s.auth(http.HandlerFunc(s.info)))
+	mux.Handle("GET /api/permission", s.auth(http.HandlerFunc(s.permission)))
+	mux.Handle("POST /api/permission/request", s.auth(http.HandlerFunc(s.permissionRequest)))
+	mux.Handle("POST /api/relaunch", s.auth(http.HandlerFunc(s.relaunch)))
 	mux.Handle("POST /api/pending", s.auth(http.HandlerFunc(s.takePending)))
 	return s.guard(mux)
 }
@@ -388,4 +395,33 @@ func (s *Server) takePending(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", http.DetectContentType(data))
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(data)
+}
+
+func (s *Server) permission(w http.ResponseWriter, r *http.Request) {
+	st := "unknown"
+	if s.PermissionStatus != nil {
+		st = s.PermissionStatus()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"screen": st, "canRequest": s.RequestPermission != nil, "canRelaunch": s.Relaunch != nil})
+}
+
+func (s *Server) permissionRequest(w http.ResponseWriter, r *http.Request) {
+	if s.RequestPermission == nil {
+		writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "izin isteği yalnız Evidence.app içinde"})
+		return
+	}
+	s.RequestPermission()
+	s.permission(w, r)
+}
+
+func (s *Server) relaunch(w http.ResponseWriter, r *http.Request) {
+	if s.Relaunch == nil {
+		writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "yeniden başlatma yalnız Evidence.app içinde"})
+		return
+	}
+	if err := s.Relaunch(); err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]string{"status": "yeniden başlatılıyor"})
 }

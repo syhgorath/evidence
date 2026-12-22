@@ -63,6 +63,13 @@ kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--line); border-
 .badge { font-size: 11px; min-width: 18px; text-align: center; border-radius: 9px; padding: 0 6px; background: color-mix(in srgb, var(--text) 10%, transparent); }
 .badge.fixed { background: var(--fixed); color: #fff; }
 .side-foot { padding: 12px; border-top: 1px solid var(--line); }
+.perm { background: color-mix(in srgb, var(--open) 12%, var(--panel)); border: 1px solid color-mix(in srgb, var(--open) 45%, var(--line)); border-radius: var(--radius); padding: 10px; margin-bottom: 10px; font-size: 12px; }
+.perm.flash { animation: flash 1.2s ease-out 2; }
+@keyframes flash { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--open) 60%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+.perm-title { font-weight: 700; color: var(--open); margin-bottom: 4px; }
+.perm-text { color: var(--text); margin-bottom: 8px; line-height: 1.4; }
+.perm-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.perm-actions .btn { padding: 3px 8px; font-size: 12px; }
 .hk { font-size: 11px; color: var(--muted); margin-top: 8px; text-align: center; }
 .hk b { color: var(--text); font-weight: 600; }
 .hk.bad { color: var(--err); text-align: left; }

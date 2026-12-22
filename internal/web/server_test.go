@@ -226,3 +226,41 @@ func TestPendingAndInfo(t *testing.T) {
 		t.Fatalf("sınır: %d %d", len(e.srv.pending), len(e.srv.pendingKeys))
 	}
 }
+
+func TestPermissionEndpoints(t *testing.T) {
+	e := setup(t)
+	// kancasız (tarayıcı modu): bilinmiyor, istek ve yeniden başlatma yok
+	r, b := e.do(t, "GET", "/api/permission", nil, "")
+	if r.StatusCode != 200 || !bytes.Contains(b, []byte(`"screen":"unknown"`)) || !bytes.Contains(b, []byte(`"canRelaunch":false`)) {
+		t.Fatalf("kancasız: %s", b)
+	}
+	if r, _ = e.do(t, "POST", "/api/permission/request", nil, ""); r.StatusCode != http.StatusNotImplemented {
+		t.Fatalf("kancasız istek: %d", r.StatusCode)
+	}
+	if r, _ = e.do(t, "POST", "/api/relaunch", nil, ""); r.StatusCode != http.StatusNotImplemented {
+		t.Fatalf("kancasız yeniden başlatma: %d", r.StatusCode)
+	}
+
+	status := "denied"
+	requested, relaunched := 0, 0
+	e.srv.PermissionStatus = func() string { return status }
+	e.srv.RequestPermission = func() { requested++; status = "granted" }
+	e.srv.Relaunch = func() error { relaunched++; return nil }
+	if _, b = e.do(t, "GET", "/api/permission", nil, ""); !bytes.Contains(b, []byte(`"screen":"denied"`)) || !bytes.Contains(b, []byte(`"canRequest":true`)) {
+		t.Fatalf("denied: %s", b)
+	}
+	r, b = e.do(t, "POST", "/api/permission/request", nil, "")
+	if r.StatusCode != 200 || requested != 1 || !bytes.Contains(b, []byte(`"screen":"granted"`)) {
+		t.Fatalf("istek: %d %d %s", r.StatusCode, requested, b)
+	}
+	if r, _ = e.do(t, "POST", "/api/relaunch", nil, ""); r.StatusCode != http.StatusAccepted || relaunched != 1 {
+		t.Fatalf("yeniden başlatma: %d %d", r.StatusCode, relaunched)
+	}
+	if r, _ = e.do(t, "GET", "/api/relaunch", nil, ""); r.StatusCode == 200 || relaunched != 1 {
+		t.Fatal("GET yeniden başlatmamalı")
+	}
+	e.srv.Relaunch = func() error { return errors.New("olmadı") }
+	if r, _ = e.do(t, "POST", "/api/relaunch", nil, ""); r.StatusCode != 500 {
+		t.Fatalf("hata: %d", r.StatusCode)
+	}
+}

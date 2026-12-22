@@ -2,7 +2,8 @@
 
 package main
 
-// Gömülü pencere: macOS'ta WKWebView yerel arayüz adresini gösterir; pencere kapanınca runWindow döner.
+// Gömülü pencere: macOS'ta WKWebView yerel arayüz adresini gösterir. Menü çubuğu simgesi kurulur;
+// pencereyi kapatmak gizler, ⌘Q ya da menüden "Çık" uygulamadan çıkar (Run döner).
 // Derleme: CGO + `-tags webview`. Bağımlılık: github.com/webview/webview_go (MIT), varsayılan derlemeye girmez.
 
 import (
@@ -17,20 +18,36 @@ func runWindow(url, title string, hooks windowHooks) {
 	w.SetTitle(title)
 	w.SetSize(1240, 800, webview.HintNone)
 	installNativeMenu(title) // menü olmadan ⌘C/⌘V/⌘Q çalışmaz
-	if hooks.Hotkey != nil && hooks.OnHotkey != nil {
-		// front: ana iş parçacığında uygulamayı öne getirip arayüzde js çalıştırır
-		front := func(js string) {
-			w.Dispatch(func() {
-				activateApp()
-				if js != "" {
-					w.Eval(js)
-				}
-			})
+
+	dispatch := func(f func()) { w.Dispatch(f) }
+	// front: ana iş parçacığında uygulamayı öne getirip arayüzde js çalıştırır
+	front := func(js string) {
+		w.Dispatch(func() {
+			activateApp()
+			if js != "" {
+				w.Eval(js)
+			}
+		})
+	}
+	capture := func() {
+		if hooks.OnCapture != nil {
+			hooks.OnCapture(front)
 		}
-		err := registerHotkey(*hooks.Hotkey, func() { hooks.OnHotkey(front) })
+	}
+
+	label := ""
+	if hooks.Hotkey != nil {
+		err := registerHotkey(*hooks.Hotkey, capture)
+		if err == nil {
+			label = hooks.Hotkey.Label
+		}
 		if hooks.OnHotkeyResult != nil {
 			hooks.OnHotkeyResult(err)
 		}
+	}
+	installStatusItem(label, capture)
+	if hooks.OnReady != nil {
+		hooks.OnReady(dispatch)
 	}
 	w.Navigate(url)
 	w.Run()

@@ -35,7 +35,13 @@ tazelenir, AI'ın yaptığı değişiklikler kendiliğinden görünür.
 
 **Global kısayol ⌃⌥E:** uygulama açıkken (arka planda ya da küçültülmüş) herhangi bir yerde basın → bölgeyi seçin →
 form görselle açılır, başlığı yazıp ⌘↵. Değiştirmek için `config.json` (depo kökünde) `{"hotkey": "cmd+shift+e"}`
-ya da `EVIDENCE_HOTKEY`; `off` kapatır. Pencereyi kapatmak uygulamadan çıkar; arka planda tutmak için ⌘H ya da ⌘M. "Ekrandan seç" için Evidence.app'e
+ya da `EVIDENCE_HOTKEY`; `off` kapatır.
+
+**Menü çubuğu:** pencereyi kapatmak uygulamadan çıkmaz; Evidence menü çubuğunda kalır ("Bulgu yakala",
+"Evidence'ı aç", onay bekleyen sayısı). Çıkmak için ⌘Q ya da menüden "Çık".
+
+**Ekran kaydı izni:** yoksa kenar çubuğunda bir kart çıkar: "Ayarları aç" → listede Evidence'ı açın → "Yeniden başlat".
+İzin karışırsa sıfırlamak için: `tccutil reset ScreenCapture io.github.syhgorath.evidence` "Ekrandan seç" için Evidence.app'e
 ekran kaydı izni verin (Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem Ses Kaydı).
 `setup-signing.sh` çalıştırılmadıysa (ad-hoc imza) macOS bu izni her yeni derlemede yeniden ister.
 
