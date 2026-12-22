@@ -157,3 +157,21 @@ func TestPrompt(t *testing.T) {
 }
 
 func mustJSON(v any) string { b, _ := json.Marshal(v); return string(b) }
+
+func TestListQuery(t *testing.T) {
+	s := newServer(t)
+	s.Store.Create("keylab", store.New{Title: "Kart taşıyor"})
+	s.Store.Create("keylab", store.New{Title: "Esc çalışmıyor"})
+	r := callTool(t, s, "evidence_list", map[string]any{"query": "KART"})
+	if !strings.Contains(textOf(r), "Kart taşıyor") || strings.Contains(textOf(r), "Esc") {
+		t.Fatalf("query: %s", textOf(r))
+	}
+	if r = callTool(t, s, "evidence_list", map[string]any{"query": "#2"}); !strings.Contains(textOf(r), "Esc") || !strings.Contains(textOf(r), `"count": 1`) {
+		t.Fatalf("#2: %s", textOf(r))
+	}
+	// silinen bulgu AI'a görünmez
+	s.Store.Delete("keylab", 1)
+	if r = callTool(t, s, "evidence_get", map[string]any{"id": 1}); !r.IsError {
+		t.Fatal("çöpteki bulgu okunmamalı")
+	}
+}

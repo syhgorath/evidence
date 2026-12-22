@@ -13,6 +13,7 @@
     <div class="brand"><img src="icon.png" alt="" class="logo">Evidence</div>
     <div class="side-label">Projeler</div>
     <nav id="projects" class="projects"></nav>
+    <button id="btn-trash" class="proj trash-link" type="button"><span class="name">🗑 Çöp</span><span id="trash-count" class="badge" hidden></span></button>
     <div class="side-foot">
       <div id="perm" class="perm" hidden>
         <div class="perm-title">Ekran kaydı izni yok</div>
@@ -30,7 +31,11 @@
 
   <section class="listpane">
     <header class="toolbar">
-      <h1 id="project-title">—</h1>
+      <div class="title-row">
+        <h1 id="project-title">—</h1>
+        <button id="btn-empty-trash" class="btn danger small" type="button" hidden>Çöpü boşalt</button>
+      </div>
+      <input id="search" type="search" placeholder="Ara: başlık, metin, not, #no  (⌘F)" autocomplete="off" spellcheck="false">
       <div class="seg" id="filters" role="tablist">
         <button data-f="active" class="on">Aktif</button>
         <button data-f="fixed">Onay bekliyor</button>
@@ -96,6 +101,37 @@
 </dialog>
 
 <dialog id="dlg-img" class="dlg-img"><img id="img-full" alt=""></dialog>
+
+<dialog id="dlg-confirm" class="dlg small">
+  <form method="dialog">
+    <div class="dlg-body">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-text" class="confirm-text"></p>
+    </div>
+    <footer class="dlg-foot">
+      <button value="no" class="btn" id="confirm-no">Vazgeç</button>
+      <button value="yes" class="btn primary" id="confirm-yes">Tamam</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog id="dlg-editor" class="dlg editor">
+  <header class="dlg-head">
+    <h2>Görseli düzenle</h2>
+    <div class="seg" id="editor-tools">
+      <button type="button" data-tool="redact" class="on" title="Bölgeyi düz renkle tamamen kapatır: token, parola, kişisel bilgi için güvenli olan budur">■ Gizle</button>
+      <button type="button" data-tool="pixel" title="Bölgeyi pikselleştirir: görünümü korur ama gizli metin için güvenli değildir (pikselleştirilmiş yazı bazen geri çözülebilir)">▦ Pikselleştir</button>
+      <button type="button" data-tool="box" title="Dikkat çekmek için kırmızı kutu">▢ Kutu</button>
+    </div>
+    <button type="button" class="btn small" id="editor-undo">Geri al</button>
+  </header>
+  <div class="editor-stage"><canvas id="editor-canvas"></canvas></div>
+  <footer class="dlg-foot">
+    <span class="muted">Sürükleyerek bölge seçin. Gizli bilgi için <b>Gizle</b>'yi kullanın. Uygulanınca orijinal saklanmaz.</span>
+    <button type="button" class="btn" id="editor-cancel">Vazgeç</button>
+    <button type="button" class="btn primary" id="editor-save">Uygula</button>
+  </footer>
+</dialog>
 
 <div id="toast" class="toast" hidden></div>
 <script src="app.js"></script>

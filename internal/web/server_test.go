@@ -264,3 +264,85 @@ func TestPermissionEndpoints(t *testing.T) {
 		t.Fatalf("hata: %d", r.StatusCode)
 	}
 }
+
+func multipartBody(t *testing.T, fields map[string]string, files map[string][]byte) ([]byte, string) {
+	t.Helper()
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	for k, v := range fields {
+		mw.WriteField(k, v)
+	}
+	for field, data := range files {
+		fw, _ := mw.CreateFormFile(field, "x.png")
+		fw.Write(data)
+	}
+	mw.Close()
+	return body.Bytes(), mw.FormDataContentType()
+}
+
+func TestEditImagesTrashSearch(t *testing.T) {
+	e := setup(t)
+	st := e.srv.Store
+	st.Create("keylab", store.New{Title: "Kart taşıyor", Images: []store.Image{{Data: pngBytes(t)}}})
+	st.Create("keylab", store.New{Title: "Esc çalışmıyor"})
+
+	// arama
+	_, b := e.do(t, "GET", "/api/findings?project=keylab&status=all&q=TAŞIYOR", nil, "")
+	if !bytes.Contains(b, []byte("Kart taşıyor")) || bytes.Contains(b, []byte("Esc")) {
+		t.Fatalf("arama: %s", b)
+	}
+
+	// düzenleme
+	r, b := e.do(t, "POST", "/api/finding/edit", []byte(`{"project":"keylab","id":1,"title":"Kart adı taşıyor","context":{"ekran":"sunucular"},"set_context":true}`), "application/json")
+	if r.StatusCode != 200 || !bytes.Contains(b, []byte("Kart adı taşıyor")) || !bytes.Contains(b, []byte("düzenlendi: başlık, bağlam")) {
+		t.Fatalf("düzenleme: %d %s", r.StatusCode, b)
+	}
+	if r, _ = e.do(t, "POST", "/api/finding/edit", []byte(`{"project":"keylab","id":1,"title":" "}`), "application/json"); r.StatusCode != 400 {
+		t.Fatalf("boş başlık: %d", r.StatusCode)
+	}
+
+	// görsel ekle / değiştir / kaldır
+	body, ct := multipartBody(t, map[string]string{"project": "keylab", "id": "1"}, map[string][]byte{"images": pngBytes(t)})
+	if r, b = e.do(t, "POST", "/api/finding/images", body, ct); r.StatusCode != 200 || !bytes.Contains(b, []byte("shot-2.png")) {
+		t.Fatalf("ekle: %d %s", r.StatusCode, b)
+	}
+	body, ct = multipartBody(t, map[string]string{"project": "keylab", "id": "1", "name": "shot-1.png", "reason": "pikselleştirme"}, map[string][]byte{"image": pngBytes(t)})
+	if r, b = e.do(t, "POST", "/api/finding/image/replace", body, ct); r.StatusCode != 200 || !bytes.Contains(b, []byte("shot-3.png")) || bytes.Contains(b, []byte(`"shot-1.png"`)) {
+		t.Fatalf("değiştir: %d %s", r.StatusCode, b)
+	}
+	if r, _ = e.do(t, "GET", "/api/image?project=keylab&id=1&name=shot-1.png", nil, ""); r.StatusCode != 404 {
+		t.Fatalf("eski görsel kalmamalı: %d", r.StatusCode)
+	}
+	if r, b = e.do(t, "POST", "/api/finding/image/remove", []byte(`{"project":"keylab","id":1,"name":"shot-2.png"}`), "application/json"); r.StatusCode != 200 || bytes.Contains(b, []byte(`"shot-2.png"`)) {
+		t.Fatalf("kaldır: %d %s", r.StatusCode, b)
+	}
+
+	// çöp
+	if r, _ = e.do(t, "POST", "/api/finding/delete", []byte(`{"project":"keylab","id":2}`), "application/json"); r.StatusCode != 200 {
+		t.Fatalf("sil: %d", r.StatusCode)
+	}
+	if r, _ = e.do(t, "GET", "/api/finding?project=keylab&id=2", nil, ""); r.StatusCode != 404 {
+		t.Fatalf("silinen görünmemeli: %d", r.StatusCode)
+	}
+	_, b = e.do(t, "GET", "/api/trash", nil, "")
+	if !bytes.Contains(b, []byte("Esc çalışmıyor")) {
+		t.Fatalf("çöp: %s", b)
+	}
+	if r, _ = e.do(t, "POST", "/api/trash/restore", []byte(`{"project":"keylab","id":2}`), "application/json"); r.StatusCode != 200 {
+		t.Fatalf("geri al: %d", r.StatusCode)
+	}
+	e.do(t, "POST", "/api/finding/delete", []byte(`{"project":"keylab","id":2}`), "application/json")
+	e.do(t, "POST", "/api/finding/delete", []byte(`{"project":"keylab","id":1}`), "application/json")
+	if r, _ = e.do(t, "POST", "/api/trash/purge", []byte(`{"project":"keylab","id":2}`), "application/json"); r.StatusCode != 200 {
+		t.Fatalf("kalıcı sil: %d", r.StatusCode)
+	}
+	if r, b = e.do(t, "POST", "/api/trash/purge", []byte(`{"all":true}`), "application/json"); r.StatusCode != 200 || !bytes.Contains(b, []byte(`"purged":1`)) {
+		t.Fatalf("boşalt: %d %s", r.StatusCode, b)
+	}
+	if _, b = e.do(t, "GET", "/api/trash", nil, ""); strings.TrimSpace(string(b)) != "[]" {
+		t.Fatalf("çöp boş olmalı: %s", b)
+	}
+	if r, _ = e.do(t, "POST", "/api/finding/delete", []byte(`{"project":"keylab","id":2}`), "application/json"); r.StatusCode != 404 {
+		t.Fatalf("olmayanı silme: %d", r.StatusCode)
+	}
+}

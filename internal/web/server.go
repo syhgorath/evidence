@@ -115,6 +115,14 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/status", s.auth(http.HandlerFunc(s.status)))
 	mux.Handle("POST /api/snap", s.auth(http.HandlerFunc(s.snap)))
 	mux.Handle("POST /api/clip", s.auth(http.HandlerFunc(s.clip)))
+	mux.Handle("POST /api/finding/edit", s.auth(http.HandlerFunc(s.edit)))
+	mux.Handle("POST /api/finding/images", s.auth(http.HandlerFunc(s.addImages)))
+	mux.Handle("POST /api/finding/image/remove", s.auth(http.HandlerFunc(s.removeImage)))
+	mux.Handle("POST /api/finding/image/replace", s.auth(http.HandlerFunc(s.replaceImage)))
+	mux.Handle("POST /api/finding/delete", s.auth(http.HandlerFunc(s.deleteFinding)))
+	mux.Handle("GET /api/trash", s.auth(http.HandlerFunc(s.trash)))
+	mux.Handle("POST /api/trash/restore", s.auth(http.HandlerFunc(s.restore)))
+	mux.Handle("POST /api/trash/purge", s.auth(http.HandlerFunc(s.purge)))
 	mux.Handle("GET /api/info", s.auth(http.HandlerFunc(s.info)))
 	mux.Handle("GET /api/permission", s.auth(http.HandlerFunc(s.permission)))
 	mux.Handle("POST /api/permission/request", s.auth(http.HandlerFunc(s.permissionRequest)))
@@ -247,10 +255,13 @@ func (s *Server) findings(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	if list == nil {
-		list = []*store.Finding{}
+	out := []*store.Finding{}
+	for _, f := range list {
+		if store.Match(f, q.Get("q")) {
+			out = append(out, f)
+		}
 	}
-	writeJSON(w, http.StatusOK, list)
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) lookup(r *http.Request) (*store.Finding, error) {
@@ -287,10 +298,198 @@ func (s *Server) image(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(b)
 }
 
-func (s *Server) create(w http.ResponseWriter, r *http.Request) {
+// readImages: çok parçalı formdaki "images" (ya da verilen alan) dosyaları.
+func readImages(r *http.Request, field string) ([]store.Image, error) {
+	var out []store.Image
+	for _, fh := range r.MultipartForm.File[field] {
+		f, err := fh.Open()
+		if err != nil {
+			return nil, err
+		}
+		b, err := io.ReadAll(io.LimitReader(f, 21<<20))
+		f.Close()
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, store.Image{Data: b})
+	}
+	return out, nil
+}
+
+func parseMultipart(w http.ResponseWriter, r *http.Request) error {
 	r.Body = http.MaxBytesReader(w, r.Body, 120<<20)
 	if err := r.ParseMultipartForm(32 << 20); err != nil {
+		return store.ErrBadInput
+	}
+	return nil
+}
+
+type ref struct {
+	Project string `json:"project"`
+	ID      int    `json:"id"`
+	Name    string `json:"name,omitempty"`
+}
+
+func decodeJSON(r *http.Request, v any) error {
+	if err := json.NewDecoder(io.LimitReader(r.Body, 256<<10)).Decode(v); err != nil {
+		return store.ErrBadInput
+	}
+	return nil
+}
+
+func (s *Server) edit(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ref
+		Title       *string           `json:"title"`
+		Description *string           `json:"description"`
+		Expected    *string           `json:"expected"`
+		Steps       *string           `json:"steps"`
+		Context     map[string]string `json:"context"`
+		SetContext  bool              `json:"set_context"`
+	}
+	if err := decodeJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	f, err := s.Store.Edit(in.Project, in.ID, store.ByUser, store.Patch{
+		Title: in.Title, Description: in.Description, Expected: in.Expected, Steps: in.Steps,
+		Context: in.Context, SetContext: in.SetContext,
+	})
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, f)
+}
+
+func formRef(r *http.Request) (string, int) {
+	id, _ := strconv.Atoi(r.FormValue("id"))
+	return r.FormValue("project"), id
+}
+
+func (s *Server) addImages(w http.ResponseWriter, r *http.Request) {
+	if err := parseMultipart(w, r); err != nil {
+		writeErr(w, err)
+		return
+	}
+	defer r.MultipartForm.RemoveAll()
+	imgs, err := readImages(r, "images")
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	project, id := formRef(r)
+	f, err := s.Store.AddImages(project, id, store.ByUser, imgs)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, f)
+}
+
+func (s *Server) removeImage(w http.ResponseWriter, r *http.Request) {
+	var in ref
+	if err := decodeJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	f, err := s.Store.RemoveImage(in.Project, in.ID, store.ByUser, in.Name)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, f)
+}
+
+func (s *Server) replaceImage(w http.ResponseWriter, r *http.Request) {
+	if err := parseMultipart(w, r); err != nil {
+		writeErr(w, err)
+		return
+	}
+	defer r.MultipartForm.RemoveAll()
+	imgs, err := readImages(r, "image")
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	if len(imgs) != 1 {
 		writeErr(w, store.ErrBadInput)
+		return
+	}
+	project, id := formRef(r)
+	f, err := s.Store.ReplaceImage(project, id, store.ByUser, r.FormValue("name"), imgs[0], r.FormValue("reason"))
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, f)
+}
+
+func (s *Server) deleteFinding(w http.ResponseWriter, r *http.Request) {
+	var in ref
+	if err := decodeJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	if err := s.Store.Delete(in.Project, in.ID); err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "çöpe taşındı"})
+}
+
+func (s *Server) trash(w http.ResponseWriter, r *http.Request) {
+	items, err := s.Store.Trash()
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, items)
+}
+
+func (s *Server) restore(w http.ResponseWriter, r *http.Request) {
+	var in ref
+	if err := decodeJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	f, err := s.Store.Restore(in.Project, in.ID)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, f)
+}
+
+// purge: {"project","id"} tek bulguyu, {"all":true} tüm çöpü kalıcı siler.
+func (s *Server) purge(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ref
+		All bool `json:"all"`
+	}
+	if err := decodeJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	if in.All {
+		n, err := s.Store.PurgeAll()
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]int{"purged": n})
+		return
+	}
+	if err := s.Store.Purge(in.Project, in.ID); err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int{"purged": 1})
+}
+
+func (s *Server) create(w http.ResponseWriter, r *http.Request) {
+	if err := parseMultipart(w, r); err != nil {
+		writeErr(w, err)
 		return
 	}
 	defer r.MultipartForm.RemoveAll()
@@ -307,20 +506,12 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	for _, fh := range r.MultipartForm.File["images"] {
-		f, err := fh.Open()
-		if err != nil {
-			writeErr(w, err)
-			return
-		}
-		b, err := io.ReadAll(io.LimitReader(f, 21<<20))
-		f.Close()
-		if err != nil {
-			writeErr(w, err)
-			return
-		}
-		in.Images = append(in.Images, store.Image{Data: b})
+	imgs, err := readImages(r, "images")
+	if err != nil {
+		writeErr(w, err)
+		return
 	}
+	in.Images = imgs
 	f, err := s.Store.Create(strings.TrimSpace(r.FormValue("project")), in)
 	if err != nil {
 		writeErr(w, err)

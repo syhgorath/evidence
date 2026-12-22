@@ -29,8 +29,10 @@ evidence ui                       # pencereli derlemede pencere (go build -tags 
 evidence ui -browser              # tarayıcıda
 ```
 
-Projeler, bulgular (Aktif / Onay bekliyor / Tümü), ayrıntı ve geçmiş; **⌘N** yeni bulgu:
-görseli ⌘V ile yapıştır, sürükle, "Ekrandan seç" ya da "Panodan al". Liste 4 saniyede bir
+Projeler, bulgular (Aktif / Onay bekliyor / Tümü), **⌘F** arama, ayrıntı ve geçmiş, düzenleme, Çöp; **⌘N** yeni bulgu:
+görseli ⌘V ile yapıştır, sürükle, "Ekrandan seç" ya da "Panodan al". Görseldeki ✎ ile **Gizle** (token, parola gibi
+bilgileri düz renkle kapatır), Pikselleştir ya da Kutu; uygulanınca orijinal saklanmaz. Gizli metin için Pikselleştir
+değil Gizle kullanın: pikselleştirilmiş yazı bazen geri çözülebilir. Liste 4 saniyede bir
 tazelenir, AI'ın yaptığı değişiklikler kendiliğinden görünür.
 
 **Global kısayol ⌃⌥E:** uygulama açıkken (arka planda ya da küçültülmüş) herhangi bir yerde basın → bölgeyi seçin →

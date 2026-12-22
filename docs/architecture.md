@@ -32,12 +32,16 @@ Aynı anda çalışan birden çok süreç (ör. açık pencere + AI'ın MCP sunu
 <kök>/store.json                     {"format": 1}
 <kök>/config.json                    {"hotkey": "ctrl+alt+e"}   (isteğe bağlı)
 <kök>/projects/<proje>/.lock
+<kök>/projects/<proje>/.next                       sonraki bulgu numarası (silinen numara yeniden verilmez)
+<kök>/trash/<proje>/<no>/{finding.json, shot-N, .deleted}   çöp (geri alınabilir)
 <kök>/projects/<proje>/<no>/finding.json
 <kök>/projects/<proje>/<no>/shot-N.png|jpg
 ```
 
 - Kök: `$EVIDENCE_HOME`, yoksa `~/Library/Application Support/evidence`.
 - Yazmalar geçici dosya + `fsync` + `rename` ile atomik; bulgu numarası proje kilidi altında verilir.
+- Görsel adları bulgu içinde hiç yinelenmez (`next_shot`): düzenlenen ya da silinen görselin adı yeni görsele verilmez, böylece önbellekteki eski (ör. gizlenmemiş) görsel gösterilmez. Görsel düzenlenince orijinal dosya silinir.
+- Silme bulgu klasörünü `trash/` altına taşır (aynı dosya sisteminde `rename`); AI (MCP) çöpü görmez. Kalıcı silme yalnız çöpten.
 - Dışarıdan gelen metin temizlenir (denetim karakterleri, uzunluk sınırları), görsel türü içerikten denetlenir (PNG/JPEG, ≤ 20 MiB, ≤ 10 adet).
 
 ### Durum makinesi

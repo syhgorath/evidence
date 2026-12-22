@@ -16,7 +16,13 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - **Menü çubuğu simgesi:** "Bulgu yakala", "Evidence'ı aç", onay bekleyen/aktif sayıları ve "Çık"; onay bekleyen varsa sayısı simgenin yanında. Pencereyi kapatmak (kırmızı düğme, ⌘W) artık uygulamadan çıkmaz: pencere gizlenir, Dock simgesi kalkar, kısayol çalışmaya devam eder. Çıkış: ⌘Q ya da menüden "Çık".
 - **İzin rehberi:** ekran kaydı izni uygulamanın kendisinden denetlenir (`CGPreflightScreenCaptureAccess`) ve istenir (`CGRequestScreenCaptureAccess`). İzin yoksa kenar çubuğunda "Ayarları aç" / "Yeniden başlat" kartı çıkar; kısayol ve "Ekrandan seç" seçimi başlatmadan bu karta yönlendirir. Pencere her öne geldiğinde durum yeniden denetlenir.
 
+- **Düzenleme:** başlık, açıklama, beklenen, adımlar ve bağlam ayrıntı panelinden düzenlenir (⌘↵ kaydeder, Esc vazgeçer); görsel eklenir (dosya, pano, ekrandan, ⌘V), kaldırılır ya da düzenlenir. Her değişiklik geçmişe yazılır. Görseller hiç yinelenmeyen adlar alır.
+- **Silme ve Çöp:** "Sil" bulguyu çöpe taşır (AI artık görmez); Çöp görünümünden geri alınır ya da onayla kalıcı silinir, "Çöpü boşalt". Silinen numara yeni bulguya verilmez (`.next` sayacı).
+- **Arama (⌘F):** başlık, metin, bağlam ve notlarda; Türkçe büyük/küçük harf ve ı/i, İ/i duyarsız, `#12` numarayla eşleşir. MCP `evidence_list` aracına `query` parametresi.
+- **Görsel düzenleyici:** **Gizle** (düz renkle tamamen kapatır; token/parola için güvenli olan), **Pikselleştir** (görünümü korur, gizli metin için güvenli değildir) ve **Kutu** (kırmızı vurgu); geri al. Yeni bulguda kaydetmeden önce de kullanılır, böylece gizli bilgi diske hiç yazılmaz. Uygulanınca orijinal dosya silinir.
+
 ### Düzeltildi
+- `hidden` özniteliği `display` kuralı olan öğelerde (ör. süzgeç düğmeleri) çalışmıyordu.
 - `build-app.sh` çıktısı `dist/build.noindex/`'e taşındı ve Launch Services kaydı silinir: derleme kopyası artık kurulu uygulamanın yanında ikinci bir "Evidence" olarak görünmüyor.
 
 ## [0.1.0] - 22-12-2026

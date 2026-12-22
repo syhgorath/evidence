@@ -18,7 +18,7 @@ Amaç: uygulama arka plandayken tek kısayolla kayıt.
 - [x] **Global kısayol** (⌃⌥E): Carbon `RegisterEventHotKey` (cgo). Basınca bölge seçimi → pencere öne gelir, form görselle açılır. Kısayol `config.json`/`EVIDENCE_HOTKEY` ile değişir. Kalan: ayrı küçük hızlı kayıt penceresi, Ayarlar ekranından değiştirme.
 - [x] **Menü çubuğu simgesi** (`NSStatusItem`): pencere kapalıyken de çalışır; menüde "Bulgu yakala", aktif/onay bekleyen sayıları, "Pencereyi aç".
 - [ ] **Son projeyi hatırla**; hızlı pencerede ön plandaki uygulamanın adı bağlama (`app=`) otomatik yazılır.
-- [ ] **İşaretleme**: görsel üzerinde ok, kutu, metin ve **bulanıklaştırma** (gizli bilgi için) — tarayıcıda canvas, sonuç PNG olarak kaydedilir; orijinal ayrıca saklanmaz.
+- [x] **İşaretleme**: Gizle (düz kapatma), Pikselleştir, Kutu; orijinal saklanmaz. Kalan: ok ve metin.
 - [x] **Kalıcı imza**: ad-hoc imza her derlemede değiştiği için ekran kaydı izni sıfırlanıyor. Yerel kendinden imzalı sertifika ile imzalama (betik sertifikayı bir kez oluşturur) → izin derlemeler arasında kalır.
 - [x] **İzin rehberi**: ilk açılışta ekran kaydı izni yoksa bunu anlatan ve Sistem Ayarları'nı açan kart.
 - [ ] Oturum açılışında başlatma (isteğe bağlı, `SMAppService`).
@@ -27,8 +27,8 @@ Bitti: arka plandaki başka bir uygulamadayken kısayol → bölge → başlık 
 
 ## 2. Arayüz ve yönetim
 
-- [ ] Arama (başlık/açıklama/not) ve süzgeç (kaynak: sen/AI, görselli).
-- [ ] Bulgu düzenleme (başlık, açıklama, görsel ekle/çıkar), **arşivleme ve silme** (önce Çöp'e, kalıcı silme onaylı).
+- [x] Arama (başlık/açıklama/not/bağlam, #no). Kalan: kaynak ve görsel süzgeci.
+- [x] Bulgu düzenleme (metinler, bağlam, görsel ekle/çıkar/düzenle) ve **silme** (Çöp, geri alma, onaylı kalıcı silme). Kalan: arşivleme.
 - [ ] Öncelik (yüksek/normal/düşük) ve etiket; MCP listesi önceliğe göre sıralanır.
 - [ ] Markdown dışa aktarma (tek bulgu ya da proje) — issue'ya yapıştırmak için.
 - [ ] Proje ayarları: yeniden adlandırma, proje klasörünü bağlama (repo yolu), görsel sayısı/boyut özeti.
@@ -60,7 +60,7 @@ Bitti: KeyLab'da kısayol → bulgu evidence'ta, bağlamda ekran + sürüm + son
 
 ## 5. Dağıtım
 
-- [ ] Sürümleme ve `CHANGELOG.md`.
+- [x] Sürümleme ve `CHANGELOG.md`.
 - [ ] GitHub Actions ile sürüm: etiket → macOS'ta `Evidence.app` zip + CGO'suz CLI ikilileri, SHA256 ve imza.
 - [ ] Uygulama içi güncelleme (KeyLab'daki imzalı güncelleme akışı örnek alınır; kendiliğinden ağa çıkmaz).
 - [ ] Homebrew cask/formülü.

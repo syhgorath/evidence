@@ -184,6 +184,7 @@ func tools() []toolDefinition {
 			Description: "Bu projenin bulgularını kısa liste olarak döndürür (no, durum, başlık, görsel sayısı). Varsayılan: aktif olanlar (open + in_progress).",
 			InputSchema: schema(map[string]any{
 				"status": map[string]any{"type": "string", "enum": []string{"active", "all", "open", "in_progress", "fixed", "verified", "wontfix"}, "description": "Süzgeç; varsayılan active"},
+				"query":  map[string]any{"type": "string", "description": "Arama: her sözcük başlık, metin, bağlam ya da notlarda geçmeli; #12 numarayla eşleşir"},
 			}),
 		},
 		{
@@ -259,7 +260,7 @@ func (s *Server) call(name string, args map[string]any) toolResult {
 	}
 	switch name {
 	case "evidence_list":
-		return s.list(argStr(args, "status"))
+		return s.list(argStr(args, "status"), argStr(args, "query"))
 	case "evidence_get":
 		id, err := argID(args)
 		if err != nil {
@@ -305,7 +306,7 @@ type listItem struct {
 	Updated string `json:"updated"`
 }
 
-func (s *Server) list(filter string) toolResult {
+func (s *Server) list(filter, query string) toolResult {
 	var sts []string
 	switch filter {
 	case "", "active":
@@ -323,6 +324,9 @@ func (s *Server) list(filter string) toolResult {
 	}
 	items := make([]listItem, 0, len(fs))
 	for _, f := range fs {
+		if !store.Match(f, query) {
+			continue
+		}
 		items = append(items, listItem{f.ID, f.Status, f.Title, len(f.Images), f.Source, f.UpdatedAt.Format("2006-01-02 15:04")})
 	}
 	out := map[string]any{"project": s.Project, "count": len(items), "findings": items}

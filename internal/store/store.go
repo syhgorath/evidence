@@ -78,6 +78,7 @@ type Finding struct {
 	Status      string            `json:"status"`
 	Source      string            `json:"source"` // user | ai
 	Images      []string          `json:"images,omitempty"`
+	NextShot    int               `json:"next_shot,omitempty"` // sonraki görsel numarası: adlar hiç yinelenmez (önbellek güvenliği)
 	CreatedAt   time.Time         `json:"created_at"`
 	UpdatedAt   time.Time         `json:"updated_at"`
 	History     []Event           `json:"history"`
@@ -277,18 +278,67 @@ func writeAtomic(path string, data []byte) error {
 	return os.Rename(name, path)
 }
 
+// nextID: proje kilidi altında çağrılır. Klasörlerdeki en büyük numara ile .next sayacının büyüğü;
+// sayaç, çöpe atılan bulgunun numarasının yeniden verilmesini (geri alırken çakışmayı) önler.
 func (s *Store) nextID(dir string) (int, error) {
 	ents, err := os.ReadDir(dir)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return 0, err
 	}
-	max := 0
+	next := 1
 	for _, e := range ents {
-		if n, err := strconv.Atoi(e.Name()); err == nil && e.IsDir() && n > max {
-			max = n
+		if n, err := strconv.Atoi(e.Name()); err == nil && e.IsDir() && n >= next {
+			next = n + 1
 		}
 	}
-	return max + 1, nil
+	if b, err := os.ReadFile(filepath.Join(dir, ".next")); err == nil {
+		if n, err := strconv.Atoi(strings.TrimSpace(string(b))); err == nil && n > next {
+			next = n
+		}
+	}
+	return next, nil
+}
+
+func writeNext(dir string, next int) error {
+	return writeAtomic(filepath.Join(dir, ".next"), []byte(strconv.Itoa(next)+"\n"))
+}
+
+// shotNumber: "shot-12.png" → 12.
+func shotNumber(name string) int {
+	base := strings.TrimSuffix(strings.TrimSuffix(name, ".png"), ".jpg")
+	n, err := strconv.Atoi(strings.TrimPrefix(base, "shot-"))
+	if err != nil || !strings.HasPrefix(base, "shot-") {
+		return 0
+	}
+	return n
+}
+
+// writeShots: görselleri bulgunun klasörüne yeni (hiç kullanılmamış) adlarla yazar, adları döner.
+func writeShots(fdir string, f *Finding, imgs []Image) ([]string, error) {
+	next := f.NextShot
+	for _, n := range f.Images {
+		if k := shotNumber(n); k >= next {
+			next = k + 1
+		}
+	}
+	if next < 1 {
+		next = 1
+	}
+	var names []string
+	for _, img := range imgs {
+		ext, err := imageExt(img)
+		if err != nil {
+			return names, err
+		}
+		name := fmt.Sprintf("shot-%d%s", next, ext)
+		if err := writeAtomic(filepath.Join(fdir, name), img.Data); err != nil {
+			return names, err
+		}
+		names = append(names, name)
+		next++
+	}
+	f.NextShot = next
+	return names, nil
 }
 
 // Create: yeni bulgu (durum open).
@@ -304,9 +354,8 @@ func (s *Store) Create(project string, in New) (*Finding, error) {
 	if err != nil {
 		return nil, err
 	}
-	exts := make([]string, len(in.Images))
-	for i, img := range in.Images {
-		if exts[i], err = imageExt(img); err != nil {
+	for _, img := range in.Images {
+		if _, err := imageExt(img); err != nil {
 			return nil, err
 		}
 	}
@@ -328,6 +377,10 @@ func (s *Store) Create(project string, in New) (*Finding, error) {
 	if err := os.Mkdir(fdir, 0o700); err != nil {
 		return nil, err
 	}
+	if err := writeNext(dir, id+1); err != nil {
+		os.RemoveAll(fdir)
+		return nil, err
+	}
 	now := s.now()
 	f := &Finding{
 		ID: id, Project: project, Title: title,
@@ -338,14 +391,12 @@ func (s *Store) Create(project string, in New) (*Finding, error) {
 		CreatedAt: now, UpdatedAt: now,
 		History: []Event{{At: now, By: src, Status: StatusOpen, Note: "oluşturuldu"}},
 	}
-	for i, img := range in.Images {
-		name := fmt.Sprintf("shot-%d%s", i+1, exts[i])
-		if err := writeAtomic(filepath.Join(fdir, name), img.Data); err != nil {
-			os.RemoveAll(fdir)
-			return nil, err
-		}
-		f.Images = append(f.Images, name)
+	names, err := writeShots(fdir, f, in.Images)
+	if err != nil {
+		os.RemoveAll(fdir)
+		return nil, err
 	}
+	f.Images = names
 	if err := s.save(fdir, f); err != nil {
 		os.RemoveAll(fdir)
 		return nil, err
