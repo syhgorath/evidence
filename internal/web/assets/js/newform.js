@@ -77,7 +77,7 @@ export async function saveNew(ev) {
   err.hidden = true;
   if (!form.reportValidity()) return;
   const fd = new FormData();
-  for (const k of ['project', 'title', 'description', 'expected', 'steps']) fd.append(k, form[k].value);
+  for (const k of ['project', 'title', 'description', 'expected', 'steps', 'priority', 'tags']) fd.append(k, form[k].value);
   try {
     const ctx = parseContext(form.context.value);
     if (Object.keys(ctx).length) fd.append('context', JSON.stringify(ctx));

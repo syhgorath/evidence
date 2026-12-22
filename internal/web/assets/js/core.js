@@ -21,6 +21,8 @@ export const state = {
   editing: false, // ayrıntıda düzenleme formu açık
   shots: [], // yeni bulgu formundaki görseller: {blob, url}
   perm: { screen: 'unknown' }, // ekran kaydı izni (/api/permission)
+  source: localStorage.getItem('source') || '', // kaynak süzgeci: '' | user | ai
+  imagesOnly: localStorage.getItem('imagesOnly') === '1',
 };
 
 export const $ = (sel, root = document) => root.querySelector(sel);

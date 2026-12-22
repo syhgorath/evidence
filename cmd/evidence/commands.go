@@ -11,6 +11,7 @@ import (
 
 	"evidence"
 	"evidence/internal/capture"
+	"evidence/internal/export"
 	"evidence/internal/mcp"
 	"evidence/internal/store"
 )
@@ -52,9 +53,11 @@ func cmdAdd(c *cmdCtx) error {
 	steps := c.fs.String("s", "", "tekrarlama adımları")
 	snap := c.fs.Bool("snap", false, "ekrandan bölge seç (macOS screencapture)")
 	clip := c.fs.Bool("clip", false, "panodaki görseli ekle (macOS)")
-	var imgs, ctx multi
+	priority := c.fs.String("pri", "", "öncelik: high | normal | low")
+	var imgs, ctx, tags multi
 	c.fs.Var(&imgs, "i", "görsel dosyası (tekrarlanabilir)")
 	c.fs.Var(&ctx, "c", "bağlam anahtar=değer (tekrarlanabilir)")
+	c.fs.Var(&tags, "tag", "etiket (tekrarlanabilir ya da virgülle)")
 	if err := c.parse(); err != nil {
 		return err
 	}
@@ -65,7 +68,8 @@ func cmdAdd(c *cmdCtx) error {
 	if err != nil {
 		return err
 	}
-	in := store.New{Title: *title, Description: *desc, Expected: *expected, Steps: *steps}
+	in := store.New{Title: *title, Description: *desc, Expected: *expected, Steps: *steps,
+		Priority: *priority, Tags: splitTags(tags)}
 	if in.Context, err = parseContextFlags(ctx); err != nil {
 		return err
 	}
@@ -123,22 +127,17 @@ func collectImages(files []string, clip, snap bool) ([]store.Image, error) {
 	return out, nil
 }
 
-// statusFilter: CLI süzgeci → durumlar ("all": hepsi).
-func statusFilter(s string) ([]string, error) {
-	switch s {
-	case "active":
-		return []string{store.StatusOpen, store.StatusInProgress}, nil
-	case "all":
-		return nil, nil
+// splitTags: "-tag a,b -tag c" → [a b c].
+func splitTags(in []string) []string {
+	var out []string
+	for _, t := range in {
+		out = append(out, strings.Split(t, ",")...)
 	}
-	if !store.ValidStatus(s) {
-		return nil, fmt.Errorf("bilinmeyen durum: %s", s)
-	}
-	return []string{s}, nil
+	return out
 }
 
 func cmdList(c *cmdCtx) error {
-	status := c.fs.String("s", "active", "süzgeç")
+	status := c.fs.String("s", "active", "süzgeç: active | all | archived | durum")
 	if err := c.parse(); err != nil {
 		return err
 	}
@@ -146,15 +145,11 @@ func cmdList(c *cmdCtx) error {
 	if err != nil {
 		return err
 	}
-	sts, err := statusFilter(*status)
-	if err != nil {
-		return err
-	}
 	st, err := openStore()
 	if err != nil {
 		return err
 	}
-	list, err := st.List(proj, sts...)
+	list, err := st.Query(proj, *status)
 	if err != nil {
 		return err
 	}
@@ -163,11 +158,7 @@ func cmdList(c *cmdCtx) error {
 		return nil
 	}
 	for _, f := range list {
-		img := ""
-		if len(f.Images) > 0 {
-			img = fmt.Sprintf("  [%d görsel]", len(f.Images))
-		}
-		fmt.Fprintf(c.out, "#%-4d %-12s %s%s\n", f.ID, statusLabel(f.Status), f.Title, img)
+		fmt.Fprintln(c.out, listLine(f))
 	}
 	return nil
 }
@@ -286,4 +277,80 @@ func target(pos []string, project, dir string) (*store.Store, string, int, error
 	}
 	st, err := openStore()
 	return st, proj, id, err
+}
+
+func cmdExport(c *cmdCtx) error {
+	status := c.fs.String("s", "active", "numara verilmezse süzgeç: active | all | archived | durum")
+	if err := c.parse(); err != nil {
+		return err
+	}
+	if len(c.pos) > 0 {
+		st, proj, id, err := target(c.pos, *c.project, *c.dir)
+		if err != nil {
+			return err
+		}
+		f, err := st.Get(proj, id)
+		if err != nil {
+			return err
+		}
+		fmt.Fprint(c.out, export.Finding(f, imagePath(st)))
+		return nil
+	}
+	proj, err := projectFor(*c.project, *c.dir)
+	if err != nil {
+		return err
+	}
+	st, err := openStore()
+	if err != nil {
+		return err
+	}
+	list, err := st.Query(proj, *status)
+	if err != nil {
+		return err
+	}
+	fmt.Fprint(c.out, export.List(proj, *status, list, imagePath(st)))
+	return nil
+}
+
+func imagePath(st *store.Store) export.ImagePath {
+	return func(f *store.Finding, name string) string {
+		p, _ := st.ImagePath(f, name)
+		return p
+	}
+}
+
+func cmdArchive(c *cmdCtx) error {
+	closed := c.fs.Bool("closed", false, "projedeki tüm kapanmış bulguları arşivle")
+	if err := c.parse(); err != nil {
+		return err
+	}
+	if *closed && c.name == "archive" {
+		proj, err := projectFor(*c.project, *c.dir)
+		if err != nil {
+			return err
+		}
+		st, err := openStore()
+		if err != nil {
+			return err
+		}
+		n, err := st.ArchiveClosed(proj)
+		if err == nil {
+			fmt.Fprintf(c.out, "%s: %d bulgu arşivlendi\n", proj, n)
+		}
+		return err
+	}
+	st, proj, id, err := target(c.pos, *c.project, *c.dir)
+	if err != nil {
+		return err
+	}
+	f, err := st.SetArchived(proj, id, store.ByUser, c.name == "archive")
+	if err != nil {
+		return err
+	}
+	state := "arşivde değil"
+	if f.Archived {
+		state = "arşivde"
+	}
+	fmt.Fprintf(c.out, "%s #%d %s\n", proj, f.ID, state)
+	return nil
 }

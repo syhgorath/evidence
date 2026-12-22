@@ -18,9 +18,12 @@ const usage = `evidence: proje bulguları (hata kayıtları) ve AI için MCP sun
 
 Kullanım:
   evidence init    [-p proje] [-C klasör]         .evidence.json oluşturur
-  evidence add     -t başlık [-d açıklama] [-e beklenen] [-s adımlar]
-                   [-i görsel.png]... [-snap] [-clip] [-c anahtar=değer]...
-  evidence list    [-s active|all|open|in_progress|fixed|verified|wontfix]
+  evidence add     -t başlık [-d açıklama] [-e beklenen] [-s adımlar] [-pri high|low]
+                   [-tag etiket]... [-i görsel.png]... [-snap] [-clip] [-c anahtar=değer]...
+  evidence list    [-s active|all|archived|open|in_progress|fixed|verified|wontfix]
+  evidence export  [<no>] [-s süzgeç]                 Markdown (issue'ya yapıştırmak için)
+  evidence archive <no> | -closed                  kapanmış bulguyu arşive al
+  evidence unarchive <no>
   evidence show    <no>
   evidence verify  <no> [-n not]                  düzeltmeyi onayla (kapat)
   evidence reopen  <no> -n not                    düzelmemiş: yeniden aç
@@ -76,7 +79,8 @@ func init() {
 		"version": cmdVersion, "-v": cmdVersion, "--version": cmdVersion,
 		"init": cmdInit, "add": cmdAdd, "list": cmdList, "show": cmdShow,
 		"verify": cmdStatus, "reopen": cmdStatus, "wontfix": cmdStatus, "note": cmdStatus,
-		"projects": cmdProjects, "ui": cmdUI,
+		"projects": cmdProjects, "ui": cmdUI, "export": cmdExport,
+		"archive": cmdArchive, "unarchive": cmdArchive,
 		"mcp": cmdMCP, "-mcp": cmdMCP, "mcp-config": cmdMCPConfig,
 	}
 }
@@ -144,5 +148,5 @@ func splitArgs(args []string) (pos []string, flags []string) {
 
 func isBoolFlag(a string) bool {
 	a = strings.TrimLeft(a, "-")
-	return a == "snap" || a == "clip" || a == "browser" || a == "noopen" || a == "h" || a == "help"
+	return a == "snap" || a == "clip" || a == "browser" || a == "noopen" || a == "closed" || a == "h" || a == "help"
 }

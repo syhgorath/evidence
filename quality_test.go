@@ -37,7 +37,8 @@ var allowedImports = map[string][]string{
 	"evidence/internal/store":   {},
 	"evidence/internal/capture": {},
 	"evidence/internal/mcp":     {"evidence/internal/store"},
-	"evidence/internal/web":     {"evidence/internal/store", "evidence/internal/capture"},
+	"evidence/internal/export":  {"evidence/internal/store"},
+	"evidence/internal/web":     {"evidence/internal/store", "evidence/internal/capture", "evidence/internal/export"},
 	"evidence/cmd/evidence":     {"*"},
 }
 

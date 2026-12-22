@@ -29,8 +29,9 @@ Bir sınırı gerçekten değiştirmek gerekiyorsa değer `quality_test.go`'da g
 
 ```
 cmd/evidence  ──▶ her şey (giriş noktası; pencere, menü, kısayol burada)
-internal/web  ──▶ store, capture
+internal/web  ──▶ store, capture, export
 internal/mcp  ──▶ store
+internal/export ──▶ store
 internal/store, internal/capture, evidence (kök)  ──▶ iç paket yok
 ```
 

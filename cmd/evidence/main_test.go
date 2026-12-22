@@ -96,3 +96,46 @@ func TestSplitArgs(t *testing.T) {
 		t.Fatalf("%v %v", pos, flags)
 	}
 }
+
+func TestCLIExportArchivePriority(t *testing.T) {
+	t.Setenv("EVIDENCE_HOME", t.TempDir())
+	if _, err := cli(t, "add", "-p", "k", "-t", "Önemli", "-pri", "high", "-tag", "ui,css", "-tag", "api"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cli(t, "add", "-p", "k", "-t", "Sonra", "-pri", "low"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cli(t, "add", "-p", "k", "-t", "x", "-pri", "acil"); err == nil {
+		t.Fatal("geçersiz öncelik reddedilmeli")
+	}
+	out, _ := cli(t, "list", "-p", "k")
+	if !strings.Contains(out, "! Önemli") || !strings.Contains(out, "#ui #css #api") || !strings.Contains(out, "↓ Sonra") {
+		t.Fatalf("list: %s", out)
+	}
+	if out, _ = cli(t, "export", "1", "-p", "k"); !strings.Contains(out, "## #1 Önemli") || !strings.Contains(out, "**Öncelik:** yüksek") {
+		t.Fatalf("export tek: %s", out)
+	}
+	if out, _ = cli(t, "export", "-p", "k"); !strings.HasPrefix(out, "# k: active (2)") {
+		t.Fatalf("export liste: %s", out)
+	}
+	if _, err := cli(t, "archive", "1", "-p", "k"); err == nil {
+		t.Fatal("açık bulgu arşivlenmemeli")
+	}
+	cli(t, "verify", "1", "-p", "k")
+	cli(t, "wontfix", "2", "-p", "k", "-n", "gerek yok")
+	if out, err := cli(t, "archive", "-closed", "-p", "k"); err != nil || !strings.Contains(out, "2 bulgu arşivlendi") {
+		t.Fatalf("archive -closed: %v %s", err, out)
+	}
+	if out, _ = cli(t, "list", "-p", "k", "-s", "all"); !strings.Contains(out, "bulgu yok") {
+		t.Fatalf("all arşivi göstermemeli: %s", out)
+	}
+	if out, _ = cli(t, "list", "-p", "k", "-s", "archived"); !strings.Contains(out, "Önemli") || !strings.Contains(out, "Sonra") {
+		t.Fatalf("archived: %s", out)
+	}
+	if out, err := cli(t, "unarchive", "2", "-p", "k"); err != nil || !strings.Contains(out, "arşivde değil") {
+		t.Fatalf("unarchive: %v %s", err, out)
+	}
+	if out, _ = cli(t, "show", "1", "-p", "k"); !strings.Contains(out, "Etiketler: ui, css, api") || !strings.Contains(out, "Arşivde") {
+		t.Fatalf("show: %s", out)
+	}
+}

@@ -22,7 +22,8 @@ Aynı anda çalışan birden çok süreç (ör. açık pencere + AI'ın MCP sunu
 | `evidence` (kök) | Sürüm (`VERSION` gömülü) |
 | `cmd/evidence` | CLI, `ui` ve `mcp` giriş noktaları; pencere, menü ve global kısayol (`-tags webview`, cgo) |
 | `internal/store` | Bulgu deposu, proje çözümleme (`.evidence.json`), biçim sürümü |
-| `internal/mcp` | stdio JSON-RPC 2.0 MCP sunucusu, görsel küçültme |
+| `internal/mcp` | stdio JSON-RPC 2.0 MCP sunucusu (`server.go`, araç tanımları `tools.go`), görsel küçültme |
+| `internal/export` | Markdown dışa aktarma, durum/öncelik adları |
 | `internal/web` | Arayüzün yerel HTTP API'si (`server.go` + `handlers_*.go`) ve gömülü varlıklar (`assets/`: `index.html`, `app.css`, `js/` ES modülleri) |
 | `internal/capture` | macOS bölge yakalama ve panodan görsel okuma |
 
@@ -58,6 +59,10 @@ open ──▶ in_progress ──▶ fixed ──▶ verified
   ▲            │            │
   └────────────┴── reopen ──┘          wontfix (kullanıcı)
 ```
+
+Kapanmış bulgu **arşivlenebilir** (`archived`): `Query("all")` arşivi göstermez, `Query("archived")` yalnız arşivi
+gösterir; yeniden açılan bulgu arşivden kendiliğinden çıkar. Süzgeç kuralları tek yerde (`store.Query`); CLI, API ve
+MCP bunu kullanır. Öncelik (`high` / boş=normal / `low`) ve etiketler isteğe bağlı alanlardır (biçim sürümü değişmedi).
 
 AI (MCP) yalnız `in_progress` ve `fixed` yazabilir, kapalı (`verified`/`wontfix`) bulguyu değiştiremez, yalnız not ekler.
 Kullanıcı her duruma geçebilir. Her geçiş `history`'ye kim (`user`/`ai`), ne zaman ve notla yazılır.

@@ -15,6 +15,8 @@ type Patch struct {
 	Steps       *string
 	Context     map[string]string
 	SetContext  bool
+	Priority    *string
+	Tags        *[]string
 }
 
 // mutate: proje kilidi altında bulguyu okur, fn ile değiştirir, kaydeder. fn'in döndürdüğü not
@@ -54,12 +56,9 @@ func (s *Store) mutate(project string, id int, by string, fn func(fdir string, f
 
 // Edit: metin alanlarını ve bağlamı düzenler; geçmişe hangi alanların değiştiği yazılır.
 func (s *Store) Edit(project string, id int, by string, p Patch) (*Finding, error) {
-	var ctx map[string]string
-	if p.SetContext {
-		var err error
-		if ctx, err = cleanContext(p.Context); err != nil {
-			return nil, err
-		}
+	ctx, meta, err := cleanPatch(p)
+	if err != nil {
+		return nil, err
 	}
 	return s.mutate(project, id, by, func(_ string, f *Finding) (string, error) {
 		var changed []string
@@ -86,11 +85,54 @@ func (s *Store) Edit(project string, id int, by string, p Patch) (*Finding, erro
 			f.Context = ctx
 			changed = append(changed, "bağlam")
 		}
+		changed = append(changed, applyMeta(f, p, meta)...)
 		if len(changed) == 0 {
 			return "", nil
 		}
 		return "düzenlendi: " + strings.Join(changed, ", "), nil
 	})
+}
+
+// patchMeta: temizlenmiş öncelik ve etiketler.
+type patchMeta struct {
+	priority string
+	tags     []string
+}
+
+func cleanPatch(p Patch) (map[string]string, patchMeta, error) {
+	var ctx map[string]string
+	var m patchMeta
+	var err error
+	if p.SetContext {
+		if ctx, err = cleanContext(p.Context); err != nil {
+			return nil, m, err
+		}
+	}
+	if p.Priority != nil {
+		if m.priority, err = cleanPriority(*p.Priority); err != nil {
+			return nil, m, err
+		}
+	}
+	if p.Tags != nil {
+		if m.tags, err = cleanTags(*p.Tags); err != nil {
+			return nil, m, err
+		}
+	}
+	return ctx, m, nil
+}
+
+// applyMeta: öncelik ve etiket değişikliklerini uygular, değişen alan adlarını döner.
+func applyMeta(f *Finding, p Patch, m patchMeta) []string {
+	var changed []string
+	if p.Priority != nil && m.priority != f.Priority {
+		f.Priority = m.priority
+		changed = append(changed, "öncelik")
+	}
+	if p.Tags != nil && strings.Join(m.tags, ",") != strings.Join(f.Tags, ",") {
+		f.Tags = m.tags
+		changed = append(changed, "etiketler")
+	}
+	return changed
 }
 
 func sameContext(a, b map[string]string) bool {

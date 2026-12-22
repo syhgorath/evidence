@@ -1,9 +1,10 @@
 // Giriş noktası: olay bağlantıları ve açılış.
 
-import { $, api, state, toast } from './core.js';
+import { $, api, confirmDialog, postJSON, state, toast } from './core.js';
 import { renderDetail } from './detail.js';
 import { wireEditor } from './editor.js';
-import { emptyTrash, loadList, renderList } from './list.js';
+import { emptyTrash, loadList, renderList, visibleList } from './list.js';
+import { copyMarkdown } from './meta.js';
 import { addShot, grab, openNew, saveNew } from './newform.js';
 import { refresh } from './refresh.js';
 import { addImagesTo } from './shots.js';
@@ -23,6 +24,22 @@ function wire() {
     state.filter = f;
     localStorage.setItem('filter', f);
     loadList();
+  });
+  $('#source-filter').addEventListener('click', (e) => {
+    if (e.target.dataset.s === undefined) return;
+    state.source = e.target.dataset.s;
+    localStorage.setItem('source', state.source);
+    renderList();
+  });
+  $('#img-filter').addEventListener('click', () => {
+    state.imagesOnly = !state.imagesOnly;
+    localStorage.setItem('imagesOnly', state.imagesOnly ? '1' : '');
+    renderList();
+  });
+  $('#btn-archive-closed').addEventListener('click', archiveClosed);
+  $('#btn-export-list').addEventListener('click', () => {
+    const ids = visibleList().map((f) => f.id).join(',');
+    copyMarkdown({ project: state.project, status: state.filter, ids }, 'Liste');
   });
   const search = $('#search');
   search.addEventListener('input', () => { state.query = search.value; renderList(); });
@@ -82,3 +99,17 @@ wire();
 loadInfo();
 loadPermission();
 refresh(true);
+
+async function archiveClosed() {
+  const ok = await confirmDialog({
+    title: `${state.project}: kapanmış bulgular arşivlensin mi?`,
+    text: 'Doğrulanan ve yapılmayacak bulgular "Tümü"nden kalkar, "Arşiv" sekmesinde durur. Yeniden açılan bulgu arşivden çıkar.',
+    ok: 'Arşivle',
+  });
+  if (!ok) return;
+  try {
+    const r = await postJSON('/api/archive-closed', { project: state.project });
+    toast(`${r.archived} bulgu arşivlendi`);
+    await refresh(true);
+  } catch (e) { toast(e.message, true); }
+}

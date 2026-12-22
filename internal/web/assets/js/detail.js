@@ -3,6 +3,7 @@
 import { $, api, confirmDialog, contextText, el, fmtTime, parseContext, pill, postJSON, state, toast } from './core.js';
 import { renderList } from './list.js';
 import { refresh } from './refresh.js';
+import { copyMarkdown, priorityBadge, searchTag, setArchived, tagChips } from './meta.js';
 import { shotsCard } from './shots.js';
 import { loadTrash } from './sidebar.js';
 
@@ -101,8 +102,11 @@ export function renderDetail() {
     acts.push(el('button', { class: 'btn', onclick: () => setStatus('wontfix', noteVal(), true) }, 'Yapılmayacak'));
   } else {
     acts.push(el('button', { class: 'btn', onclick: () => setStatus('open', noteVal(), true) }, 'Yeniden aç'));
+    acts.push(el('button', { class: 'btn', onclick: () => toggleArchive(f) }, f.archived ? 'Arşivden çıkar' : 'Arşivle'));
   }
   acts.push(el('span', { class: 'spacer' }));
+  acts.push(el('button', { class: 'btn', title: 'Markdown olarak panoya kopyala (issue için)',
+    onclick: () => copyMarkdown({ project: f.project, id: f.id }, `#${f.id}`) }, '⧉ Markdown'));
   acts.push(el('button', { class: 'btn', onclick: () => { state.editing = true; renderDetail(); } }, 'Düzenle'));
   acts.push(el('button', { class: 'btn danger', onclick: deleteFinding }, 'Sil'));
 
@@ -127,7 +131,10 @@ export function renderDetail() {
   pane.replaceChildren(el('div', { class: 'd-wrap' },
     el('div', { class: 'd-head' }, el('h2', {}, f.title), pill(f.status)),
     el('div', { class: 'd-sub' },
-      `#${f.id} · ${f.project} · ${f.source === 'ai' ? 'AI kaydetti' : 'sen kaydettin'} · ${fmtTime(f.created_at)}`),
+      `#${f.id} · ${f.project} · ${f.source === 'ai' ? 'AI kaydetti' : 'sen kaydettin'} · ${fmtTime(f.created_at)}`,
+      f.archived ? ' · arşivde' : ''),
+    (f.priority || (f.tags && f.tags.length))
+      ? el('div', { class: 'd-meta' }, priorityBadge(f.priority), ...tagChips(f.tags, searchTag)) : null,
     el('div', { class: 'actions' }, ...acts),
     shotsCard(f),
     section('Açıklama', f.description),
@@ -147,6 +154,10 @@ export function renderEditForm(pane, f) {
     field('Açıklama', 'description', f.description || '', 4),
     field('Beklenen', 'expected', f.expected || '', 2),
     field('Tekrarlama adımları', 'steps', f.steps || '', 3),
+    el('div', { class: 'row2' },
+      el('label', {}, 'Öncelik', prioritySelect(f.priority)),
+      el('label', { class: 'grow' }, 'Etiketler ', el('span', { class: 'muted' }, '(virgülle)'),
+        el('input', { name: 'tags', value: (f.tags || []).join(', '), autocomplete: 'off' }))),
     el('label', {}, 'Bağlam ', el('span', { class: 'muted' }, '(her satır: anahtar=değer)'),
       el('textarea', { name: 'context', rows: 3, value: contextText(f.context) })),
     err,
@@ -175,9 +186,20 @@ export async function saveEdit(form, err) {
       title: form.title.value, description: form.description.value,
       expected: form.expected.value, steps: form.steps.value,
       context: ctx, set_context: true,
+      priority: form.priority.value, tags: form.tags.value.split(',').map((t) => t.trim()).filter(Boolean),
     });
     state.editing = false;
     toast(`#${f.id} kaydedildi`);
     await refresh(true);
   } catch (e) { err.textContent = e.message; err.hidden = false; }
+}
+
+// prioritySelect: düzenleme formundaki öncelik seçimi (yeni bulgu formundakiyle aynı değerler).
+function prioritySelect(current) {
+  const opt = (v, label) => el('option', { value: v, selected: (current || '') === v }, label);
+  return el('select', { name: 'priority' }, opt('', 'Normal'), opt('high', 'Yüksek'), opt('low', 'Düşük'));
+}
+
+async function toggleArchive(f) {
+  if (await setArchived(f, !f.archived)) await refresh(true);
 }

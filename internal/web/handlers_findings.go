@@ -42,27 +42,9 @@ func (s *Server) projects(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-func statusFilter(f string) ([]string, error) {
-	switch f {
-	case "", "active":
-		return []string{store.StatusOpen, store.StatusInProgress}, nil
-	case "all":
-		return nil, nil
-	}
-	if !store.ValidStatus(f) {
-		return nil, store.ErrBadInput
-	}
-	return []string{f}, nil
-}
-
 func (s *Server) findings(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	sts, err := statusFilter(q.Get("status"))
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
-	list, err := s.Store.List(q.Get("project"), sts...)
+	list, err := s.Store.Query(q.Get("project"), q.Get("status"))
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -166,6 +148,8 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 		Expected:    r.FormValue("expected"),
 		Steps:       r.FormValue("steps"),
 		Source:      store.ByUser,
+		Priority:    r.FormValue("priority"),
+		Tags:        splitList(r.FormValue("tags")),
 	}
 	if c := r.FormValue("context"); c != "" {
 		if err := json.Unmarshal([]byte(c), &in.Context); err != nil {
@@ -215,6 +199,8 @@ func (s *Server) edit(w http.ResponseWriter, r *http.Request) {
 		Steps       *string           `json:"steps"`
 		Context     map[string]string `json:"context"`
 		SetContext  bool              `json:"set_context"`
+		Priority    *string           `json:"priority"`
+		Tags        *[]string         `json:"tags"`
 	}
 	if err := decodeJSON(r, &in); err != nil {
 		writeErr(w, err)
@@ -222,7 +208,7 @@ func (s *Server) edit(w http.ResponseWriter, r *http.Request) {
 	}
 	f, err := s.Store.Edit(in.Project, in.ID, store.ByUser, store.Patch{
 		Title: in.Title, Description: in.Description, Expected: in.Expected, Steps: in.Steps,
-		Context: in.Context, SetContext: in.SetContext,
+		Context: in.Context, SetContext: in.SetContext, Priority: in.Priority, Tags: in.Tags,
 	})
 	if err != nil {
 		writeErr(w, err)

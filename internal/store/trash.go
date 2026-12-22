@@ -183,7 +183,7 @@ func Fold(s string) string {
 	return strings.ReplaceAll(s, "ı", "i")
 }
 
-// Match: sorgudaki her sözcük bulgunun başlık, metin, bağlam ya da notlarında geçiyorsa true.
+// Match: sorgudaki her sözcük bulgunun başlık, metin, bağlam, etiket ya da notlarında geçiyorsa true.
 // "#12" bulgu numarasıyla eşleşir.
 func Match(f *Finding, query string) bool {
 	words := strings.Fields(Fold(query))
@@ -202,6 +202,7 @@ func Match(f *Finding, query string) bool {
 		b.WriteString(e.Note)
 		b.WriteByte('\n')
 	}
+	b.WriteString(strings.Join(f.Tags, " "))
 	hay := Fold(b.String())
 	for _, w := range words {
 		if strings.HasPrefix(w, "#") {

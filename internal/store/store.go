@@ -74,7 +74,10 @@ type Finding struct {
 	Steps       string            `json:"steps,omitempty"`
 	Context     map[string]string `json:"context,omitempty"` // ekran, url, sürüm, konsol...
 	Status      string            `json:"status"`
-	Source      string            `json:"source"` // user | ai
+	Source      string            `json:"source"`             // user | ai
+	Priority    string            `json:"priority,omitempty"` // high | low; boş = normal
+	Tags        []string          `json:"tags,omitempty"`
+	Archived    bool              `json:"archived,omitempty"` // yalnız kapanmış bulgu; listelerde ayrı durur
 	Images      []string          `json:"images,omitempty"`
 	NextShot    int               `json:"next_shot,omitempty"` // sonraki görsel numarası: adlar hiç yinelenmez (önbellek güvenliği)
 	CreatedAt   time.Time         `json:"created_at"`
@@ -90,6 +93,8 @@ type New struct {
 	Steps       string
 	Context     map[string]string
 	Source      string
+	Priority    string
+	Tags        []string
 	Images      []Image
 }
 
@@ -200,30 +205,37 @@ func (s *Store) lock(project string) (func(), error) {
 	return func() { _ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN); f.Close() }, nil
 }
 
-// validateNew: oluşturma girdisini kilit almadan önce denetler.
-func validateNew(in New) (string, map[string]string, error) {
-	title := cleanTitle(in.Title)
-	if title == "" {
-		return "", nil, fmt.Errorf("%w: başlık gerekli", ErrBadInput)
+// validateNew: oluşturma girdisini kilit almadan önce denetler ve temizlenmiş halini döner.
+func validateNew(in New) (New, error) {
+	out := in
+	out.Title = cleanTitle(in.Title)
+	if out.Title == "" {
+		return out, fmt.Errorf("%w: başlık gerekli", ErrBadInput)
 	}
 	if len(in.Images) > maxShots {
-		return "", nil, fmt.Errorf("%w: en çok %d görsel", ErrBadInput, maxShots)
+		return out, fmt.Errorf("%w: en çok %d görsel", ErrBadInput, maxShots)
 	}
-	ctx, err := cleanContext(in.Context)
-	if err != nil {
-		return "", nil, err
+	var err error
+	if out.Context, err = cleanContext(in.Context); err != nil {
+		return out, err
+	}
+	if out.Priority, err = cleanPriority(in.Priority); err != nil {
+		return out, err
+	}
+	if out.Tags, err = cleanTags(in.Tags); err != nil {
+		return out, err
 	}
 	for _, img := range in.Images {
 		if _, err := imageExt(img); err != nil {
-			return "", nil, err
+			return out, err
 		}
 	}
-	return title, ctx, nil
+	return out, nil
 }
 
 // Create: yeni bulgu (durum open).
 func (s *Store) Create(project string, in New) (*Finding, error) {
-	title, ctx, err := validateNew(in)
+	in, err := validateNew(in)
 	if err != nil {
 		return nil, err
 	}
@@ -251,11 +263,12 @@ func (s *Store) Create(project string, in New) (*Finding, error) {
 	}
 	now := s.now()
 	f := &Finding{
-		ID: id, Project: project, Title: title,
+		ID: id, Project: project, Title: in.Title,
 		Description: clean(in.Description, maxText),
 		Expected:    clean(in.Expected, maxText),
 		Steps:       clean(in.Steps, maxText),
-		Context:     ctx, Status: StatusOpen, Source: src,
+		Context:     in.Context, Status: StatusOpen, Source: src,
+		Priority: in.Priority, Tags: in.Tags,
 		CreatedAt: now, UpdatedAt: now,
 		History: []Event{{At: now, By: src, Status: StatusOpen, Note: "oluşturuldu"}},
 	}
@@ -314,6 +327,9 @@ func (s *Store) Update(project string, id int, by, status, note string) (*Findin
 	}
 	if status != "" {
 		f.Status = status
+		if !IsClosed(status) {
+			f.Archived = false // yeniden açılan bulgu arşivde kalmaz
+		}
 	}
 	f.UpdatedAt = now
 	f.History = append(f.History, Event{At: now, By: by, Status: status, Note: note})

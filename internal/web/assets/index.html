@@ -35,11 +35,21 @@
         <h1 id="project-title">—</h1>
         <button id="btn-empty-trash" class="btn danger small" type="button" hidden>Çöpü boşalt</button>
       </div>
-      <input id="search" type="search" placeholder="Ara: başlık, metin, not, #no  (⌘F)" autocomplete="off" spellcheck="false">
+      <input id="search" type="search" placeholder="Ara: başlık, metin, etiket, not, #no  (⌘F)" autocomplete="off" spellcheck="false">
+      <div class="subfilters">
+        <div class="seg small" id="source-filter" title="Kaydeden">
+          <button data-s="" type="button">Hepsi</button><button data-s="user" type="button">Sen</button><button data-s="ai" type="button">AI</button>
+        </div>
+        <button id="img-filter" class="chip" type="button" title="Yalnız ekran görüntüsü olanlar">🖼 Görselli</button>
+        <span class="spacer"></span>
+        <button id="btn-archive-closed" class="btn small" type="button" hidden>Kapananları arşivle</button>
+        <button id="btn-export-list" class="btn small" type="button" title="Görünen bulguları Markdown olarak kopyala">⧉ Markdown</button>
+      </div>
       <div class="seg" id="filters" role="tablist">
         <button data-f="active" class="on">Aktif</button>
         <button data-f="fixed">Onay bekliyor</button>
         <button data-f="all">Tümü</button>
+        <button data-f="archived">Arşiv</button>
       </div>
     </header>
     <div id="list" class="list"></div>
@@ -64,6 +74,14 @@
         </label>
         <label class="grow">Başlık
           <input name="title" required maxlength="200" autocomplete="off" placeholder="Ne bozuk? (kısa)">
+        </label>
+      </div>
+      <div class="row2">
+        <label>Öncelik
+          <select name="priority"><option value="">Normal</option><option value="high">Yüksek</option><option value="low">Düşük</option></select>
+        </label>
+        <label class="grow">Etiketler <span class="muted">(virgülle; ör. ui, api)</span>
+          <input name="tags" autocomplete="off" spellcheck="false">
         </label>
       </div>
       <div id="drop" class="drop" tabindex="0">

@@ -6,6 +6,10 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 ## [Unreleased]
 
 ### Eklendi
+- **Öncelik ve etiketler:** bulguya yüksek / normal / düşük öncelik ve etiketler (küçük harf, en çok 10). Formlarda, düzenlemede, CLI'da (`-pri`, `-tag`) ve MCP `evidence_add`'de. Liste yüksek öncelikten başlar; MCP `evidence_list` de önceliğe göre sıralar ve AI'a o sırayla çalışmasını söyler. Etikete tıklamak o etiketle arar; arama etiketleri de kapsar.
+- **Arşiv:** kapanmış (doğrulandı / yapılmayacak) bulgu arşivlenir, "Tümü"nden kalkar, yeni "Arşiv" sekmesinde durur; yeniden açılan bulgu arşivden kendiliğinden çıkar. "Kapananları arşivle", CLI `archive` / `unarchive` / `archive -closed`, MCP `status: archived`.
+- **Süzgeçler:** kaynak (Hepsi / Sen / AI) ve yalnız görselli.
+- **Markdown dışa aktarma:** bulguyu ya da görünen listeyi (arama ve süzgeçlerle) issue'ya yapıştırmak için panoya kopyalar; CLI `evidence export [<no>]`, API `GET /api/export`. Görseller yerel dosya yollarıyla listelenir.
 - **Kalite kapısı** (`quality_test.go`, `go test` içinde): dosya/fonksiyon boyutu, karmaşıklık, paket katmanları, dış bağımlılık izin listesi, yasak arayüz API'leri, satır içi stil, ham CSS rengi ve saf modül kuralları. Kurallar: `docs/standards.md`.
 - Her `/api/` ucunun oturumsuz istekte 401 döndüğünü kaynak koddaki kayıtlardan denetleyen test.
 - Arayüz için bağımlılıksız Node testleri (`internal/web/jstest`, `node --test`): arama kuralı (Go ile aynı örnekler) ve pikselleştirme.
@@ -13,6 +17,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - `AGENTS.md` / `CLAUDE.md`: bu repoda çalışan yapay zekâ ajanları için kurallar (her değişiklikte `scripts/check.sh`, sınır aşılınca bölme).
 
 ### Değişti
+- Süzgeç mantığı (aktif / tümü / arşiv / durum) CLI, API ve MCP'de üç kopya yerine tek yerde: `store.Query`. Durumların Türkçe adları `internal/export`'ta.
 - Arayüz tek `app.js` (938 satır) yerine 12 ES modülü (`internal/web/assets/js/`); saf hesaplar (`search.js`, `pixel.js`) ayrı.
 - Komut satırı komut tablosuna, web sunucusu konulara göre dosyalara, depo okuma/yardımcı dosyalarına bölündü; davranış değişmedi.
 - CSS renkleri tasarım jetonlarına taşındı.

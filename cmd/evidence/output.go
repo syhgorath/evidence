@@ -4,27 +4,41 @@ import (
 	"fmt"
 	"io"
 	"sort"
+	"strings"
 
+	"evidence/internal/export"
 	"evidence/internal/store"
 )
 
-var statusLabels = map[string]string{
-	store.StatusOpen:       "açık",
-	store.StatusInProgress: "çalışılıyor",
-	store.StatusFixed:      "düzeltildi",
-	store.StatusVerified:   "doğrulandı",
-	store.StatusWontFix:    "yapılmayacak",
-}
+func statusLabel(s string) string { return export.StatusLabel(s) }
 
-func statusLabel(s string) string {
-	if l, ok := statusLabels[s]; ok {
-		return l
+// listLine: "#12   açık         ! Başlık  [2 görsel] #ui #css" (! yüksek, ↓ düşük öncelik).
+func listLine(f *store.Finding) string {
+	mark := " "
+	switch f.Priority {
+	case store.PriorityHigh:
+		mark = "!"
+	case store.PriorityLow:
+		mark = "↓"
 	}
-	return s
+	line := fmt.Sprintf("#%-4d %-12s %s %s", f.ID, statusLabel(f.Status), mark, f.Title)
+	if len(f.Images) > 0 {
+		line += fmt.Sprintf("  [%d görsel]", len(f.Images))
+	}
+	for _, t := range f.Tags {
+		line += " #" + t
+	}
+	return line
 }
 
 func printFinding(w io.Writer, st *store.Store, f *store.Finding) {
-	fmt.Fprintf(w, "#%d  %s  [%s, kaynak: %s]\n", f.ID, f.Title, statusLabel(f.Status), f.Source)
+	fmt.Fprintf(w, "#%d  %s  [%s, kaynak: %s, öncelik: %s]\n", f.ID, f.Title, statusLabel(f.Status), f.Source, export.PriorityLabel(f.Priority))
+	if len(f.Tags) > 0 {
+		fmt.Fprintf(w, "Etiketler: %s\n", strings.Join(f.Tags, ", "))
+	}
+	if f.Archived {
+		fmt.Fprintln(w, "Arşivde")
+	}
 	for _, sec := range [][2]string{{"Açıklama", f.Description}, {"Beklenen", f.Expected}, {"Adımlar", f.Steps}} {
 		if sec[1] != "" {
 			fmt.Fprintf(w, "\n%s:\n%s\n", sec[0], sec[1])

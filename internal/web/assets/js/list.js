@@ -2,7 +2,8 @@
 
 import { $, ago, api, confirmDialog, el, pill, postJSON, state, toast } from './core.js';
 import { selectFinding } from './detail.js';
-import { matches } from './search.js';
+import { priorityBadge, tagChips, searchTag } from './meta.js';
+import { matches, passesFilters, sortForList } from './search.js';
 import { loadProjects, loadTrash } from './sidebar.js';
 
 /* ---------- liste ---------- */
@@ -22,29 +23,47 @@ export function renderList() {
   box.replaceChildren();
   if (state.view === 'trash') return renderTrashList(box);
   document.querySelectorAll('#filters button').forEach((b) => b.classList.toggle('on', b.dataset.f === state.filter));
-  const shown = state.list.filter((f) => matches(f, state.query));
+  const shown = visibleList();
+  syncListTools(shown);
   if (!shown.length) {
-    const msg = state.query
-      ? `"${state.query}" için sonuç yok.`
-      : { active: 'Aktif bulgu yok.', fixed: 'Onay bekleyen bulgu yok.', all: 'Bu projede bulgu yok.' }[state.filter];
+    const filtered = state.query || state.source || state.imagesOnly;
+    const msg = filtered
+      ? 'Süzgeçlere uyan bulgu yok.'
+      : { active: 'Aktif bulgu yok.', fixed: 'Onay bekleyen bulgu yok.', all: 'Bu projede bulgu yok.', archived: 'Arşiv boş.' }[state.filter];
     box.append(el('div', { class: 'list-empty' }, msg));
     return;
   }
-  // en yeni üstte
-  for (const f of [...shown].reverse()) {
+  for (const f of shown) {
     box.append(el('button', { class: 'item' + (f.id === state.selected ? ' on' : ''), onclick: () => selectFinding(f.id) },
       el('div', { class: 'top' },
         el('span', { class: 'id' }, '#' + f.id),
         el('span', { class: 'title' }, f.title),
       ),
       el('div', { class: 'meta' },
+        priorityBadge(f.priority),
         pill(f.status),
         f.source === 'ai' ? el('span', { class: 'ai' }, 'AI') : null,
         f.images && f.images.length ? el('span', {}, '🖼 ' + f.images.length) : null,
         el('span', {}, ago(f.updated_at)),
+        ...tagChips(f.tags, searchTag),
       ),
     ));
   }
+}
+
+// visibleList: arama, kaynak ve görsel süzgecinden geçen bulgular, öncelik sırasıyla.
+export function visibleList() {
+  const opts = { source: state.source, imagesOnly: state.imagesOnly };
+  return sortForList(state.list.filter((f) => matches(f, state.query) && passesFilters(f, opts)));
+}
+
+// syncListTools: süzgeç düğmelerinin durumu ve "Kapananları arşivle" görünürlüğü.
+function syncListTools(shown) {
+  document.querySelectorAll('#source-filter button').forEach((b) => b.classList.toggle('on', b.dataset.s === state.source));
+  $('#img-filter').classList.toggle('on', state.imagesOnly);
+  const closed = state.list.some((f) => f.status === 'verified' || f.status === 'wontfix');
+  $('#btn-archive-closed').hidden = state.filter === 'archived' || !closed;
+  $('#btn-export-list').disabled = !shown.length;
 }
 
 export function renderTrashList(box) {
