@@ -98,6 +98,7 @@ etiketi → GitHub Release: `Evidence-X.Y.Z-macos.zip`, CGO'suz CLI ikilileri, `
 ## Güvenlik
 
 - **Yerel API:** yalnız `127.0.0.1`, rastgele port. Açılış adresindeki tek kullanımlık jeton `HttpOnly`, `SameSite=Strict` oturum çerezine çevrilir. `Host` başlığı denetlenir (DNS rebinding), yazma isteklerinde `Origin` aynı köken olmalı. Sıkı CSP (`'self'`).
+- **AI'a bağlama:** `evidence link` `internal/clientcfg` ile `.mcp.json` / `.cursor/mcp.json` / `.claude/settings.local.json`'a yalnız evidence girdisini yazar (diğerleri korunur). Komut, varsa kurulu `Evidence.app`'in ikilisidir (tek ikili). Her `evidence mcp` süreci `<kök>/run/mcp-<pid>.json` yazar, çıkışta ve sonlandırma sinyalinde siler; uygulama `GET /api/mcp` ile bağlantıları ve uygulamadan farklı sürümdekileri gösterir (yaşamayan sürecin kaydı okurken silinir).
 - **MCP:** stdio; sunucu tek projeye bağlıdır (`-repo` / `.evidence.json`), başka projenin bulgularını göremez. Bulgu metni AI'a veri olarak sunulur; sunucu talimatı bunu açıkça söyler.
 - **Görsel yolu:** yalnız bulgunun kendi listesindeki dosya adları okunur (yol dışına çıkılamaz).
 

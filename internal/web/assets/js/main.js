@@ -15,6 +15,7 @@ import { loadInfo, loadPermission } from './system.js';
 function wire() {
   $('#btn-new').addEventListener('click', () => openNew());
   $('#btn-settings').addEventListener('click', openSettings);
+  $('#mcp-warn').addEventListener('click', openSettings);
   $('#dlg-new').addEventListener('close', onNewClosed);
   $('#btn-trash').addEventListener('click', openTrash);
   $('#btn-empty-trash').addEventListener('click', emptyTrash);

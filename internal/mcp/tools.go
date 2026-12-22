@@ -3,8 +3,10 @@ package mcp
 // MCP araç tanımları (ad, açıklama, girdi şeması). Davranış server.go'daki call'da.
 
 var (
-	idProp   = map[string]any{"type": "integer", "minimum": 1, "description": "Bulgu numarası"}
-	noteProp = map[string]any{"type": "string", "description": "Not"}
+	filesProp  = map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Değişen dosyalar (repo köküne göre yol)"}
+	commitProp = map[string]any{"type": "string", "description": "Commit SHA (7-40 hane), varsa"}
+	idProp     = map[string]any{"type": "integer", "minimum": 1, "description": "Bulgu numarası"}
+	noteProp   = map[string]any{"type": "string", "description": "Not"}
 )
 
 func schema(props map[string]any, required ...string) map[string]any {
@@ -40,13 +42,13 @@ func tools() []toolDefinition {
 		},
 		{
 			Name:        "evidence_fixed",
-			Description: "Bulguyu 'fixed' (AI düzeltti, kullanıcı doğrulaması bekliyor) yapar. Not zorunlu: ne değişti, hangi dosyalar, nasıl doğrulandı.",
-			InputSchema: schema(map[string]any{"id": idProp, "note": noteProp}, "id", "note"),
+			Description: "Bulguyu 'fixed' (AI düzeltti, kullanıcı doğrulaması bekliyor) yapar. Not zorunlu: ne değişti, neden, nasıl doğrulandı. Değişen dosyaları files'a, commit attıysan SHA'sını commit'e yaz.",
+			InputSchema: schema(map[string]any{"id": idProp, "note": noteProp, "files": filesProp, "commit": commitProp}, "id", "note"),
 		},
 		{
 			Name:        "evidence_comment",
 			Description: "Bulguya durum değiştirmeden not ekler (soru, engel, ara bulgu).",
-			InputSchema: schema(map[string]any{"id": idProp, "note": noteProp}, "id", "note"),
+			InputSchema: schema(map[string]any{"id": idProp, "note": noteProp, "files": filesProp, "commit": commitProp}, "id", "note"),
 		},
 		{
 			Name:        "evidence_add",

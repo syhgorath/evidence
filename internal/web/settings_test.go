@@ -56,3 +56,18 @@ func TestSettingsEndpoints(t *testing.T) {
 		t.Fatalf("hide çağrılmalı: %d", hidden)
 	}
 }
+
+func TestMCPConnectionsEndpoint(t *testing.T) {
+	e := setup(t)
+	e.srv.Version = "0.3.0 (yeni123)"
+	done, _ := e.srv.Store.RegisterMCP("keylab", "0.2.0 (eski456)", "/app/Evidence")
+	defer done()
+	r, b := e.do(t, "GET", "/api/mcp", nil, "")
+	if r.StatusCode != 200 || !bytes.Contains(b, []byte(`"project":"keylab"`)) || !bytes.Contains(b, []byte(`"outdated":true`)) {
+		t.Fatalf("mcp: %d %s", r.StatusCode, b)
+	}
+	e.srv.Version = "0.2.0 (eski456)"
+	if _, b = e.do(t, "GET", "/api/mcp", nil, ""); !bytes.Contains(b, []byte(`"outdated":false`)) {
+		t.Fatalf("aynı sürüm eski sayılmamalı: %s", b)
+	}
+}

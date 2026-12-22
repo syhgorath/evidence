@@ -54,7 +54,14 @@ Host ve Origin denetlenir.
 
 ## AI'a bağlamak
 
-`evidence mcp-config -repo <proje>` çıktısını projenin `.mcp.json` dosyasına ekle.
+```bash
+evidence link -repo <proje klasörü> -hook     # .mcp.json + oturum başı hatırlatması; önce gösterir, onay ister
+evidence link -repo <proje klasörü> -cursor   # Cursor için de
+```
+
+`link` dosyadaki diğer sunucuları korur, yalnız `evidence` girdisini ekler. Komut olarak kurulu `Evidence.app`'in
+ikilisi yazılır; uygulama güncellenince MCP de güncellenir (açık AI oturumunda `/mcp` ile yeniden bağlanın —
+Ayarlar › AI bağlantıları eski sürümde kalanları gösterir).
 Sonra sohbette "bulgulara bak" de (Claude Code'da `/mcp__evidence__bulgulara-bak` prompt'u da var).
 
 Depo: `$EVIDENCE_HOME`, yoksa `~/Library/Application Support/evidence/projects/<proje>/<no>/`

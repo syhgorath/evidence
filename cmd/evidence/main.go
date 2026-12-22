@@ -33,6 +33,9 @@ Kullanım:
   evidence ui      [-browser [-noopen]]           masaüstü arayüzü (pencere ya da tarayıcı)
   evidence mcp     [-repo klasör]                 stdio MCP sunucusu
   evidence mcp-config [-repo klasör]              .mcp.json için örnek girdi
+  evidence link    [-repo klasör] [-cursor] [-hook] [-dry-run] [-yes]
+                                                   projeyi AI'a bağla (.mcp.json; önce gösterir)
+  evidence hook session-start [-repo klasör]       Claude Code oturum başı hatırlatması
   evidence version
 
 Ortak: -p proje (verilmezse .evidence.json ya da klasör adı), -C klasör.
@@ -82,6 +85,7 @@ func init() {
 		"projects": cmdProjects, "ui": cmdUI, "export": cmdExport,
 		"archive": cmdArchive, "unarchive": cmdArchive,
 		"mcp": cmdMCP, "-mcp": cmdMCP, "mcp-config": cmdMCPConfig,
+		"link": cmdLink, "hook": cmdHook,
 	}
 }
 
@@ -148,5 +152,5 @@ func splitArgs(args []string) (pos []string, flags []string) {
 
 func isBoolFlag(a string) bool {
 	a = strings.TrimLeft(a, "-")
-	return a == "snap" || a == "clip" || a == "browser" || a == "noopen" || a == "closed" || a == "h" || a == "help"
+	return a == "snap" || a == "clip" || a == "browser" || a == "noopen" || a == "closed" || a == "cursor" || a == "hook" || a == "yes" || a == "dry-run" || a == "h" || a == "help"
 }

@@ -4,6 +4,7 @@ import { state, toast } from './core.js';
 import { loadDetail } from './detail.js';
 import { loadList } from './list.js';
 import { loadProjects, loadTrash } from './sidebar.js';
+import { loadMCP } from './system.js';
 
 /* ---------- yenileme ---------- */
 
@@ -15,6 +16,7 @@ export async function refresh(withDetail) {
     await loadProjects(withDetail);
     await loadList(withDetail);
     if (state.view === 'project') await loadTrash();
+    loadMCP();
     // AI arka planda durumu değiştirebilir: ayrıntı yalnız değiştiyse yeniden çizilir
     if (state.selected) await loadDetail(!withDetail);
   } catch (e) {

@@ -5,6 +5,8 @@ package web
 
 import (
 	"net/http"
+
+	"evidence/internal/store"
 )
 
 // Settings: ayarlar ekranının gösterdiği durum.
@@ -73,4 +75,18 @@ func (s *Server) hideWindow(w http.ResponseWriter, r *http.Request) {
 		s.HideWindow()
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// mcpConn: arayüzdeki "AI bağlantıları" satırı; outdated, uygulamadan farklı sürümle çalışan bağlantıdır.
+type mcpConn struct {
+	store.MCPConn
+	Outdated bool `json:"outdated"`
+}
+
+func (s *Server) mcpConnections(w http.ResponseWriter, r *http.Request) {
+	out := []mcpConn{}
+	for _, c := range s.Store.MCPConnections() {
+		out = append(out, mcpConn{c, s.Version != "" && c.Build != s.Version})
+	}
+	writeJSON(w, http.StatusOK, out)
 }

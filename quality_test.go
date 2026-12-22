@@ -33,13 +33,14 @@ const (
 
 // allowedImports: paketler arası bağımlılık kuralları (katmanlar). Listede olmayan iç paket içe aktarılamaz.
 var allowedImports = map[string][]string{
-	"evidence":                  {},
-	"evidence/internal/store":   {},
-	"evidence/internal/capture": {},
-	"evidence/internal/mcp":     {"evidence/internal/store"},
-	"evidence/internal/export":  {"evidence/internal/store"},
-	"evidence/internal/web":     {"evidence/internal/store", "evidence/internal/capture", "evidence/internal/export"},
-	"evidence/cmd/evidence":     {"*"},
+	"evidence":                    {},
+	"evidence/internal/store":     {},
+	"evidence/internal/capture":   {},
+	"evidence/internal/mcp":       {"evidence/internal/store"},
+	"evidence/internal/export":    {"evidence/internal/store"},
+	"evidence/internal/clientcfg": {},
+	"evidence/internal/web":       {"evidence/internal/store", "evidence/internal/capture", "evidence/internal/export"},
+	"evidence/cmd/evidence":       {"*"},
 }
 
 // allowedThirdParty: standart kütüphane dışı bağımlılıklar ve kullanılabilecekleri paket.

@@ -83,6 +83,10 @@ kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--line); border-
 .hk b { color: var(--text); font-weight: 600; }
 .hk.bad { color: var(--err); text-align: left; }
 .ver { font-size: 10px; color: var(--muted); text-align: center; opacity: .7; flex: 1; }
+.mcp-warn { display: block; width: 100%; margin-top: 6px; border: 0; background: none; color: var(--err); font-size: 11px; cursor: pointer; }
+.mcp-list { list-style: none; margin: 0; padding: 0; font-size: 12px; }
+.mcp-list li { padding: 4px 0; border-top: 1px solid var(--line); }
+.mcp-list li:first-child { border-top: 0; }
 .foot-row { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
 .set-row { margin-bottom: 16px; }
 .set-row h3 { font-size: 13px; margin: 0 0 6px; }
@@ -158,6 +162,9 @@ select { border: 1px solid var(--line); background: var(--panel); border-radius:
 .hist .by { font-size: 11px; font-weight: 600; color: var(--muted); }
 .hist .by.ai { color: var(--ai); }
 .hist .what { white-space: pre-wrap; word-wrap: break-word; }
+.hist .commit { margin-left: 6px; font-size: 11px; color: var(--muted); }
+.hist .files { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.hist .files code, .hist .commit { font-family: ui-monospace, monospace; background: var(--side); border-radius: 4px; padding: 0 5px; }
 .note-row { display: flex; gap: 8px; margin-top: 10px; }
 .note-row textarea { flex: 1; }
 

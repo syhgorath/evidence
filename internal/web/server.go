@@ -129,6 +129,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/archive-closed", s.auth(http.HandlerFunc(s.archiveClosed)))
 	mux.Handle("GET /api/export", s.auth(http.HandlerFunc(s.exportMarkdown)))
 	mux.Handle("GET /api/settings", s.auth(http.HandlerFunc(s.settings)))
+	mux.Handle("GET /api/mcp", s.auth(http.HandlerFunc(s.mcpConnections)))
 	mux.Handle("POST /api/settings/hotkey", s.auth(http.HandlerFunc(s.saveHotkey)))
 	mux.Handle("POST /api/settings/login-item", s.auth(http.HandlerFunc(s.saveLoginItem)))
 	mux.Handle("POST /api/window/hide", s.auth(http.HandlerFunc(s.hideWindow)))

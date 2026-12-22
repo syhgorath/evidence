@@ -47,3 +47,12 @@ window.evidenceQuickCapture = async (id, opts = {}) => {
   } catch (e) { toast(e.message, true); }
 };
 window.evidenceToast = (msg, bad) => toast(msg, bad);
+
+// loadMCP: eski sürümle çalışan AI bağlantısı varsa kenar çubuğunda uyarı (tıklayınca Ayarlar).
+export async function loadMCP() {
+  const conns = await api('/api/mcp').catch(() => []);
+  const old = conns.filter((c) => c.outdated).length;
+  const w = $('#mcp-warn');
+  w.hidden = !old;
+  w.textContent = old ? `⚠ ${old} AI bağlantısı eski sürümde` : '';
+}

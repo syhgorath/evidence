@@ -6,6 +6,11 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 ## [Unreleased]
 
 ### Eklendi
+- **`evidence link`:** projeyi AI'a bağlar: `.evidence.json` (yoksa), `.mcp.json` (Claude Code), `-cursor` ile `.cursor/mcp.json`, `-hook` ile oturum başı hatırlatması (`.claude/settings.local.json`). Dosyadaki diğer sunucular/hook'lar korunur; önce neyin değişeceğini gösterir, onay ister (`-yes`, `-dry-run`); dosya git'te takip ediliyorsa uyarır. Codex için yapılandırma parçasını yazar.
+- **Oturum başı hatırlatması** (`evidence hook session-start`): "keylab projesinde 3 açık bulgu (1 yüksek öncelikli), 1 düzeltme onay bekliyor" satırını Claude Code oturumunun bağlamına ekler; bulgu yoksa ya da hata olursa sessiz kalır.
+- **Yeniden açılan bulgu:** `evidence_get`, bulgu daha önce düzeltildi sanılıp yeniden açıldıysa AI'ın önceki denemelerini (not, dosyalar) ve kullanıcının yeniden açma notunu yanıtın başında gösterir (`previous_attempts`).
+- **Düzeltmede dosyalar ve commit:** `evidence_fixed` / `evidence_comment` isteğe bağlı `files` ve `commit` alır; geçmişte, arayüzde ve Markdown'da görünür.
+- **AI bağlantıları:** her `evidence mcp` süreci kendini kaydeder; Ayarlar'da hangi projelerin hangi sürümle bağlı olduğu görünür, eski sürümde kalan bağlantı için kenar çubuğunda uyarı çıkar.
 - **Hızlı kayıt akışı:** kısayol (ya da menü "Bulgu yakala") ön plandaki uygulamanın adını bağlama `app=` olarak yazar ve son kullanılan projeyi seçer. Evidence gizliyken başlayan kayıt bitince (ya da vazgeçince) Evidence yeniden gizlenir, odak kaldığın uygulamaya döner.
 - **Ayarlar penceresi** (⚙): kısayolu tuşlara basarak kaydetme ya da kapatma; uygulama yeniden başlamadan geçerli olur, `config.json`'a yazılır (diğer alanlar korunur). Kayıt başarısızsa eski kısayol geri yüklenir.
 - **Oturum açılışında başlat** (macOS 13+, `SMAppService`); onay gerekiyorsa nerede verileceğini söyler.
@@ -21,6 +26,8 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - `AGENTS.md` / `CLAUDE.md`: bu repoda çalışan yapay zekâ ajanları için kurallar (her değişiklikte `scripts/check.sh`, sınır aşılınca bölme).
 
 ### Değişti
+- MCP ve hook, varsa kurulu `Evidence.app`'in ikilisini kullanır (tek ikili: uygulama güncellenince MCP de güncellenir). `mcp-config` de öyle.
+- `build-app.sh --install` açık Evidence'ı düzgünce kapatıp yeni sürümü açar (`--no-restart` ile kapatmaz).
 - Süzgeç mantığı (aktif / tümü / arşiv / durum) CLI, API ve MCP'de üç kopya yerine tek yerde: `store.Query`. Durumların Türkçe adları `internal/export`'ta.
 - Arayüz tek `app.js` (938 satır) yerine 12 ES modülü (`internal/web/assets/js/`); saf hesaplar (`search.js`, `pixel.js`) ayrı.
 - Komut satırı komut tablosuna, web sunucusu konulara göre dosyalara, depo okuma/yardımcı dosyalarına bölündü; davranış değişmedi.

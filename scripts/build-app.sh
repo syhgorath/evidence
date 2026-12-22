@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Evidence.app üretir (gömülü pencereli derleme, ad-hoc imza).
-# Kullanım: scripts/build-app.sh [--install]   (--install: ~/Applications'a kopyalar)
+# Kullanım: scripts/build-app.sh [--install [--no-restart]]
+#   --install: ~/Applications'a kopyalar; Evidence açıksa önce düzgünce kapatır, sonra yeni sürümü açar
+#   (--no-restart ile kapatıp açmaz; o zaman yeni sürüm bir sonraki açılışta devreye girer).
+#   Not: AI istemcilerinin başlattığı "evidence mcp" süreçleri eski sürümle sürer; Ayarlar › AI bağlantıları
+#   bunları gösterir (Claude Code'da /mcp ile yeniden bağlanın).
 # İmza: "Evidence Local Signing" sertifikası varsa onunla (bkz. scripts/setup-signing.sh) imzalanır; ekran kaydı
 # izni derlemeler arasında kalır. Yoksa ad-hoc imzalanır ve macOS izni her yeni derlemede yeniden isteyebilir.
 #   EVIDENCE_SIGN_IDENTITY=<ad>   EVIDENCE_SIGN_KEYCHAIN=<yol>
@@ -82,8 +86,29 @@ codesign -d -r- "$APP" 2>&1 | sed -n 's/^designated => /   kimlik: /p'
 unregister "$APP" # derleme kopyası Launch Services'te uygulama olarak kalmasın
 
 if [ "${1:-}" = "--install" ]; then
+    DEST="$HOME/Applications/Evidence.app"
+    BUNDLE_ID="io.github.syhgorath.evidence"
+    WAS_RUNNING=0
+    if pgrep -f "$DEST/Contents/MacOS/Evidence" >/dev/null 2>&1; then
+        WAS_RUNNING=1
+        if [ "${2:-}" != "--no-restart" ]; then
+            echo "▸ açık Evidence kapatılıyor"
+            osascript -e "tell application id \"$BUNDLE_ID\" to quit" >/dev/null 2>&1 || true
+            for _ in $(seq 1 50); do
+                pgrep -f "$DEST/Contents/MacOS/Evidence" >/dev/null 2>&1 || break
+                sleep 0.1
+            done
+            pgrep -f "$DEST/Contents/MacOS/Evidence" >/dev/null 2>&1 && die "Evidence kapanmadı; menü çubuğundan Çık deyip yeniden deneyin"
+        fi
+    fi
     mkdir -p "$HOME/Applications"
-    rm -rf "$HOME/Applications/Evidence.app"
+    rm -rf "$DEST"
     cp -R "$APP" "$HOME/Applications/"
-    echo "✅ $HOME/Applications/Evidence.app"
+    echo "✅ $DEST"
+    if [ "$WAS_RUNNING" = 1 ] && [ "${2:-}" != "--no-restart" ]; then
+        open "$DEST"
+        echo "✅ yeni sürüm açıldı"
+    elif [ "$WAS_RUNNING" = 1 ]; then
+        echo "  (açık Evidence eski sürümle sürüyor; çıkıp yeniden açınca yeni sürüm devreye girer)"
+    fi
 fi

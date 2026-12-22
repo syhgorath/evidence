@@ -36,12 +36,15 @@ Bitti: arka plandaki başka bir uygulamadayken kısayol → bölge → başlık 
 
 ## 3. AI döngüsü
 
-- [ ] **`evidence link`**: projenin `.mcp.json` (Claude Code), `.cursor/mcp.json` ve Codex yapılandırmasına girdiyi ekler; mevcut dosyayı bozmadan, önce farkı gösterip onay ister. Arayüzde de "Bu projeyi AI'a bağla" düğmesi.
-- [ ] **Oturum başı hatırlatma**: Claude Code `SessionStart` hook'u için hazır parça — "keylab'da 3 açık bulgu var" satırını bağlama ekler (isteğe bağlı kurulum).
+- [x] **`evidence link`**: projenin `.mcp.json` (Claude Code), `.cursor/mcp.json` ve Codex yapılandırmasına girdiyi ekler; mevcut dosyayı bozmadan, önce farkı gösterip onay ister. Arayüzde de "Bu projeyi AI'a bağla" düğmesi.
+- [x] **Oturum başı hatırlatma**: Claude Code `SessionStart` hook'u için hazır parça — "keylab'da 3 açık bulgu var" satırını bağlama ekler (isteğe bağlı kurulum).
 - [ ] `evidence_get` görsel kırpma: büyük ekran görüntüsünde işaretlenen bölge ayrıca yakın plan olarak gönderilir.
-- [ ] Yeniden açılan bulguda AI'a önceki denemesini ve kullanıcının notunu öne çıkaran özet.
-- [ ] `evidence_fixed` notunda değişen dosyalar ve commit (varsa) ayrı alan olarak saklanır; arayüzde gösterilir.
+- [x] Yeniden açılan bulguda AI'a önceki denemesini ve kullanıcının notunu öne çıkaran özet.
+- [x] `evidence_fixed` notunda değişen dosyalar ve commit (varsa) ayrı alan olarak saklanır; arayüzde gösterilir.
 - [ ] MCP **resources**: `evidence://<proje>/<no>` — istemciler bulguyu kaynak olarak ekleyebilsin.
+
+- [x] Tek ikili (MCP kurulu uygulamanın ikilisini kullanır), `--install` yeniden başlatır, AI bağlantıları ve sürüm uyarısı.
+- Kalan: arayüzden "Bu projeyi AI'a bağla" (proje klasörünü bağlama ile birlikte), Cursor/Codex için gerçek ortamda deneme.
 
 Bitti: yeni bir repoda `evidence link` → yeni Claude oturumu → "bulgulara bak" ek ayar gerekmeden çalışıyor.
 

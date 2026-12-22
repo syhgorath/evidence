@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 
 	"evidence"
 	"evidence/internal/capture"
@@ -242,6 +244,14 @@ func cmdMCP(c *cmdCtx) error {
 		return err
 	}
 	mcp.Version = version
+	exe, _ := os.Executable()
+	if done, err := st.RegisterMCP(proj, evidence.Build().String(), exe); err == nil {
+		defer done() // uygulamanın "AI bağlantıları" listesi için
+		// İstemci süreci sinyalle kapatırsa da kayıt silinsin (stdin kapanınca defer zaten çalışır).
+		sig := make(chan os.Signal, 1)
+		signal.Notify(sig, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
+		go func() { <-sig; done(); os.Exit(0) }()
+	}
 	return (&mcp.Server{Store: st, Project: proj}).ServeStdio(os.Stdin, c.out)
 }
 
@@ -250,13 +260,9 @@ func cmdMCPConfig(c *cmdCtx) error {
 	if err := c.parse(); err != nil {
 		return err
 	}
-	exe, err := os.Executable()
-	if err != nil {
-		return err
-	}
 	abs, _ := filepath.Abs(*repo)
 	cfg := map[string]any{"mcpServers": map[string]any{"evidence": map[string]any{
-		"command": exe, "args": []string{"mcp", "-repo", abs},
+		"command": preferredBinary(), "args": []string{"mcp", "-repo", abs},
 	}}}
 	b, _ := json.MarshalIndent(cfg, "", "  ")
 	fmt.Fprintln(c.out, string(b))

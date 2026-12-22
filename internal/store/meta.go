@@ -4,6 +4,7 @@ package store
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode"
 )
@@ -138,6 +139,32 @@ func (s *Store) Query(project, filter string) ([]*Finding, error) {
 		if f.Archived == want {
 			out = append(out, f)
 		}
+	}
+	return out, nil
+}
+
+var commitRe = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
+
+const maxFiles = 30
+
+// cleanExtra: dosya adları temizlenir (en çok 30, her biri 300 karakter), commit 7-40 haneli onaltılık olmalı.
+func cleanExtra(e EventExtra) (EventExtra, error) {
+	var out EventExtra
+	seen := map[string]bool{}
+	for _, f := range e.Files {
+		f = strings.Join(strings.Fields(clean(f, 300)), " ")
+		if f == "" || seen[f] {
+			continue
+		}
+		seen[f] = true
+		out.Files = append(out.Files, f)
+	}
+	if len(out.Files) > maxFiles {
+		return out, fmt.Errorf("%w: en çok %d dosya", ErrBadInput, maxFiles)
+	}
+	out.Commit = strings.ToLower(strings.TrimSpace(e.Commit))
+	if out.Commit != "" && !commitRe.MatchString(out.Commit) {
+		return out, fmt.Errorf("%w: commit 7-40 haneli onaltılık SHA olmalı", ErrBadInput)
 	}
 	return out, nil
 }

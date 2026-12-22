@@ -144,6 +144,12 @@ func history(b *strings.Builder, events []store.Event) {
 		if e.Note != "" {
 			line += " — " + oneLine(e.Note)
 		}
+		if e.Commit != "" {
+			line += " (commit `" + e.Commit + "`)"
+		}
+		if len(e.Files) > 0 {
+			line += " · dosyalar: `" + strings.Join(e.Files, "`, `") + "`"
+		}
 		b.WriteString("- " + line + "\n")
 	}
 }

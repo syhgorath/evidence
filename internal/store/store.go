@@ -62,6 +62,14 @@ type Event struct {
 	By     string    `json:"by"`
 	Status string    `json:"status,omitempty"` // boşsa yalnız not
 	Note   string    `json:"note,omitempty"`
+	Files  []string  `json:"files,omitempty"`  // düzeltmede değişen dosyalar (AI bildirir)
+	Commit string    `json:"commit,omitempty"` // düzeltmenin commit'i (kısa ya da tam SHA)
+}
+
+// EventExtra: durum değişikliğine eklenebilen isteğe bağlı bilgiler.
+type EventExtra struct {
+	Files  []string
+	Commit string
 }
 
 // Finding: tek bir kayıt.
@@ -295,6 +303,15 @@ func (s *Store) save(fdir string, f *Finding) error {
 
 // Update: durum ve/veya not ekler. status boşsa yalnız not eklenir.
 func (s *Store) Update(project string, id int, by, status, note string) (*Finding, error) {
+	return s.UpdateWith(project, id, by, status, note, EventExtra{})
+}
+
+// UpdateWith: Update + değişen dosyalar ve commit (ör. AI "düzeltildi" derken).
+func (s *Store) UpdateWith(project string, id int, by, status, note string, extra EventExtra) (*Finding, error) {
+	extra, err := cleanExtra(extra)
+	if err != nil {
+		return nil, err
+	}
 	if status != "" && !ValidStatus(status) {
 		return nil, fmt.Errorf("%w: bilinmeyen durum %q", ErrBadInput, status)
 	}
@@ -332,7 +349,7 @@ func (s *Store) Update(project string, id int, by, status, note string) (*Findin
 		}
 	}
 	f.UpdatedAt = now
-	f.History = append(f.History, Event{At: now, By: by, Status: status, Note: note})
+	f.History = append(f.History, Event{At: now, By: by, Status: status, Note: note, Files: extra.Files, Commit: extra.Commit})
 	if err := s.save(fdir, f); err != nil {
 		return nil, err
 	}

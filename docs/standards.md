@@ -32,7 +32,7 @@ cmd/evidence  ──▶ her şey (giriş noktası; pencere, menü, kısayol bura
 internal/web  ──▶ store, capture, export
 internal/mcp  ──▶ store
 internal/export ──▶ store
-internal/store, internal/capture, evidence (kök)  ──▶ iç paket yok
+internal/store, internal/capture, internal/clientcfg, evidence (kök)  ──▶ iç paket yok
 ```
 
 Yeni paket eklenince `quality_test.go` içindeki `allowedImports`'a katmanıyla birlikte yazılır; yazılmazsa test düşer.

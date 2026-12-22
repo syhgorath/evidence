@@ -21,7 +21,19 @@ export async function openSettings() {
   $('#dlg-settings').showModal();
 }
 
-function render(s) {
+// mcpSection: çalışan AI bağlantıları; eski sürümle çalışanlar işaretlenir.
+function mcpSection(conns) {
+  const rows = conns.map((c) => el('li', { class: c.outdated ? 'old' : '' },
+    el('b', {}, c.project), ` · ${c.build} · ${new Date(c.started).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}'den beri`,
+    c.outdated ? el('div', { class: 'err' }, 'Eski sürüm: Claude Code\'da /mcp ile yeniden bağlanın ya da yeni oturum açın.') : null));
+  return el('section', { class: 'set-row' },
+    el('h3', {}, 'AI bağlantıları'),
+    conns.length ? el('ul', { class: 'mcp-list' }, ...rows)
+      : el('p', { class: 'muted' }, 'Şu an bağlı AI oturumu yok. Bağlamak için: evidence link -repo <proje klasörü>'));
+}
+
+async function render(s) {
+  const conns = await api('/api/mcp').catch(() => []);
   const body = $('#settings-body');
   const hkText = el('b', { id: 'hk-current' }, s.hotkey_label || (s.hotkey === 'off' ? 'kapalı' : '—'));
   const rec = el('button', { type: 'button', class: 'btn', id: 'hk-record', disabled: !s.supported,
@@ -43,6 +55,7 @@ function render(s) {
       el('label', { class: 'check' }, login, ' Mac açılınca Evidence menü çubuğunda başlasın'),
       el('p', { class: 'muted', id: 'login-state' }, LOGIN[s.login_item] || s.login_item),
     ),
+    mcpSection(conns),
   );
 }
 
