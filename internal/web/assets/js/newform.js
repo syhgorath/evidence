@@ -16,8 +16,12 @@ export function openNew(opts = {}) {
   clearShots();
   $('#new-err').hidden = true;
   state.quick = opts.quick ? { returnAfter: !!opts.returnAfter } : null;
-  form.project.value = (opts.quick && localStorage.getItem('lastProject')) || state.project || '';
-  if (opts.app) form.context.value = 'app=' + opts.app;
+  form.project.value = opts.project || (opts.quick && localStorage.getItem('lastProject')) || state.project || '';
+  if (opts.title) form.title.value = opts.title;
+  // bağlam: ön plandaki uygulama ve adaptörün gönderdikleri (anahtar=değer satırları)
+  const ctx = { ...(opts.app ? { app: opts.app } : {}), ...(opts.context || {}) };
+  form.context.value = Object.entries(ctx).map(([k, v]) => `${k}=${v}`).join('\n');
+  if (form.context.value) form.querySelector('details.more').open = true;
   setXRay(null);
   $('#dlg-new').showModal();
   (form.project.value ? form.title : form.project).focus();
@@ -84,6 +88,7 @@ export async function grabBlob(path, btn) {
 // takePending: bekleyen yakalamayı (base64 görsel + x-ray) bir kez alır.
 export async function takePending(id) {
   const p = await api('/api/pending?id=' + encodeURIComponent(id), { method: 'POST' });
+  if (!p.image) return { blob: null, xray: p.xray || null }; // adaptör görselsiz gönderebilir
   const bin = atob(p.image);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);

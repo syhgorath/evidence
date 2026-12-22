@@ -26,8 +26,8 @@ type windowHooks struct {
 	OnCapture      func(front func(js string)) // kısayol ya da menü "Bulgu yakala"; goroutine'de çağrılır
 	OnHotkeyResult func(err error)             // kısayol kayıt sonucu (nil: başarılı)
 	// OnReady: pencere kuruldu; dispatch ana iş parçacığında çalıştırır, capture kısayolun çağırdığı işlevdir
-	// (ayarlarda kısayol değişince yeniden kaydetmek için).
-	OnReady func(dispatch func(func()), capture func())
+	// (ayarlarda kısayol değişince yeniden kaydetmek için), front uygulamayı öne getirip arayüzde js çalıştırır.
+	OnReady func(dispatch func(func()), capture func(), front func(js string))
 }
 
 func jsString(s string) string { b, _ := json.Marshal(s); return string(b) }
@@ -56,6 +56,7 @@ func runUI(browser, noOpen bool, out io.Writer) error {
 	defer hs.Close()
 
 	if windowSupported() && !browser {
+		defer writeAPIInfo(st.Root, srv)() // adaptörler (ör. KeyLab) Evidence'ı buradan bulur
 		runWindow(url, "Evidence", windowSetup(srv, st))
 		return nil
 	}
@@ -96,10 +97,11 @@ func windowSetup(srv *web.Server, st *store.Store) windowHooks {
 			}
 		}
 	}
-	hooks.OnReady = func(d func(func()), capture func()) {
+	hooks.OnReady = func(d func(func()), capture func(), front func(string)) {
 		dispatch = d
 		wirePermission(srv, d)
 		wireSettings(srv, st, hk, d, capture)
+		srv.Ingest = func(req web.IngestRequest, img []byte) { ingestFlow(srv, req, img, d, front) }
 		go statusLoop(st, d)
 	}
 	return hooks

@@ -46,6 +46,9 @@ type Server struct {
 	SaveHotkey   func(spec string) (label string, err error)
 	SetLoginItem func(on bool) error
 	HideWindow   func() // hızlı kayıttan sonra: pencereyi gizle, odak önceki uygulamaya dönsün
+	// Ingest: adaptör isteği (pencereli uygulama doldurur): bölge seçimi + x-ray birleştirme + form.
+	Ingest      func(req IngestRequest, image []byte)
+	ingestToken string
 
 	mu          sync.Mutex
 	openToken   string // tek kullanımlık
@@ -100,7 +103,7 @@ func randHex(n int) string {
 
 // New: sunucu ve tek kullanımlık açılış jetonu.
 func New(st *store.Store) *Server {
-	return &Server{Store: st, Capture: capture.Region, Clip: capture.Clipboard, openToken: randHex(16), session: randHex(32)}
+	return &Server{Store: st, Capture: capture.Region, Clip: capture.Clipboard, openToken: randHex(16), session: randHex(32), ingestToken: randHex(32)}
 }
 
 // Listen: 127.0.0.1'de boş bir portta dinler, açılış adresini döner.
@@ -144,6 +147,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/settings/hotkey", s.auth(http.HandlerFunc(s.saveHotkey)))
 	mux.Handle("POST /api/settings/login-item", s.auth(http.HandlerFunc(s.saveLoginItem)))
 	mux.Handle("POST /api/window/hide", s.auth(http.HandlerFunc(s.hideWindow)))
+	mux.Handle("POST /api/ingest", s.ingestAuth(s.ingest)) // adaptörler: çerez değil anahtar (bkz. handlers_ingest.go)
 	mux.Handle("GET /api/info", s.auth(http.HandlerFunc(s.info)))
 	mux.Handle("GET /api/permission", s.auth(http.HandlerFunc(s.permission)))
 	mux.Handle("POST /api/permission/request", s.auth(http.HandlerFunc(s.permissionRequest)))

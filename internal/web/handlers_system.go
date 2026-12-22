@@ -71,9 +71,11 @@ func (s *Server) takePending(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, store.ErrNotFound)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"image": base64.StdEncoding.EncodeToString(pc.data), "mime": http.DetectContentType(pc.data), "xray": pc.xray,
-	})
+	out := map[string]any{"xray": pc.xray}
+	if len(pc.data) > 0 {
+		out["image"], out["mime"] = base64.StdEncoding.EncodeToString(pc.data), http.DetectContentType(pc.data)
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) permission(w http.ResponseWriter, r *http.Request) {

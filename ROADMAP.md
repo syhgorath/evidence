@@ -60,8 +60,8 @@ Bitti: yeni bir repoda `evidence link` → yeni Claude oturumu → "bulgulara ba
 
 Amaç: Jam/Shake benzeri — kayıt uygulamanın içinden açılır, AI'ın işine yarayan bağlam kendiliğinden eklenir.
 
-- [ ] **Modül yolu** `github.com/syhgorath/evidence` olur; depo erişimi `store` paketi olarak dışa açılır (bugün `internal/`). Go uygulamaları bulguyu doğrudan, aynı kilit kuralıyla yazabilir — sunucu gerekmez.
-- [ ] **Adaptör API'si**: masaüstü uygulaması çalışırken `api.json` (port + adaptör jetonu, `0600`) yazar; adaptörler bununla `POST /api/ingest` çağırır. Jeton tarayıcı oturum çerezinden ayrıdır.
+- [~] ~~Modül yolu / store paketini dışa açmak~~: yerine yerel HTTP protokolü (`/api/ingest`) seçildi — adaptör Evidence'ın koduna bağımlı olmaz, kayıt yine kullanıcının önizlemesinden geçer.
+- [x] **Adaptör API'si**: masaüstü uygulaması çalışırken `api.json` (port + adaptör jetonu, `0600`) yazar; adaptörler bununla `POST /api/ingest` çağırır. Jeton tarayıcı oturum çerezinden ayrıdır. Protokol: `docs/adapters.md`.
 - [ ] **Bağlam sözleşmesi** (`context` alanları için ortak adlar): `app`, `version`, `screen`/`route`, `url`, `os`, `console` (son N satır), `network` (son başarısız istekler: yöntem, yol, durum — gövde yok), `error` (yığın izi). Boyut sınırları ve **gizli bilgi maskeleme** (token, parola, Authorization başlığı) adaptörde zorunlu.
 - [ ] **KeyLab adaptörü**: KeyLab arayüzünde kısayol + "Hata bildir" düğmesi. Yakalanan bağlam: açık ekran/sunucu sayfası, KeyLab sürümü, son API hataları, tarayıcı konsolu. KeyLab'ın Go tarafı `store` paketini doğrudan kullanır (ağ yok). KeyLab'ın imzalı paket modeline girmez; ayrı, isteğe bağlı bir özellik olarak eklenir ve evidence kurulu değilse görünmez.
 - [ ] **Web adaptörü** (JS, tek dosya): geliştirme ortamında kısayolla açılan küçük form; konsol ve ağ halkası tamponu; ekran görüntüsü olarak sekme yakalama ya da masaüstü uygulamasının bölge seçimi.

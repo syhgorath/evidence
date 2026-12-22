@@ -43,7 +43,7 @@ window.evidenceQuickCapture = async (id, opts = {}) => {
   try {
     const { blob, xray } = await takePending(id);
     if (!$('#dlg-new').open) openNew({ quick: true, ...opts });
-    addShot(blob);
+    if (blob) addShot(blob);
     setXRay(xray);
     $('#form-new').title.focus();
   } catch (e) { toast(e.message, true); }
