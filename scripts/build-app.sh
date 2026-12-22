@@ -8,18 +8,40 @@ set -euo pipefail
 
 die() { echo "HATA: $*" >&2; exit 1; }
 [ "$(uname -s)" = "Darwin" ] || die "yalnız macOS"
-for c in go codesign plutil; do command -v "$c" >/dev/null || die "$c yok"; done
+for c in go codesign plutil sips iconutil; do command -v "$c" >/dev/null || die "$c yok"; done
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VER="$(tr -d '[:space:]' < "$ROOT/VERSION")"
 [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "VERSION geçersiz: '$VER'"
 SHORT="$VER"
-OUT="$ROOT/dist"
+# Çıktı ".noindex" klasöründe: Spotlight atlar, böylece derleme kopyası kurulu uygulamanın yanında
+# ikinci bir "Evidence" olarak (ör. Sistem Ayarları'nın uygulama seçicisinde) görünmez.
+OUT="$ROOT/dist/build.noindex"
 APP="$OUT/Evidence.app"
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+unregister() { [ -x "$LSREGISTER" ] && "$LSREGISTER" -u "$1" >/dev/null 2>&1 || true; }
+
+# eski konum (0.1.0 öncesi betik): kaydı silinir, kaldırılır
+if [ -d "$ROOT/dist/Evidence.app" ]; then
+    unregister "$ROOT/dist/Evidence.app"
+    rm -rf "$ROOT/dist/Evidence.app"
+fi
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 (cd "$ROOT" && CGO_ENABLED=1 go build -tags webview -trimpath -o "$APP/Contents/MacOS/Evidence" ./cmd/evidence)
+
+# Simge: assets/icon.png (1024 px; yeniden üretmek için: swift scripts/make-icon.swift assets/icon.png)
+ICON_SRC="$ROOT/assets/icon.png"
+[ -f "$ICON_SRC" ] || die "simge yok: $ICON_SRC"
+ICONSET="$(mktemp -d)/AppIcon.iconset"
+mkdir -p "$ICONSET"
+for s in 16 32 128 256 512; do
+    sips -z "$s" "$s" "$ICON_SRC" --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
+    sips -z $((s * 2)) $((s * 2)) "$ICON_SRC" --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
+done
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns" || die "simge üretilemedi"
+rm -rf "$(dirname "$ICONSET")"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -28,6 +50,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <dict>
     <key>CFBundleDevelopmentRegion</key><string>tr</string>
     <key>CFBundleExecutable</key><string>Evidence</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleIdentifier</key><string>io.github.syhgorath.evidence</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundleName</key><string>Evidence</string>
@@ -56,6 +79,7 @@ fi
 codesign --verify --deep --strict "$APP" || die "imza doğrulanamadı"
 echo "✅ $APP ($VER, $SIGNED)"
 codesign -d -r- "$APP" 2>&1 | sed -n 's/^designated => /   kimlik: /p'
+unregister "$APP" # derleme kopyası Launch Services'te uygulama olarak kalmasın
 
 if [ "${1:-}" = "--install" ]; then
     mkdir -p "$HOME/Applications"

@@ -11,6 +11,10 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - Sürüm tek kaynaktan: kökteki `VERSION` ikiliye gömülür; `CHANGELOG` başlığı testle denetlenir.
 - Depo biçim sürümü (`store.json`): daha yeni biçimli depo eski sürümle açılmaz.
 - `docs/architecture.md`: bileşenler, veri, durum makinesi, sürümleme ve güvenlik.
+- Uygulama simgesi (`assets/icon.png`, `scripts/make-icon.swift` ile CoreGraphics'te çizilir); `.app` paketinde ve arayüzde.
+
+### Düzeltildi
+- `build-app.sh` çıktısı `dist/build.noindex/`'e taşındı ve Launch Services kaydı silinir: derleme kopyası artık kurulu uygulamanın yanında ikinci bir "Evidence" olarak görünmüyor.
 
 ## [0.1.0] - 22-12-2026
 
