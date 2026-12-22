@@ -25,7 +25,7 @@
       </div>
       <button id="btn-new" class="btn primary wide" title="Yeni bulgu (⌘N)">+ Yeni bulgu</button>
       <div id="hotkey-info" class="hk"></div>
-      <div id="version" class="ver"></div>
+      <div class="foot-row"><div id="version" class="ver"></div><button id="btn-settings" class="icon" type="button" title="Ayarlar">⚙</button></div>
     </div>
   </aside>
 
@@ -120,6 +120,21 @@
 
 <dialog id="dlg-img" class="dlg-img"><img id="img-full" alt=""></dialog>
 
+<dialog id="dlg-settings" class="dlg small">
+  <header class="dlg-head"><h2>Ayarlar</h2><button type="button" class="icon" data-close aria-label="Kapat">✕</button></header>
+  <div class="dlg-body" id="settings-body"></div>
+</dialog>
+
+<dialog id="dlg-prompt" class="dlg small">
+  <form method="dialog">
+    <div class="dlg-body"><h2 id="prompt-title"></h2><input id="prompt-input" maxlength="120" autocomplete="off"></div>
+    <footer class="dlg-foot">
+      <button value="no" class="btn" formnovalidate>Vazgeç</button>
+      <button value="yes" class="btn primary" id="prompt-yes">Tamam</button>
+    </footer>
+  </form>
+</dialog>
+
 <dialog id="dlg-confirm" class="dlg small">
   <form method="dialog">
     <div class="dlg-body">
@@ -140,6 +155,8 @@
       <button type="button" data-tool="redact" class="on" title="Bölgeyi düz renkle tamamen kapatır: token, parola, kişisel bilgi için güvenli olan budur">■ Gizle</button>
       <button type="button" data-tool="pixel" title="Bölgeyi pikselleştirir: görünümü korur ama gizli metin için güvenli değildir (pikselleştirilmiş yazı bazen geri çözülebilir)">▦ Pikselleştir</button>
       <button type="button" data-tool="box" title="Dikkat çekmek için kırmızı kutu">▢ Kutu</button>
+      <button type="button" data-tool="arrow" title="Sürükleyerek ok çizin">↗ Ok</button>
+      <button type="button" data-tool="text" title="Tıklayıp kısa bir not yazın">T Metin</button>
     </div>
     <button type="button" class="btn small" id="editor-undo">Geri al</button>
   </header>

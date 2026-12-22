@@ -29,3 +29,11 @@ test('pixelateData: her blok tek renk, ortalama doğru, ayrıntı kalmaz', () =>
   for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) assert.deepEqual(at(x, y), [128, 128, 128, 255]);
   for (const [x, y] of [[2, 0], [3, 1]]) assert.deepEqual(at(x, y), [200, 10, 10, 255]);
 });
+
+test('arrowHead: uç noktada, ok yönünün iki yanında, simetrik', async () => {
+  const { arrowHead } = await import('../assets/js/pixel.js');
+  const [a, b] = arrowHead(0, 0, 100, 0, 10); // sağa doğru ok
+  assert.ok(a.x < 100 && b.x < 100, 'kanatlar ucun gerisinde');
+  assert.ok(Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y + b.y) < 1e-9, 'x eksenine göre simetrik');
+  assert.ok(Math.abs(Math.hypot(100 - a.x, a.y) - 10) < 1e-9, 'uç uzunluğu size');
+});

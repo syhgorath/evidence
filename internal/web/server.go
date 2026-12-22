@@ -36,6 +36,11 @@ type Server struct {
 	PermissionStatus  func() string // "granted" | "denied" | "unknown"
 	RequestPermission func()        // sistem istemi; izin yoksa Ayarlar'ı açar
 	Relaunch          func() error  // uygulamayı yeniden başlatır (izin yeniden başlatmada geçerli olur)
+	// Ayar kancaları (pencereli uygulama doldurur).
+	GetSettings  func() Settings
+	SaveHotkey   func(spec string) (label string, err error)
+	SetLoginItem func(on bool) error
+	HideWindow   func() // hızlı kayıttan sonra: pencereyi gizle, odak önceki uygulamaya dönsün
 
 	mu          sync.Mutex
 	openToken   string // tek kullanımlık
@@ -123,6 +128,10 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/finding/archive", s.auth(http.HandlerFunc(s.archive)))
 	mux.Handle("POST /api/archive-closed", s.auth(http.HandlerFunc(s.archiveClosed)))
 	mux.Handle("GET /api/export", s.auth(http.HandlerFunc(s.exportMarkdown)))
+	mux.Handle("GET /api/settings", s.auth(http.HandlerFunc(s.settings)))
+	mux.Handle("POST /api/settings/hotkey", s.auth(http.HandlerFunc(s.saveHotkey)))
+	mux.Handle("POST /api/settings/login-item", s.auth(http.HandlerFunc(s.saveLoginItem)))
+	mux.Handle("POST /api/window/hide", s.auth(http.HandlerFunc(s.hideWindow)))
 	mux.Handle("GET /api/info", s.auth(http.HandlerFunc(s.info)))
 	mux.Handle("GET /api/permission", s.auth(http.HandlerFunc(s.permission)))
 	mux.Handle("POST /api/permission/request", s.auth(http.HandlerFunc(s.permissionRequest)))

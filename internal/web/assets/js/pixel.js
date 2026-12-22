@@ -35,3 +35,13 @@ export function pixelateData(d, w, h, block) {
     }
   }
 }
+
+// arrowHead: (x1,y1)→(x2,y2) okunun ucundaki üçgenin iki kanat noktası; size uç uzunluğu.
+export function arrowHead(x1, y1, x2, y2, size) {
+  const a = Math.atan2(y2 - y1, x2 - x1);
+  const spread = Math.PI / 7;
+  return [
+    { x: x2 - size * Math.cos(a - spread), y: y2 - size * Math.sin(a - spread) },
+    { x: x2 - size * Math.cos(a + spread), y: y2 - size * Math.sin(a + spread) },
+  ];
+}

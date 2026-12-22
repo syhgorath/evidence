@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -55,5 +56,33 @@ func TestAppBundle(t *testing.T) {
 	// test ikilisi bir .app içinde değil
 	if b := appBundle(); b != "" {
 		t.Fatalf("beklenmeyen paket: %q", b)
+	}
+}
+
+func TestSaveHotkeySettingKeepsOtherKeys(t *testing.T) {
+	root := t.TempDir()
+	p := filepath.Join(root, "config.json")
+	os.WriteFile(p, []byte(`{"hotkey":"ctrl+alt+e","baska":42}`), 0o600)
+	if err := saveHotkeySetting(root, "cmd+shift+e"); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("EVIDENCE_HOTKEY", "")
+	if got := hotkeySetting(root); got != "cmd+shift+e" {
+		t.Fatalf("yazılan kısayol okunmalı: %q", got)
+	}
+	b, _ := os.ReadFile(p)
+	if !strings.Contains(string(b), `"baska": 42`) {
+		t.Fatalf("diğer alanlar korunmalı: %s", b)
+	}
+	if hotkeyFromEnv() {
+		t.Fatal("ortam değişkeni boş")
+	}
+	os.WriteFile(p, []byte(`bozuk`), 0o600)
+	if err := saveHotkeySetting(root, "ctrl+e"); err == nil {
+		t.Fatal("bozuk config üzerine sessizce yazılmamalı")
+	}
+	// yoksa oluşturulur
+	if err := saveHotkeySetting(t.TempDir(), "off"); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -20,6 +20,13 @@ static OSStatus evidenceHotkeyHandler(EventHandlerCallRef next, EventRef ev, voi
 
 static EventHotKeyRef evidenceHotkeyRef = NULL;
 
+static void evidenceUnregisterHotkey(void) {
+	if (evidenceHotkeyRef != NULL) {
+		UnregisterEventHotKey(evidenceHotkeyRef);
+		evidenceHotkeyRef = NULL;
+	}
+}
+
 static int evidenceRegisterHotkey(UInt32 keyCode, UInt32 mods) {
 	static int installed = 0;
 	if (!installed) {
@@ -71,6 +78,9 @@ func fireHotkey() {
 		fn()
 	}
 }
+
+// unregisterHotkey: kısayolu kaldırır (ayarlarda "kapalı"). Ana iş parçacığında.
+func unregisterHotkey() { C.evidenceUnregisterHotkey() }
 
 // activateApp: ana iş parçacığında çağrılmalı (webview Dispatch içinden).
 // Pencere gizliyse (Dock'tan kalkmışsa) geri getirir.

@@ -48,7 +48,7 @@ var allowedThirdParty = map[string]string{
 }
 
 // pureJS: DOM'a ve başka modüle bağlı olmayan saf modüller; Node testleriyle (internal/web/jstest) denetlenir.
-var pureJS = []string{"internal/web/assets/js/search.js", "internal/web/assets/js/pixel.js"}
+var pureJS = []string{"internal/web/assets/js/search.js", "internal/web/assets/js/pixel.js", "internal/web/assets/js/keys.js"}
 
 // forbiddenJS: arayüzde yasak API'ler (XSS ve CSP). Metin her zaman textContent/el() ile yazılır.
 var forbiddenJS = regexp.MustCompile(`\.innerHTML\b|\.outerHTML\b|insertAdjacentHTML|document\.write|\beval\(|new Function\(|setTimeout\(\s*['"]`)

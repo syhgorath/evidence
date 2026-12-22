@@ -37,10 +37,11 @@ window.evidenceNeedPermission = async () => {
 };
 
 // Pencere katmanı (Go) kısayolla yakalanan görseli bu fonksiyonla verir.
-window.evidenceQuickCapture = async (id) => {
+// opts: { app: ön plandaki uygulama, returnAfter: pencere gizliydi → kayıttan sonra yeniden gizlen }
+window.evidenceQuickCapture = async (id, opts = {}) => {
   try {
     const blob = await api('/api/pending?id=' + encodeURIComponent(id), { method: 'POST' });
-    if (!$('#dlg-new').open) openNew();
+    if (!$('#dlg-new').open) openNew({ quick: true, ...opts });
     addShot(blob);
     $('#form-new').title.focus();
   } catch (e) { toast(e.message, true); }

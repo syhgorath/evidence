@@ -82,7 +82,14 @@ kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--line); border-
 .hk { font-size: 11px; color: var(--muted); margin-top: 8px; text-align: center; }
 .hk b { color: var(--text); font-weight: 600; }
 .hk.bad { color: var(--err); text-align: left; }
-.ver { font-size: 10px; color: var(--muted); margin-top: 4px; text-align: center; opacity: .7; }
+.ver { font-size: 10px; color: var(--muted); text-align: center; opacity: .7; flex: 1; }
+.foot-row { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+.set-row { margin-bottom: 16px; }
+.set-row h3 { font-size: 13px; margin: 0 0 6px; }
+.set-row p { margin: 4px 0; }
+.set-actions { display: flex; gap: 8px; margin: 8px 0; }
+input[type=checkbox] { width: auto; margin: 0; }
+.check { flex-direction: row; align-items: center; gap: 6px; font-weight: normal; font-size: 13px; }
 .subfilters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .subfilters .spacer { flex: 1; }
 .seg.small button { padding: 1px 8px; font-size: 12px; }

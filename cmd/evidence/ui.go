@@ -25,7 +25,9 @@ type windowHooks struct {
 	Hotkey         *hotkeySpec
 	OnCapture      func(front func(js string)) // kısayol ya da menü "Bulgu yakala"; goroutine'de çağrılır
 	OnHotkeyResult func(err error)             // kısayol kayıt sonucu (nil: başarılı)
-	OnReady        func(dispatch func(func())) // pencere kuruldu; dispatch ana iş parçacığında çalıştırır
+	// OnReady: pencere kuruldu; dispatch ana iş parçacığında çalıştırır, capture kısayolun çağırdığı işlevdir
+	// (ayarlarda kısayol değişince yeniden kaydetmek için).
+	OnReady func(dispatch func(func()), capture func())
 }
 
 func jsString(s string) string { b, _ := json.Marshal(s); return string(b) }
@@ -51,28 +53,7 @@ func runUI(browser, noOpen bool, out io.Writer) error {
 	defer hs.Close()
 
 	if windowSupported() && !browser {
-		hooks := windowHooks{OnCapture: func(front func(string)) { quickCapture(srv, front) }}
-		spec, err := parseHotkey(hotkeySetting(st.Root))
-		switch {
-		case errors.Is(err, errHotkeyOff):
-			srv.SetHotkey("", "")
-		case err != nil:
-			srv.SetHotkey("", "kısayol ayarı geçersiz: "+err.Error())
-		default:
-			hooks.Hotkey = &spec
-			hooks.OnHotkeyResult = func(err error) {
-				if err != nil {
-					srv.SetHotkey("", err.Error())
-				} else {
-					srv.SetHotkey(spec.Label, "")
-				}
-			}
-		}
-		hooks.OnReady = func(dispatch func(func())) {
-			wirePermission(srv, dispatch)
-			go statusLoop(st, dispatch)
-		}
-		runWindow(url, "Evidence", hooks)
+		runWindow(url, "Evidence", windowSetup(srv, st))
 		return nil
 	}
 	srv.SetHotkey("", "global kısayol yalnız pencereli uygulamada (Evidence.app)")
@@ -84,6 +65,41 @@ func runUI(browser, noOpen bool, out io.Writer) error {
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	<-sig
 	return nil
+}
+
+// windowSetup: pencereli uygulamanın kancaları: kısayol, hızlı kayıt, izin, ayarlar, menü çubuğu sayıları.
+func windowSetup(srv *web.Server, st *store.Store) windowHooks {
+	var dispatch func(func()) // OnReady'de (Run'dan önce, ilk kısayoldan önce) atanır
+	hk := &hotkeyState{}
+	hooks := windowHooks{OnCapture: func(front func(string)) { quickCapture(srv, front, dispatch) }}
+	setting := hotkeySetting(st.Root)
+	spec, err := parseHotkey(setting)
+	switch {
+	case errors.Is(err, errHotkeyOff):
+		hk.set("off", "", "")
+		srv.SetHotkey("", "")
+	case err != nil:
+		hk.set(setting, "", "kısayol ayarı geçersiz: "+err.Error())
+		srv.SetHotkey("", "kısayol ayarı geçersiz: "+err.Error())
+	default:
+		hooks.Hotkey = &spec
+		hooks.OnHotkeyResult = func(err error) {
+			if err != nil {
+				hk.set(setting, "", err.Error())
+				srv.SetHotkey("", err.Error())
+			} else {
+				hk.set(setting, spec.Label, "")
+				srv.SetHotkey(spec.Label, "")
+			}
+		}
+	}
+	hooks.OnReady = func(d func(func()), capture func()) {
+		dispatch = d
+		wirePermission(srv, d)
+		wireSettings(srv, st, hk, d, capture)
+		go statusLoop(st, d)
+	}
+	return hooks
 }
 
 // wirePermission: arayüzün izin kartı için denetim, istek ve yeniden başlatma.
@@ -152,10 +168,16 @@ func statusLoop(st *store.Store, dispatch func(func())) {
 
 // quickCapture: kısayol/menü → bölge seçimi → pencere öne gelir, yeni bulgu formu görselle açılır.
 // İzin yoksa seçim başlatılmaz, pencere izin kartıyla açılır. İptalde (Esc) hiçbir şey olmaz.
-func quickCapture(srv *web.Server, front func(js string)) {
+func quickCapture(srv *web.Server, front func(js string), dispatch func(func())) {
 	if screenPermission() == "denied" {
 		front("window.evidenceNeedPermission && evidenceNeedPermission()")
 		return
+	}
+	// Seçimden önce: hangi uygulama öndeydi (bağlam için) ve pencere açık mıydı (kayıttan sonra geri gizlenmek için).
+	app, visible := "", true
+	if dispatch != nil {
+		app = onMain(dispatch, frontmostApp)
+		visible = onMain(dispatch, windowVisible)
 	}
 	data, err := srv.Capture()
 	if errors.Is(err, capture.ErrCancelled) {
@@ -166,5 +188,6 @@ func quickCapture(srv *web.Server, front func(js string)) {
 		return
 	}
 	id := srv.AddPending(data)
-	front("window.evidenceQuickCapture && evidenceQuickCapture(" + jsString(id) + ")")
+	opts, _ := json.Marshal(map[string]any{"app": app, "returnAfter": !visible})
+	front("window.evidenceQuickCapture && evidenceQuickCapture(" + jsString(id) + ", " + string(opts) + ")")
 }

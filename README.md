@@ -37,7 +37,9 @@ tazelenir, AI'ın yaptığı değişiklikler kendiliğinden görünür.
 
 **Global kısayol ⌃⌥E:** uygulama açıkken (arka planda ya da küçültülmüş) herhangi bir yerde basın → bölgeyi seçin →
 form görselle açılır, başlığı yazıp ⌘↵. Değiştirmek için `config.json` (depo kökünde) `{"hotkey": "cmd+shift+e"}`
-ya da `EVIDENCE_HOTKEY`; `off` kapatır.
+ya da `EVIDENCE_HOTKEY`; `off` kapatır. Kısayolu ⚙ Ayarlar'dan tuşlara basarak da değiştirebilirsiniz; aynı yerde
+"Oturum açılışında başlat" var. Evidence gizliyken kısayolla kayıt yaparsanız, kayıttan sonra Evidence yeniden gizlenir
+ve kaldığınız uygulamaya dönersiniz; o uygulamanın adı bağlama `app=` olarak yazılır.
 
 **Menü çubuğu:** pencereyi kapatmak uygulamadan çıkmaz; Evidence menü çubuğunda kalır ("Bulgu yakala",
 "Evidence'ı aç", onay bekleyen sayısı). Çıkmak için ⌘Q ya da menüden "Çık".

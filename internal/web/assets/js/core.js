@@ -23,6 +23,7 @@ export const state = {
   perm: { screen: 'unknown' }, // ekran kaydı izni (/api/permission)
   source: localStorage.getItem('source') || '', // kaynak süzgeci: '' | user | ai
   imagesOnly: localStorage.getItem('imagesOnly') === '1',
+  quick: null, // kısayolla açılan hızlı kayıt: { returnAfter }
 };
 
 export const $ = (sel, root = document) => root.querySelector(sel);
@@ -121,4 +122,22 @@ export function parseContext(text) {
 
 export function contextText(ctx) {
   return Object.entries(ctx || {}).sort().map(([k, v]) => `${k}=${v}`).join('\n');
+}
+
+// promptDialog: WKWebView'de window.prompt çalışmadığı için tek satırlık giriş penceresi. Vazgeçilirse null.
+export function promptDialog({ title, placeholder = '', ok = 'Tamam' }) {
+  const dlg = $('#dlg-prompt');
+  $('#prompt-title').textContent = title;
+  const input = $('#prompt-input');
+  input.value = '';
+  input.placeholder = placeholder;
+  $('#prompt-yes').textContent = ok;
+  dlg.returnValue = '';
+  // Enter "Tamam" demek: aksi halde form, sıradaki ilk düğmeyle (Vazgeç) gönderilir.
+  input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); dlg.close('yes'); } };
+  dlg.showModal();
+  input.focus();
+  return new Promise((resolve) => {
+    dlg.addEventListener('close', () => resolve(dlg.returnValue === 'yes' && input.value.trim() ? input.value.trim() : null), { once: true });
+  });
 }

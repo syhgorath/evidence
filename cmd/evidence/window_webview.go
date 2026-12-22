@@ -47,7 +47,7 @@ func runWindow(url, title string, hooks windowHooks) {
 	}
 	installStatusItem(label, capture)
 	if hooks.OnReady != nil {
-		hooks.OnReady(dispatch)
+		hooks.OnReady(dispatch, capture)
 	}
 	w.Navigate(url)
 	w.Run()

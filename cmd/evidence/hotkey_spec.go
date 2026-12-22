@@ -111,3 +111,26 @@ func hotkeySetting(storeRoot string) string {
 	}
 	return defaultHotkey
 }
+
+// saveHotkeySetting: config.json'daki "hotkey"i yazar; dosyadaki diğer alanlar korunur.
+func saveHotkeySetting(storeRoot, spec string) error {
+	p := filepath.Join(storeRoot, "config.json")
+	cfg := map[string]any{}
+	if b, err := os.ReadFile(p); err == nil {
+		if err := json.Unmarshal(b, &cfg); err != nil {
+			return fmt.Errorf("%s bozuk: %w", p, err)
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	cfg["hotkey"] = spec
+	b, _ := json.MarshalIndent(cfg, "", "  ")
+	tmp := p + ".tmp"
+	if err := os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, p)
+}
+
+// hotkeyFromEnv: kısayol ortam değişkeniyle mi belirlendi (arayüzden değişiklik o zaman kalıcı olmaz).
+func hotkeyFromEnv() bool { return strings.TrimSpace(os.Getenv("EVIDENCE_HOTKEY")) != "" }

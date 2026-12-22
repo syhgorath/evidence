@@ -6,6 +6,10 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 ## [Unreleased]
 
 ### Eklendi
+- **Hızlı kayıt akışı:** kısayol (ya da menü "Bulgu yakala") ön plandaki uygulamanın adını bağlama `app=` olarak yazar ve son kullanılan projeyi seçer. Evidence gizliyken başlayan kayıt bitince (ya da vazgeçince) Evidence yeniden gizlenir, odak kaldığın uygulamaya döner.
+- **Ayarlar penceresi** (⚙): kısayolu tuşlara basarak kaydetme ya da kapatma; uygulama yeniden başlamadan geçerli olur, `config.json`'a yazılır (diğer alanlar korunur). Kayıt başarısızsa eski kısayol geri yüklenir.
+- **Oturum açılışında başlat** (macOS 13+, `SMAppService`); onay gerekiyorsa nerede verileceğini söyler.
+- Görsel düzenleyiciye **Ok** ve **Metin** (kırmızı zemin üzerine not) araçları.
 - **Öncelik ve etiketler:** bulguya yüksek / normal / düşük öncelik ve etiketler (küçük harf, en çok 10). Formlarda, düzenlemede, CLI'da (`-pri`, `-tag`) ve MCP `evidence_add`'de. Liste yüksek öncelikten başlar; MCP `evidence_list` de önceliğe göre sıralar ve AI'a o sırayla çalışmasını söyler. Etikete tıklamak o etiketle arar; arama etiketleri de kapsar.
 - **Arşiv:** kapanmış (doğrulandı / yapılmayacak) bulgu arşivlenir, "Tümü"nden kalkar, yeni "Arşiv" sekmesinde durur; yeniden açılan bulgu arşivden kendiliğinden çıkar. "Kapananları arşivle", CLI `archive` / `unarchive` / `archive -closed`, MCP `status: archived`.
 - **Süzgeçler:** kaynak (Hepsi / Sen / AI) ve yalnız görselli.

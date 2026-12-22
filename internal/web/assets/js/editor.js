@@ -1,7 +1,7 @@
-// Görsel düzenleyici: Gizle (düz kapatma), Pikselleştir, Kutu; geri al.
+// Görsel düzenleyici: Gizle (düz kapatma), Pikselleştir, Kutu, Ok, Metin; geri al.
 
-import { $, toast } from './core.js';
-import { blockSize, clampRect, pixelateData, rectFrom } from './pixel.js';
+import { $, promptDialog, toast } from './core.js';
+import { arrowHead, blockSize, clampRect, pixelateData, rectFrom } from './pixel.js';
 
 /* ---------- görsel düzenleyici (pikselleştirme, kutu) ---------- */
 
@@ -40,26 +40,66 @@ export function pixelateRegion(ctx, r, W, H) {
   ctx.putImageData(data, box.x, box.y);
 }
 
+const RED = '#ff3b30';
+
+// drawOp: tek işlemi tuvale uygular (gizle, pikselleştir, kutu, ok, metin).
+function drawOp(ctx, op, W, H, lw) {
+  if (op.tool === 'pixel') return pixelateRegion(ctx, op, W, H);
+  if (op.tool === 'redact') { ctx.fillStyle = '#1d1d1b'; ctx.fillRect(op.x, op.y, op.w, op.h); return; }
+  ctx.strokeStyle = RED;
+  ctx.fillStyle = RED;
+  ctx.lineWidth = lw;
+  if (op.tool === 'box') return ctx.strokeRect(op.x, op.y, op.w, op.h);
+  if (op.tool === 'arrow') return drawArrow(ctx, op, lw);
+  if (op.tool === 'text') drawText(ctx, op, W, H);
+}
+
+function drawArrow(ctx, op, lw) {
+  const [a, b] = arrowHead(op.x1, op.y1, op.x2, op.y2, lw * 5);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(op.x1, op.y1);
+  ctx.lineTo(op.x2, op.y2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(op.x2, op.y2);
+  ctx.lineTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.closePath();
+  ctx.fill();
+}
+
+// drawText: okunurluk için kırmızı zemin üzerine beyaz yazı; (x, y) sol üst köşe.
+function drawText(ctx, op, W, H) {
+  const size = Math.max(16, Math.round(Math.max(W, H) / 45));
+  ctx.font = `600 ${size}px -apple-system, "Helvetica Neue", sans-serif`;
+  ctx.textBaseline = 'top';
+  const pad = Math.round(size / 3);
+  const w = ctx.measureText(op.text).width + pad * 2;
+  ctx.fillRect(op.x, op.y, w, size + pad * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(op.text, op.x + pad, op.y + pad);
+}
+
 export function drawEditor(preview) {
   const c = $('#editor-canvas');
   const ctx = c.getContext('2d', { willReadFrequently: true });
   const W = c.width, H = c.height;
   ctx.clearRect(0, 0, W, H);
   ctx.drawImage(editor.img, 0, 0);
-  const lw = Math.max(3, Math.round(Math.max(W, H) / 300));
-  for (const op of editor.ops) {
-    if (op.tool === 'pixel') pixelateRegion(ctx, op, W, H);
-    else if (op.tool === 'redact') { ctx.fillStyle = '#1d1d1b'; ctx.fillRect(op.x, op.y, op.w, op.h); }
-    else { ctx.strokeStyle = '#ff3b30'; ctx.lineWidth = lw; ctx.strokeRect(op.x, op.y, op.w, op.h); }
-  }
-  if (preview) {
-    ctx.save();
+  const lw = Math.max(4, Math.round(Math.max(W, H) / 200));
+  for (const op of editor.ops) drawOp(ctx, op, W, H, lw);
+  if (!preview) return;
+  ctx.save();
+  if (preview.tool === 'arrow') {
+    drawArrow(Object.assign(ctx, { strokeStyle: RED, fillStyle: RED, lineWidth: lw }), preview, lw);
+  } else {
     ctx.setLineDash([lw * 2, lw * 2]);
     ctx.lineWidth = Math.max(2, lw - 1);
-    ctx.strokeStyle = preview.tool === 'box' ? '#ff3b30' : '#2f6fdb';
+    ctx.strokeStyle = preview.tool === 'box' ? RED : '#2f6fdb';
     ctx.strokeRect(preview.x, preview.y, preview.w, preview.h);
-    ctx.restore();
   }
+  ctx.restore();
 }
 
 export function canvasPoint(e) {
@@ -78,18 +118,18 @@ export function finishEditor(result) {
 export function wireEditor() {
   const c = $('#editor-canvas');
   c.addEventListener('pointerdown', (e) => {
+    if (editor.tool === 'text') { addText(canvasPoint(e)); return; }
     c.setPointerCapture(e.pointerId);
     editor.drag = canvasPoint(e);
   });
   c.addEventListener('pointermove', (e) => {
-    if (!editor.drag) return;
-    drawEditor({ tool: editor.tool, ...rectFrom(editor.drag, canvasPoint(e)) });
+    if (editor.drag) drawEditor(opFrom(editor.tool, editor.drag, canvasPoint(e)));
   });
   c.addEventListener('pointerup', (e) => {
     if (!editor.drag) return;
-    const r = rectFrom(editor.drag, canvasPoint(e));
+    const op = opFrom(editor.tool, editor.drag, canvasPoint(e));
     editor.drag = null;
-    if (r.w >= 4 && r.h >= 4) editor.ops.push({ tool: editor.tool, ...r });
+    if (bigEnough(op)) editor.ops.push(op);
     drawEditor();
   });
   $('#editor-tools').addEventListener('click', (e) => { if (e.target.dataset.tool) setTool(e.target.dataset.tool); });
@@ -100,8 +140,27 @@ export function wireEditor() {
     if (!editor.ops.length) { finishEditor(null); return; }
     drawEditor();
     const used = new Set(editor.ops.map((o) => o.tool));
-    const reason = [used.has('redact') && 'gizleme', used.has('pixel') && 'pikselleştirme', used.has('box') && 'işaretleme']
+    const marked = used.has('box') || used.has('arrow') || used.has('text');
+    const reason = [used.has('redact') && 'gizleme', used.has('pixel') && 'pikselleştirme', marked && 'işaretleme']
       .filter(Boolean).join(', ');
     c.toBlob((blob) => finishEditor(blob ? { blob, reason } : null), 'image/png');
   });
+}
+
+// opFrom: sürüklemeden işlem: ok iki nokta, diğerleri dikdörtgen.
+function opFrom(tool, a, b) {
+  if (tool === 'arrow') return { tool, x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+  return { tool, ...rectFrom(a, b) };
+}
+
+function bigEnough(op) {
+  if (op.tool === 'arrow') return Math.hypot(op.x2 - op.x1, op.y2 - op.y1) >= 8;
+  return op.w >= 4 && op.h >= 4;
+}
+
+async function addText(p) {
+  const text = await promptDialog({ title: 'Görsele not', placeholder: 'ör. burası taşıyor', ok: 'Ekle' });
+  if (!text) return;
+  editor.ops.push({ tool: 'text', x: p.x, y: p.y, text });
+  drawEditor();
 }

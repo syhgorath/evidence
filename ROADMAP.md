@@ -15,13 +15,13 @@ Sıra bağlayıcı değildir. Her aşamanın sonunda "bitti" ölçütü yazılı
 
 Amaç: uygulama arka plandayken tek kısayolla kayıt.
 
-- [x] **Global kısayol** (⌃⌥E): Carbon `RegisterEventHotKey` (cgo). Basınca bölge seçimi → pencere öne gelir, form görselle açılır. Kısayol `config.json`/`EVIDENCE_HOTKEY` ile değişir. Kalan: ayrı küçük hızlı kayıt penceresi, Ayarlar ekranından değiştirme.
+- [x] **Global kısayol** (⌃⌥E): Carbon `RegisterEventHotKey` (cgo). Basınca bölge seçimi → pencere öne gelir, form görselle açılır. Kısayol `config.json`/`EVIDENCE_HOTKEY` ile değişir. Ayarlar ekranından tuşlara basarak değişir; hızlı kayıt bitince Evidence yeniden gizlenir.
 - [x] **Menü çubuğu simgesi** (`NSStatusItem`): pencere kapalıyken de çalışır; menüde "Bulgu yakala", aktif/onay bekleyen sayıları, "Pencereyi aç".
-- [ ] **Son projeyi hatırla**; hızlı pencerede ön plandaki uygulamanın adı bağlama (`app=`) otomatik yazılır.
-- [x] **İşaretleme**: Gizle (düz kapatma), Pikselleştir, Kutu; orijinal saklanmaz. Kalan: ok ve metin.
+- [x] **Son projeyi hatırla**; hızlı kayıtta ön plandaki uygulamanın adı bağlama (`app=`) otomatik yazılır.
+- [x] **İşaretleme**: Gizle (düz kapatma), Pikselleştir, Kutu, Ok, Metin; orijinal saklanmaz.
 - [x] **Kalıcı imza**: ad-hoc imza her derlemede değiştiği için ekran kaydı izni sıfırlanıyor. Yerel kendinden imzalı sertifika ile imzalama (betik sertifikayı bir kez oluşturur) → izin derlemeler arasında kalır.
 - [x] **İzin rehberi**: ilk açılışta ekran kaydı izni yoksa bunu anlatan ve Sistem Ayarları'nı açan kart.
-- [ ] Oturum açılışında başlatma (isteğe bağlı, `SMAppService`).
+- [x] Oturum açılışında başlatma (isteğe bağlı, `SMAppService`).
 
 Bitti: arka plandaki başka bir uygulamadayken kısayol → bölge → başlık → ↵ ile kayıt 5 saniyenin altında; yeniden derlemeden sonra izin istenmiyor.
 

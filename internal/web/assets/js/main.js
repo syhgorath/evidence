@@ -5,14 +5,17 @@ import { renderDetail } from './detail.js';
 import { wireEditor } from './editor.js';
 import { emptyTrash, loadList, renderList, visibleList } from './list.js';
 import { copyMarkdown } from './meta.js';
-import { addShot, grab, openNew, saveNew } from './newform.js';
+import { addShot, grab, onNewClosed, openNew, saveNew } from './newform.js';
 import { refresh } from './refresh.js';
 import { addImagesTo } from './shots.js';
+import { openSettings } from './settings.js';
 import { openTrash } from './sidebar.js';
 import { loadInfo, loadPermission } from './system.js';
 
 function wire() {
-  $('#btn-new').addEventListener('click', openNew);
+  $('#btn-new').addEventListener('click', () => openNew());
+  $('#btn-settings').addEventListener('click', openSettings);
+  $('#dlg-new').addEventListener('close', onNewClosed);
   $('#btn-trash').addEventListener('click', openTrash);
   $('#btn-empty-trash').addEventListener('click', emptyTrash);
   $('#form-new').addEventListener('submit', saveNew);

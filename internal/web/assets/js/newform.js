@@ -6,14 +6,25 @@ import { refresh } from './refresh.js';
 
 /* ---------- yeni bulgu ---------- */
 
-export function openNew() {
+// openNew: opts.quick (kısayolla): son kullanılan proje seçilir, opts.app bağlama yazılır, opts.returnAfter ise
+// form kapanınca (kayıt ya da vazgeç) pencere yeniden gizlenir ve odak önceki uygulamaya döner.
+export function openNew(opts = {}) {
   const form = $('#form-new');
   form.reset();
   clearShots();
   $('#new-err').hidden = true;
-  form.project.value = state.project || '';
+  state.quick = opts.quick ? { returnAfter: !!opts.returnAfter } : null;
+  form.project.value = (opts.quick && localStorage.getItem('lastProject')) || state.project || '';
+  if (opts.app) form.context.value = 'app=' + opts.app;
   $('#dlg-new').showModal();
   (form.project.value ? form.title : form.project).focus();
+}
+
+// onNewClosed: hızlı kayıt penceresi kapanınca gerekiyorsa Evidence'ı yeniden gizler.
+export function onNewClosed() {
+  const q = state.quick;
+  state.quick = null;
+  if (q && q.returnAfter) api('/api/window/hide', { method: 'POST' }).catch(() => {});
 }
 
 export function clearShots() {
@@ -90,6 +101,7 @@ export async function saveNew(ev) {
     $('#dlg-new').close();
     clearShots();
     toast(`${f.project} #${f.id} kaydedildi`);
+    localStorage.setItem('lastProject', f.project);
     state.view = 'project';
     state.project = f.project;
     localStorage.setItem('project', f.project);
