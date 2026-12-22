@@ -46,6 +46,10 @@ metinler (web içeriğinde HTML id ve sınıfları) ve görüntüdeki yazılar. 
 önce formda görünür, istemediğiniz parçanın işaretini kaldırırsınız; parolalar alınmaz, token'lar maskelenir. Arayüz
 öğeleri için ⚙ Ayarlar'dan Erişilebilirlik izni verin (izin yoksa yalnız uygulama, pencere ve yazılar).
 
+**Adaptörler:** bir uygulama içeriden bağlamını (konsol hataları, başarısız istekler, açık ekran, sürüm) Evidence'a
+gönderebilir; Evidence bölge seçtirip x-ray ile birleştirir. KeyLab'da üst çubuktaki **Hata bildir** (⌃⌥B). Kendi
+uygulamanız için protokol: [docs/adapters.md](docs/adapters.md).
+
 **Menü çubuğu:** pencereyi kapatmak uygulamadan çıkmaz; Evidence menü çubuğunda kalır ("Bulgu yakala",
 "Evidence'ı aç", onay bekleyen sayısı). Çıkmak için ⌘Q ya da menüden "Çık".
 
