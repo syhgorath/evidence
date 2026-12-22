@@ -24,6 +24,7 @@ Bir sınırı gerçekten değiştirmek gerekiyorsa değer `quality_test.go`'da g
 | Saf JS modülleri | `search.js`, `pixel.js`: içe aktarma ve DOM yok | Node ile bağımlılıksız test edilebilsin |
 | API oturumu | her `/api/` kaydı oturumsuz istekte 401 (`routes_test.go`) | Yeni uçta `auth` unutulamaz |
 | Sürüm | `VERSION` geçerli SemVer ve `CHANGELOG.md`'de başlığı var | Sürüm notu unutulamaz |
+| Sağlayıcı biçiminde anahtar yok | `sk_live_…`, `ghp_…`, `AKIA…`, `xoxb-…` testlerde bile yasak | GitHub gizli bilgi taraması push'u reddeder; sahte değerler `demo_…` |
 
 ### Paket katmanları
 

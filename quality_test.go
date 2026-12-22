@@ -281,3 +281,21 @@ func TestFrontendRules(t *testing.T) {
 		}
 	}
 }
+
+// providerSecret: gerçek sağlayıcı biçiminde anahtarlar (Stripe, GitHub, AWS, Slack). Testlerde bile kullanılmaz:
+// GitHub'ın gizli bilgi taraması push'u reddeder. Sahte değerler "demo_…" gibi biçimsiz öneklerle yazılır.
+var providerSecret = regexp.MustCompile(`\b(sk|rk|pk)_(live|test)_[A-Za-z0-9]{16,}|\bgh[pousr]_[A-Za-z0-9]{30,}|\bAKIA[0-9A-Z]{16}\b|\bxox[abposr]-[A-Za-z0-9-]{10,}`)
+
+func TestNoProviderShapedSecrets(t *testing.T) {
+	for _, p := range repoFiles(t, ".go", ".js", ".mjs", ".md", ".sh", ".swift", ".json", ".yml", ".html", ".css") {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, line := range strings.Split(string(b), "\n") {
+			if m := providerSecret.FindString(line); m != "" {
+				t.Errorf("%s:%d: sağlayıcı biçiminde anahtar %q — sahte değerler için biçimsiz önek kullanın (ör. demo_)", p, i+1, m)
+			}
+		}
+	}
+}
