@@ -1,0 +1,122 @@
+// Ortak durum, DOM ve API yardımcıları, bildirim ve onay penceresi, biçimlendirme.
+
+export const STATUS = {
+  open: 'Açık',
+  in_progress: 'Çalışılıyor',
+  fixed: 'Düzeltildi',
+  verified: 'Doğrulandı',
+  wontfix: 'Yapılmayacak',
+};
+
+export const state = {
+  projects: [],
+  project: localStorage.getItem('project') || '',
+  filter: localStorage.getItem('filter') || 'active',
+  view: 'project', // project | trash
+  query: '',
+  list: [],
+  trash: [],
+  selected: null, // bulgu no
+  detail: null,
+  editing: false, // ayrıntıda düzenleme formu açık
+  shots: [], // yeni bulgu formundaki görseller: {blob, url}
+  perm: { screen: 'unknown' }, // ekran kaydı izni (/api/permission)
+};
+
+export const $ = (sel, root = document) => root.querySelector(sel);
+
+// el: güvenli DOM kurucu (metin her zaman textContent ile girer).
+export function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') n.className = v;
+    else if (k === 'value') n.value = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat()) {
+    if (k == null || k === false) continue;
+    n.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  }
+  return n;
+}
+
+export async function api(path, opts = {}) {
+  const r = await fetch(path, { credentials: 'same-origin', ...opts });
+  const ct = r.headers.get('content-type') || '';
+  if (!r.ok) {
+    let msg = r.status + ' ' + r.statusText;
+    if (ct.includes('json')) { try { msg = (await r.json()).error || msg; } catch {} }
+    else { try { msg = (await r.text()).trim() || msg; } catch {} }
+    const e = new Error(msg); e.status = r.status; throw e;
+  }
+  if (ct.includes('json')) return r.json();
+  return r.blob();
+}
+
+export const postJSON = (path, body) => api(path, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+});
+
+let toastTimer;
+export function toast(msg, bad = false) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'toast' + (bad ? ' bad' : '');
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, bad ? 6000 : 2500);
+}
+
+// confirmDialog: WKWebView'de window.confirm çalışmadığı için kendi onay penceremiz.
+export function confirmDialog({ title, text = '', ok = 'Tamam', danger = false }) {
+  const dlg = $('#dlg-confirm');
+  $('#confirm-title').textContent = title;
+  $('#confirm-text').textContent = text;
+  const yes = $('#confirm-yes');
+  yes.textContent = ok;
+  yes.className = 'btn primary' + (danger ? ' danger' : '');
+  dlg.returnValue = '';
+  dlg.showModal();
+  (danger ? $('#confirm-no') : yes).focus();
+  return new Promise((resolve) => {
+    dlg.addEventListener('close', () => resolve(dlg.returnValue === 'yes'), { once: true });
+  });
+}
+
+export function fmtTime(s) {
+  const d = new Date(s);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function ago(s) {
+  const sec = Math.max(0, (Date.now() - new Date(s).getTime()) / 1000);
+  if (sec < 60) return 'şimdi';
+  if (sec < 3600) return Math.floor(sec / 60) + ' dk önce';
+  if (sec < 86400) return Math.floor(sec / 3600) + ' sa önce';
+  if (sec < 86400 * 30) return Math.floor(sec / 86400) + ' gün önce';
+  return fmtTime(s).slice(0, 10);
+}
+
+export const pill = (st) => el('span', { class: 'pill ' + st }, STATUS[st] || st);
+export const imgURL = (f, name) =>
+  `/api/image?project=${encodeURIComponent(f.project)}&id=${f.id}&name=${encodeURIComponent(name)}`;
+
+
+export function parseContext(text) {
+  const out = {};
+  for (const line of text.split('\n')) {
+    const t = line.trim();
+    if (!t) continue;
+    const i = t.indexOf('=');
+    if (i <= 0) throw new Error(`Bağlam satırı anahtar=değer olmalı: "${t}"`);
+    out[t.slice(0, i).trim()] = t.slice(i + 1).trim();
+  }
+  return out;
+}
+
+export function contextText(ctx) {
+  return Object.entries(ctx || {}).sort().map(([k, v]) => `${k}=${v}`).join('\n');
+}

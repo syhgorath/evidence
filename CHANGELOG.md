@@ -5,6 +5,18 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 
 ## [Unreleased]
 
+### Eklendi
+- **Kalite kapısı** (`quality_test.go`, `go test` içinde): dosya/fonksiyon boyutu, karmaşıklık, paket katmanları, dış bağımlılık izin listesi, yasak arayüz API'leri, satır içi stil, ham CSS rengi ve saf modül kuralları. Kurallar: `docs/standards.md`.
+- Her `/api/` ucunun oturumsuz istekte 401 döndüğünü kaynak koddaki kayıtlardan denetleyen test.
+- Arayüz için bağımlılıksız Node testleri (`internal/web/jstest`, `node --test`): arama kuralı (Go ile aynı örnekler) ve pikselleştirme.
+- Komut satırı testleri.
+- `AGENTS.md` / `CLAUDE.md`: bu repoda çalışan yapay zekâ ajanları için kurallar (her değişiklikte `scripts/check.sh`, sınır aşılınca bölme).
+
+### Değişti
+- Arayüz tek `app.js` (938 satır) yerine 12 ES modülü (`internal/web/assets/js/`); saf hesaplar (`search.js`, `pixel.js`) ayrı.
+- Komut satırı komut tablosuna, web sunucusu konulara göre dosyalara, depo okuma/yardımcı dosyalarına bölündü; davranış değişmedi.
+- CSS renkleri tasarım jetonlarına taşındı.
+
 ## [0.2.0] - 22-12-2026
 
 ### Eklendi

@@ -63,4 +63,4 @@ MCP araçları: `evidence_list`, `evidence_get` (görseller image olarak, büyü
 
 Mimari, veri biçimi ve sürümleme: [docs/architecture.md](docs/architecture.md) · Yol haritası: [ROADMAP.md](ROADMAP.md) · Değişiklikler: [CHANGELOG.md](CHANGELOG.md)
 
-Geliştirme: `scripts/check.sh` (yerel CI) · sürüm: `scripts/release.sh --local-ci --dry-run`, sonra `scripts/release.sh --local-ci`
+Geliştirme: `scripts/check.sh` (yerel CI + kalite kapısı, kurallar: [docs/standards.md](docs/standards.md); ajanlar için [AGENTS.md](AGENTS.md)) · sürüm: `scripts/release.sh --local-ci --dry-run`, sonra `scripts/release.sh --local-ci`

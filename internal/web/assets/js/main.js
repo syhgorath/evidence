@@ -1,0 +1,84 @@
+// Giriş noktası: olay bağlantıları ve açılış.
+
+import { $, api, state, toast } from './core.js';
+import { renderDetail } from './detail.js';
+import { wireEditor } from './editor.js';
+import { emptyTrash, loadList, renderList } from './list.js';
+import { addShot, grab, openNew, saveNew } from './newform.js';
+import { refresh } from './refresh.js';
+import { addImagesTo } from './shots.js';
+import { openTrash } from './sidebar.js';
+import { loadInfo, loadPermission } from './system.js';
+
+function wire() {
+  $('#btn-new').addEventListener('click', openNew);
+  $('#btn-trash').addEventListener('click', openTrash);
+  $('#btn-empty-trash').addEventListener('click', emptyTrash);
+  $('#form-new').addEventListener('submit', saveNew);
+  document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+  $('#dlg-img').addEventListener('click', () => $('#dlg-img').close());
+  $('#filters').addEventListener('click', (e) => {
+    const f = e.target.dataset && e.target.dataset.f;
+    if (!f || f === state.filter) return;
+    state.filter = f;
+    localStorage.setItem('filter', f);
+    loadList();
+  });
+  const search = $('#search');
+  search.addEventListener('input', () => { state.query = search.value; renderList(); });
+  search.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && search.value) { e.preventDefault(); search.value = ''; state.query = ''; renderList(); }
+  });
+  $('#btn-perm').addEventListener('click', async () => {
+    try { state.perm = await api('/api/permission/request', { method: 'POST' }); } catch (e) { toast(e.message, true); return; }
+    if (state.perm.screen === 'granted') { $('#perm').hidden = true; toast('İzin var'); return; }
+    toast('Ayarlar\'da Evidence\'ı açın, sonra "Yeniden başlat"');
+  });
+  $('#btn-relaunch').addEventListener('click', async () => {
+    try { await api('/api/relaunch', { method: 'POST' }); toast('Yeniden başlatılıyor…'); } catch (e) { toast(e.message, true); }
+  });
+  $('#btn-snap').addEventListener('click', (e) => {
+    if (state.perm.screen === 'denied') { window.evidenceNeedPermission(); return; }
+    grab('/api/snap', e.currentTarget);
+  });
+  $('#btn-clip').addEventListener('click', (e) => grab('/api/clip', e.currentTarget));
+  $('#file').addEventListener('change', (e) => { [...e.target.files].forEach(addShot); e.target.value = ''; });
+  wireEditor();
+
+  const drop = $('#drop');
+  drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', (e) => {
+    e.preventDefault();
+    drop.classList.remove('over');
+    [...e.dataTransfer.files].forEach(addShot);
+  });
+  // ⌘V: yeni bulgu formunda görsellere; düzenleme modunda bulgunun görsellerine eklenir
+  document.addEventListener('paste', (e) => {
+    const files = [...(e.clipboardData?.items || [])].filter((i) => i.kind === 'file').map((i) => i.getAsFile());
+    if (!files.length) return;
+    if ($('#dlg-new').open) { e.preventDefault(); files.forEach(addShot); return; }
+    if (state.editing && state.detail) { e.preventDefault(); addImagesTo(state.detail, files); }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const mod = e.metaKey || e.ctrlKey;
+    const modal = document.querySelector('dialog[open]');
+    if (mod && e.key.toLowerCase() === 'n' && !modal) { e.preventDefault(); openNew(); }
+    if (mod && e.key.toLowerCase() === 'f' && !modal) { e.preventDefault(); search.focus(); search.select(); }
+    if (mod && e.key === 'Enter') {
+      if ($('#dlg-new').open) { e.preventDefault(); $('#form-new').requestSubmit(); }
+      else if (state.editing && $('.edit-form')) { e.preventDefault(); $('.edit-form').requestSubmit(); }
+    }
+    if (e.key === 'Escape' && state.editing && !modal) { state.editing = false; renderDetail(); }
+  });
+
+  setInterval(() => { if (!document.hidden) refresh(false); }, 4000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(false); loadPermission(); } });
+  window.addEventListener('focus', loadPermission);
+}
+
+wire();
+loadInfo();
+loadPermission();
+refresh(true);

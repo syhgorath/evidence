@@ -46,9 +46,11 @@ else
     echo "▸ pencere derlemesi atlandı (macOS değil)"
 fi
 
-step "arayüz JS sözdizimi"
+step "arayüz: JS sözdizimi ve saf modül testleri (node --test)"
 if command -v node >/dev/null; then
-    node --check internal/web/assets/app.js
+    for f in internal/web/assets/js/*.js; do node --check "$f"; done
+    (cd internal/web && node --test jstest/ >"$TMP/node.log" 2>&1) || { cat "$TMP/node.log"; die "node testleri başarısız"; }
+    grep -E '^ℹ (tests|pass|fail) ' "$TMP/node.log" | sed 's/^/  /'
 else
     echo "  node yok; atlandı"
 fi

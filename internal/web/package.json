@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Yalnız arayüz testleri için (node --test jstest/); bağımlılık yok, npm install gerekmez."
+}

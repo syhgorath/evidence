@@ -1,0 +1,56 @@
+# Kod standartları ve kalite kapısı
+
+Amaç: kodun büyüyüp sonradan büyük bir refaktör gerektirecek hale gelmesini **baştan engellemek**. Kurallar yazılı
+öneri değil, test: [`quality_test.go`](../quality_test.go) `go test ./...` içinde çalışır; `scripts/check.sh` ve CI
+bir kural bozulunca kırmızı olur. Sınır aşılırsa çözüm sınırı yükseltmek değil, kodu konusuna göre bölmektir.
+Bir sınırı gerçekten değiştirmek gerekiyorsa değer `quality_test.go`'da gerekçesiyle değişir; diff'te görünür.
+
+## Otomatik denetlenen kurallar
+
+| Kural | Sınır | Neden |
+|---|---|---|
+| Go dosyası (üretim) | ≤ 400 satır | Tek dosya tek konu; okuyan baştan sona tutabilsin |
+| Go test dosyası | ≤ 500 satır | |
+| Go fonksiyonu (üretim) | ≤ 60 satır | Bir ekranda okunabilsin |
+| Fonksiyon karmaşıklığı | ≤ 15 (if/for/case/&&/\|\| + 1) | Dallar ayrı, adlı fonksiyonlara |
+| JS dosyası | ≤ 300 satır | Arayüz ES modülleri: bir modül bir bölüm |
+| CSS / HTML | ≤ 320 / ≤ 200 satır | |
+| Betik (`.sh`, `.swift`) | ≤ 200 satır | |
+| Paket katmanları | aşağıdaki tablo | Bağımlılık yönü tek: alt katman üst katmanı bilmez |
+| Dış bağımlılık | yalnız izin listesi (`webview_go`, yalnız `cmd/evidence`) | Yeni bağımlılık gerekçe ister |
+| Yasak JS API'leri | `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`, dizgeli `setTimeout` | XSS; metin `textContent`/`el()` ile yazılır |
+| HTML | satır içi `style=` ve `onclick=` yok | CSP (`script-src 'self'`, `style-src 'self'`) |
+| CSS renkleri | ham renk yalnız `:root` jetonlarında, bileşenler `var(--…)` | Tema tutarlılığı (açık/koyu) |
+| Saf JS modülleri | `search.js`, `pixel.js`: içe aktarma ve DOM yok | Node ile bağımlılıksız test edilebilsin |
+| API oturumu | her `/api/` kaydı oturumsuz istekte 401 (`routes_test.go`) | Yeni uçta `auth` unutulamaz |
+| Sürüm | `VERSION` geçerli SemVer ve `CHANGELOG.md`'de başlığı var | Sürüm notu unutulamaz |
+
+### Paket katmanları
+
+```
+cmd/evidence  ──▶ her şey (giriş noktası; pencere, menü, kısayol burada)
+internal/web  ──▶ store, capture
+internal/mcp  ──▶ store
+internal/store, internal/capture, evidence (kök)  ──▶ iç paket yok
+```
+
+Yeni paket eklenince `quality_test.go` içindeki `allowedImports`'a katmanıyla birlikte yazılır; yazılmazsa test düşer.
+
+## Denetim dışı ama uyulan kurallar
+
+- **Güvenlik:** sunucu yalnız `127.0.0.1`; oturum çerezi `HttpOnly`+`SameSite=Strict`; `Host` ve yazma isteklerinde
+  `Origin` denetlenir; durum değiştiren uç `POST`. Dışarıdan gelen metin (bulgu, görsel adı) veri olarak işlenir.
+- **Gizli bilgi:** görsellerde token/parola için "Gizle" (düz kapatma); pikselleştirme gizlilik sağlamaz.
+- **Arayüz:** çerçeve yok (düz HTML/CSS/JS, ES modülleri); WKWebView'de `confirm()`/`alert()` çalışmaz, kendi
+  pencerelerimiz kullanılır; arka plan yenilemesi yalnız veri değişince yeniden çizer ve açık formu ezmez.
+- **Test:** her yeni davranış testle gelir; bir düzeltme, düzeltme kapalıyken düşen bir testle kanıtlanır.
+- **Belgeler:** kullanıcıya görünen değişiklik `CHANGELOG.md` `[Unreleased]` altına; mimari değişiklik
+  `docs/architecture.md`'ye yazılır.
+
+## Doğrulama
+
+```bash
+scripts/check.sh      # gofmt, vet, -race testler (kalite kapısı dahil), derlemeler, node testleri, betik sözdizimi
+```
+
+GitHub CI'da aynı denetimlerin `linux` işi kapıdır; macOS pencere derlemesi yerelde `check.sh` ile denetlenir.

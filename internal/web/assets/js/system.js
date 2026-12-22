@@ -1,0 +1,48 @@
+// Kısayol, sürüm ve izin bilgisi; Go pencere katmanının çağırdığı window.evidence* kancaları.
+
+import { $, api, el, state, toast } from './core.js';
+import { addShot, openNew } from './newform.js';
+
+/* ---------- kısayol, sürüm, izin ---------- */
+
+export async function loadInfo() {
+  try {
+    const info = await api('/api/info');
+    $('#version').textContent = info.version ? 'v' + info.version : '';
+    const hk = $('#hotkey-info');
+    hk.replaceChildren();
+    hk.classList.toggle('bad', !!info.hotkeyError);
+    if (info.hotkey) hk.append('Hızlı kayıt: ', el('b', {}, info.hotkey));
+    else if (info.hotkeyError) hk.append('Kısayol çalışmıyor: ' + info.hotkeyError);
+  } catch {}
+}
+
+// İzin kartı: yalnız pencereli uygulamada (durum "unknown" ise gizli).
+export async function loadPermission() {
+  try { state.perm = await api('/api/permission'); } catch { return; }
+  const card = $('#perm');
+  card.hidden = state.perm.screen !== 'denied';
+  $('#btn-perm').hidden = !state.perm.canRequest;
+  $('#btn-relaunch').hidden = !state.perm.canRelaunch;
+}
+
+window.evidenceNeedPermission = async () => {
+  await loadPermission();
+  const card = $('#perm');
+  card.hidden = false;
+  card.classList.remove('flash');
+  void card.offsetWidth; // animasyonu yeniden başlat
+  card.classList.add('flash');
+  toast('Ekrandan seçmek için ekran kaydı izni gerekli', true);
+};
+
+// Pencere katmanı (Go) kısayolla yakalanan görseli bu fonksiyonla verir.
+window.evidenceQuickCapture = async (id) => {
+  try {
+    const blob = await api('/api/pending?id=' + encodeURIComponent(id), { method: 'POST' });
+    if (!$('#dlg-new').open) openNew();
+    addShot(blob);
+    $('#form-new').title.focus();
+  } catch (e) { toast(e.message, true); }
+};
+window.evidenceToast = (msg, bad) => toast(msg, bad);

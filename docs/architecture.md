@@ -23,8 +23,15 @@ Aynı anda çalışan birden çok süreç (ör. açık pencere + AI'ın MCP sunu
 | `cmd/evidence` | CLI, `ui` ve `mcp` giriş noktaları; pencere, menü ve global kısayol (`-tags webview`, cgo) |
 | `internal/store` | Bulgu deposu, proje çözümleme (`.evidence.json`), biçim sürümü |
 | `internal/mcp` | stdio JSON-RPC 2.0 MCP sunucusu, görsel küçültme |
-| `internal/web` | Arayüzün yerel HTTP API'si ve gömülü varlıklar (`assets/`) |
+| `internal/web` | Arayüzün yerel HTTP API'si (`server.go` + `handlers_*.go`) ve gömülü varlıklar (`assets/`: `index.html`, `app.css`, `js/` ES modülleri) |
 | `internal/capture` | macOS bölge yakalama ve panodan görsel okuma |
+
+Kod kuralları ve otomatik kalite kapısı: [standards.md](standards.md).
+
+### Arayüz modülleri (`internal/web/assets/js/`)
+
+`main` (olay bağlantıları) → `sidebar`, `list`, `detail`, `shots`, `newform`, `editor`, `system`, `refresh`; ortak
+durum ve yardımcılar `core`; saf hesaplar `search` (store.Match ile aynı kural) ve `pixel` (DOM yok, Node testli).
 
 ## Veri
 

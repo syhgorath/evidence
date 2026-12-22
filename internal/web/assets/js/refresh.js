@@ -1,0 +1,25 @@
+// Periyodik yenileme: veri değişmediyse yeniden çizmez.
+
+import { state, toast } from './core.js';
+import { loadDetail } from './detail.js';
+import { loadList } from './list.js';
+import { loadProjects, loadTrash } from './sidebar.js';
+
+/* ---------- yenileme ---------- */
+
+let busy = false;
+export async function refresh(withDetail) {
+  if (busy) return;
+  busy = true;
+  try {
+    await loadProjects(withDetail);
+    await loadList(withDetail);
+    if (state.view === 'project') await loadTrash();
+    // AI arka planda durumu değiştirebilir: ayrıntı yalnız değiştiyse yeniden çizilir
+    if (state.selected) await loadDetail(!withDetail);
+  } catch (e) {
+    if (e.status === 401) toast('Oturum düştü; uygulamayı yeniden başlatın', true);
+  } finally {
+    busy = false;
+  }
+}
