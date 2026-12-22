@@ -1,0 +1,82 @@
+# Yol haritası
+
+Sıra bağlayıcı değildir. Her aşamanın sonunda "bitti" ölçütü yazılıdır; ölçüt sağlanmadan sonraki aşamaya geçilmez.
+
+İlke: **kaydetmek 5 saniyeyi geçmemeli**, **veriler yerelde kalmalı**, **AI düzeltir, sen kapatırsın**.
+
+## 0. Temel (tamamlandı, 0.1.0)
+
+- Dosya tabanlı depo: bulgu başına klasör (`finding.json` + görseller), atomik yazma, proje kilidi.
+- stdio MCP sunucusu: `evidence_list`, `evidence_get` (görsellerle), `evidence_start`, `evidence_fixed`, `evidence_comment`, `evidence_add`; `bulgulara-bak` prompt'u. AI `verified`/`wontfix` yazamaz.
+- CLI: `init`, `add` (`-snap`, `-clip`, `-i`), `list`, `show`, `verify`, `reopen`, `wontfix`, `note`, `mcp`, `mcp-config`.
+- Masaüstü arayüzü: tokenlı yerel API, gömülü pencere, `Evidence.app` betiği.
+
+## 1. Yakalama hızı (masaüstü)
+
+Amaç: uygulama arka plandayken tek kısayolla kayıt.
+
+- [ ] **Global kısayol** (ör. ⌃⌥E): Carbon `RegisterEventHotKey` (cgo). Basınca bölge seçimi → küçük hızlı kayıt penceresi (proje + başlık, ↵ kaydet). Kısayol Ayarlar'dan değişebilir.
+- [ ] **Menü çubuğu simgesi** (`NSStatusItem`): pencere kapalıyken de çalışır; menüde "Bulgu yakala", aktif/onay bekleyen sayıları, "Pencereyi aç".
+- [ ] **Son projeyi hatırla**; hızlı pencerede ön plandaki uygulamanın adı bağlama (`app=`) otomatik yazılır.
+- [ ] **İşaretleme**: görsel üzerinde ok, kutu, metin ve **bulanıklaştırma** (gizli bilgi için) — tarayıcıda canvas, sonuç PNG olarak kaydedilir; orijinal ayrıca saklanmaz.
+- [ ] **Kalıcı imza**: ad-hoc imza her derlemede değiştiği için ekran kaydı izni sıfırlanıyor. Yerel kendinden imzalı sertifika ile imzalama (betik sertifikayı bir kez oluşturur) → izin derlemeler arasında kalır.
+- [ ] **İzin rehberi**: ilk açılışta ekran kaydı izni yoksa bunu anlatan ve Sistem Ayarları'nı açan kart.
+- [ ] Oturum açılışında başlatma (isteğe bağlı, `SMAppService`).
+
+Bitti: arka plandaki başka bir uygulamadayken kısayol → bölge → başlık → ↵ ile kayıt 5 saniyenin altında; yeniden derlemeden sonra izin istenmiyor.
+
+## 2. Arayüz ve yönetim
+
+- [ ] Arama (başlık/açıklama/not) ve süzgeç (kaynak: sen/AI, görselli).
+- [ ] Bulgu düzenleme (başlık, açıklama, görsel ekle/çıkar), **arşivleme ve silme** (önce Çöp'e, kalıcı silme onaylı).
+- [ ] Öncelik (yüksek/normal/düşük) ve etiket; MCP listesi önceliğe göre sıralanır.
+- [ ] Markdown dışa aktarma (tek bulgu ya da proje) — issue'ya yapıştırmak için.
+- [ ] Proje ayarları: yeniden adlandırma, proje klasörünü bağlama (repo yolu), görsel sayısı/boyut özeti.
+- [ ] İngilizce arayüz (TR/EN düğmesi, KeyLab'daki ifade tablosu yaklaşımı).
+
+## 3. AI döngüsü
+
+- [ ] **`evidence link`**: projenin `.mcp.json` (Claude Code), `.cursor/mcp.json` ve Codex yapılandırmasına girdiyi ekler; mevcut dosyayı bozmadan, önce farkı gösterip onay ister. Arayüzde de "Bu projeyi AI'a bağla" düğmesi.
+- [ ] **Oturum başı hatırlatma**: Claude Code `SessionStart` hook'u için hazır parça — "keylab'da 3 açık bulgu var" satırını bağlama ekler (isteğe bağlı kurulum).
+- [ ] `evidence_get` görsel kırpma: büyük ekran görüntüsünde işaretlenen bölge ayrıca yakın plan olarak gönderilir.
+- [ ] Yeniden açılan bulguda AI'a önceki denemesini ve kullanıcının notunu öne çıkaran özet.
+- [ ] `evidence_fixed` notunda değişen dosyalar ve commit (varsa) ayrı alan olarak saklanır; arayüzde gösterilir.
+- [ ] MCP **resources**: `evidence://<proje>/<no>` — istemciler bulguyu kaynak olarak ekleyebilsin.
+
+Bitti: yeni bir repoda `evidence link` → yeni Claude oturumu → "bulgulara bak" ek ayar gerekmeden çalışıyor.
+
+## 4. Adaptörler (uygulamanın içinden kayıt + otomatik bağlam)
+
+Amaç: Jam/Shake benzeri — kayıt uygulamanın içinden açılır, AI'ın işine yarayan bağlam kendiliğinden eklenir.
+
+- [ ] **Modül yolu** `github.com/syhgorath/evidence` olur; depo erişimi `store` paketi olarak dışa açılır (bugün `internal/`). Go uygulamaları bulguyu doğrudan, aynı kilit kuralıyla yazabilir — sunucu gerekmez.
+- [ ] **Adaptör API'si**: masaüstü uygulaması çalışırken `api.json` (port + adaptör jetonu, `0600`) yazar; adaptörler bununla `POST /api/ingest` çağırır. Jeton tarayıcı oturum çerezinden ayrıdır.
+- [ ] **Bağlam sözleşmesi** (`context` alanları için ortak adlar): `app`, `version`, `screen`/`route`, `url`, `os`, `console` (son N satır), `network` (son başarısız istekler: yöntem, yol, durum — gövde yok), `error` (yığın izi). Boyut sınırları ve **gizli bilgi maskeleme** (token, parola, Authorization başlığı) adaptörde zorunlu.
+- [ ] **KeyLab adaptörü**: KeyLab arayüzünde kısayol + "Hata bildir" düğmesi. Yakalanan bağlam: açık ekran/sunucu sayfası, KeyLab sürümü, son API hataları, tarayıcı konsolu. KeyLab'ın Go tarafı `store` paketini doğrudan kullanır (ağ yok). KeyLab'ın imzalı paket modeline girmez; ayrı, isteğe bağlı bir özellik olarak eklenir ve evidence kurulu değilse görünmez.
+- [ ] **Web adaptörü** (JS, tek dosya): geliştirme ortamında kısayolla açılan küçük form; konsol ve ağ halkası tamponu; ekran görüntüsü olarak sekme yakalama ya da masaüstü uygulamasının bölge seçimi.
+- [ ] İleride: iOS/Swift ve Flutter adaptörleri (simülatörde sallama hareketi).
+
+Bitti: KeyLab'da kısayol → bulgu evidence'ta, bağlamda ekran + sürüm + son hata var; AI bu bağlamla hatayı kullanıcı açıklama yazmadan bulabiliyor (en az bir gerçek örnekte).
+
+## 5. Dağıtım
+
+- [ ] Sürümleme ve `CHANGELOG.md`.
+- [ ] GitHub Actions ile sürüm: etiket → macOS'ta `Evidence.app` zip + CGO'suz CLI ikilileri, SHA256 ve imza.
+- [ ] Uygulama içi güncelleme (KeyLab'daki imzalı güncelleme akışı örnek alınır; kendiliğinden ağa çıkmaz).
+- [ ] Homebrew cask/formülü.
+- [ ] Apple Developer ID ve noter onayı (ücretli; karar bakımcıda).
+
+## 6. Sunucu modu (ekip) — sonra
+
+Yalnız birden çok makine ya da kişi gerektiğinde.
+
+- [ ] Aynı çekirdek, `evidence serve` ile ağda: kullanıcı başına jeton, HTTPS (ters vekil arkasında).
+- [ ] Uzak MCP (streamable HTTP) — AI istemcileri sunucuya doğrudan bağlanır.
+- [ ] Yerel ↔ sunucu eşitleme ya da yalnız sunucu modu (karar o aşamada).
+- [ ] Kim kaydetti / kim doğruladı alanları, proje başına yetki.
+
+## Açık sorular
+
+- Görsel saklama: eski, kapanmış bulguların görselleri ne zaman temizlenir? (öneri: kapanıştan 90 gün sonra küçültülmüş sürüm kalsın)
+- AI'ın kendiliğinden bulgu eklemesi (`evidence_add`) varsayılan açık mı kalmalı, yoksa projede ayarla mı açılmalı?
+- Bulgular repo içinde (`.evidence/`, git'e girebilir) mi tutulmalı, yoksa her zaman kullanıcı klasöründe mi? Bugün: kullanıcı klasörü.
