@@ -1,0 +1,49 @@
+# evidence
+
+Projelerde gördüğün hataları ekran görüntüsüyle kaydet; AI, MCP üzerinden okuyup düzeltsin.
+
+Akış: **açık → çalışılıyor (AI) → düzeltildi (AI) → doğrulandı (sen)**. AI bulguyu kapatamaz.
+
+```bash
+CGO_ENABLED=1 go build -tags webview -o evidence ./cmd/evidence   # pencereli; etiketsiz derleme de olur
+```
+
+Projede:
+
+```bash
+evidence init -p keylab                     # .evidence.json
+evidence add -t "Kart taşıyor" -snap        # ekrandan bölge seç (macOS)
+evidence add -t "Hata" -clip -d "..."       # panodaki görsel
+evidence list                               # aktif bulgular
+evidence list -s fixed                      # onay bekleyenler
+evidence verify 3                           # kapat
+evidence reopen 3 -n "hâlâ taşıyor"
+```
+
+## Masaüstü arayüzü
+
+```bash
+scripts/build-app.sh --install    # dist/Evidence.app üretir, ~/Applications'a kopyalar
+evidence ui                       # pencereli derlemede pencere (go build -tags webview)
+evidence ui -browser              # tarayıcıda
+```
+
+Projeler, bulgular (Aktif / Onay bekliyor / Tümü), ayrıntı ve geçmiş; **⌘N** yeni bulgu:
+görseli ⌘V ile yapıştır, sürükle, "Ekrandan seç" ya da "Panodan al". Liste 4 saniyede bir
+tazelenir, AI'ın yaptığı değişiklikler kendiliğinden görünür. "Ekrandan seç" için Evidence.app'e
+ekran kaydı izni verin (Sistem Ayarları › Gizlilik ve Güvenlik › Ekran ve Sistem Ses Kaydı).
+Ad-hoc imzalı her yeni derlemeden sonra macOS bu izni yeniden isteyebilir.
+
+Arayüz yalnız 127.0.0.1'de çalışır; tek kullanımlık açılış jetonu oturum çerezine çevrilir,
+Host ve Origin denetlenir.
+
+## AI'a bağlamak
+
+`evidence mcp-config -repo <proje>` çıktısını projenin `.mcp.json` dosyasına ekle.
+Sonra sohbette "bulgulara bak" de (Claude Code'da `/mcp__evidence__bulgulara-bak` prompt'u da var).
+
+Depo: `$EVIDENCE_HOME`, yoksa `~/Library/Application Support/evidence/projects/<proje>/<no>/`
+(`finding.json` + `shot-N.png|jpg`).
+
+MCP araçları: `evidence_list`, `evidence_get` (görseller image olarak, büyükse 1568 px'e küçültülür),
+`evidence_start`, `evidence_fixed` (not zorunlu), `evidence_comment`, `evidence_add`.

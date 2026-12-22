@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evidence</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">Evidence</div>
+    <div class="side-label">Projeler</div>
+    <nav id="projects" class="projects"></nav>
+    <div class="side-foot">
+      <button id="btn-new" class="btn primary wide" title="Yeni bulgu (⌘N)">+ Yeni bulgu</button>
+    </div>
+  </aside>
+
+  <section class="listpane">
+    <header class="toolbar">
+      <h1 id="project-title">—</h1>
+      <div class="seg" id="filters" role="tablist">
+        <button data-f="active" class="on">Aktif</button>
+        <button data-f="fixed">Onay bekliyor</button>
+        <button data-f="all">Tümü</button>
+      </div>
+    </header>
+    <div id="list" class="list"></div>
+  </section>
+
+  <section class="detail" id="detail">
+    <div class="empty">Soldan bir bulgu seçin ya da <kbd>⌘N</kbd> ile yeni bulgu ekleyin.</div>
+  </section>
+</div>
+
+<dialog id="dlg-new" class="dlg">
+  <form id="form-new" method="dialog">
+    <header class="dlg-head">
+      <h2>Yeni bulgu</h2>
+      <button type="button" class="icon" data-close aria-label="Kapat">✕</button>
+    </header>
+    <div class="dlg-body">
+      <div class="row2">
+        <label>Proje
+          <input name="project" list="project-names" required pattern="[a-z0-9][a-z0-9._\-]{0,39}" autocomplete="off" placeholder="keylab">
+          <datalist id="project-names"></datalist>
+        </label>
+        <label class="grow">Başlık
+          <input name="title" required maxlength="200" autocomplete="off" placeholder="Ne bozuk? (kısa)">
+        </label>
+      </div>
+      <div id="drop" class="drop" tabindex="0">
+        <div class="drop-hint">Görseli buraya <b>yapıştırın</b> (⌘V) ya da sürükleyin</div>
+        <div class="drop-actions">
+          <button type="button" class="btn" id="btn-snap">Ekrandan seç</button>
+          <button type="button" class="btn" id="btn-clip">Panodan al</button>
+          <label class="btn file">Dosya seç<input type="file" id="file" accept="image/png,image/jpeg" multiple hidden></label>
+        </div>
+        <div id="thumbs" class="thumbs"></div>
+      </div>
+      <label>Açıklama
+        <textarea name="description" rows="3" placeholder="Ne oldu?"></textarea>
+      </label>
+      <details class="more">
+        <summary>Beklenen davranış, adımlar, bağlam</summary>
+        <label>Beklenen
+          <textarea name="expected" rows="2" placeholder="Ne olmalıydı?"></textarea>
+        </label>
+        <label>Tekrarlama adımları
+          <textarea name="steps" rows="3" placeholder="1. …"></textarea>
+        </label>
+        <label>Bağlam <span class="muted">(her satır: anahtar=değer, örn. ekran=sunucular)</span>
+          <textarea name="context" rows="2"></textarea>
+        </label>
+      </details>
+      <div id="new-err" class="err" hidden></div>
+    </div>
+    <footer class="dlg-foot">
+      <span class="muted">⌘↵ kaydet</span>
+      <button type="button" class="btn" data-close>Vazgeç</button>
+      <button type="submit" class="btn primary" id="btn-save">Kaydet</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog id="dlg-img" class="dlg-img"><img id="img-full" alt=""></dialog>
+
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

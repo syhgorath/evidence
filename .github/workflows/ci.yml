@@ -1,0 +1,37 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: vet
+        run: go vet ./...
+      - name: gofmt
+        run: test -z "$(gofmt -l .)"
+      - name: Testler
+        run: go test -race -count=1 ./...
+      - name: Derleme (tek ikili, CGO'suz)
+        run: CGO_ENABLED=0 go build -trimpath -o /tmp/evidence ./cmd/evidence && /tmp/evidence version
+      # macOS'ta pencereli derleme (WKWebView; CGO + -tags webview)
+      - name: Pencere derlemesi (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          go mod verify
+          CGO_ENABLED=1 go vet -tags webview ./cmd/evidence
+          CGO_ENABLED=1 go build -trimpath -tags webview -o /tmp/evidence-window ./cmd/evidence && /tmp/evidence-window version
