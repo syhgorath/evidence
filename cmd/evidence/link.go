@@ -147,10 +147,17 @@ func mergeInto(path, label string, merge func([]byte) ([]byte, bool, error)) (*l
 	return &linkChange{path, label + " " + verb, out}, nil
 }
 
-// trackedWarning: dosya git'te takip ediliyorsa uyarı (içinde bu Mac'e özgü mutlak yollar var).
+// trackedWarning: dosya git'te takip ediliyorsa ya da yok sayılmıyorsa (commit'e girebilir) uyarı; içinde bu
+// Mac'e özgü mutlak yollar olacak. Git deposu değilse ya da git yoksa sessiz.
 func trackedWarning(repo, path string) string {
+	if exec.Command("git", "-C", repo, "rev-parse", "--is-inside-work-tree").Run() != nil {
+		return ""
+	}
 	if exec.Command("git", "-C", repo, "ls-files", "--error-unmatch", path).Run() == nil {
 		return "  ⚠ dosya git'te takip ediliyor; içinde bu Mac'e özgü yollar olacak"
+	}
+	if exec.Command("git", "-C", repo, "check-ignore", "-q", path).Run() != nil {
+		return "  ⚠ git bu dosyayı yok saymıyor; commit'e girmemesi için .gitignore'a ekleyin: " + rel(repo, path)
 	}
 	return ""
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -67,5 +68,41 @@ func TestSessionHook(t *testing.T) {
 	// yanlış kullanım hata kodu döndürmez (oturumu bozmaz)
 	if out, err = cli(t, "hook", "bilinmeyen"); err != nil || !strings.Contains(out, "kullanım") {
 		t.Fatalf("yanlış kullanım: %v %q", err, out)
+	}
+}
+
+func TestLinkGitWarnings(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git yok")
+	}
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("EVIDENCE_HOME", t.TempDir())
+	repo := t.TempDir()
+	run := func(args ...string) {
+		if out, err := exec.Command("git", append([]string{"-C", repo}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	run("init", "-q")
+	os.WriteFile(filepath.Join(repo, ".gitignore"), []byte(".mcp.json\n"), 0o644)
+	out, err := cli(t, "link", "-repo", repo, "-hook", "-dry-run")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(out, "\n")
+	var mcpLine, hookLine string
+	for _, l := range lines {
+		if strings.Contains(l, ".mcp.json") {
+			mcpLine = l
+		}
+		if strings.Contains(l, "settings.local.json") {
+			hookLine = l
+		}
+	}
+	if strings.Contains(mcpLine, "⚠") {
+		t.Fatalf("yok sayılan dosya için uyarı olmamalı: %q", mcpLine)
+	}
+	if !strings.Contains(hookLine, "git bu dosyayı yok saymıyor") {
+		t.Fatalf("yok sayılmayan dosya uyarılmalı: %q", hookLine)
 	}
 }

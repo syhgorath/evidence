@@ -33,6 +33,9 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - Komut satırı komut tablosuna, web sunucusu konulara göre dosyalara, depo okuma/yardımcı dosyalarına bölündü; davranış değişmedi.
 - CSS renkleri tasarım jetonlarına taşındı.
 
+### Düzeltildi
+- `evidence link`, git'in yok saymadığı (commit'e girebilecek) yapılandırma dosyası için de uyarır; önceden yalnız takip edilen dosyalar için uyarıyordu (ör. yeni oluşturulan `.claude/settings.local.json`).
+
 ## [0.2.0] - 22-12-2026
 
 ### Eklendi
