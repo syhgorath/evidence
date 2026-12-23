@@ -89,16 +89,19 @@ if [ "${1:-}" = "--install" ]; then
     DEST="$HOME/Applications/Evidence.app"
     BUNDLE_ID="io.github.syhgorath.evidence"
     WAS_RUNNING=0
-    if pgrep -f "$DEST/Contents/MacOS/Evidence" >/dev/null 2>&1; then
+    # Yalnız pencereli uygulama sayılır (argümansız çalışır: open, oturum açılışı). Aynı ikili AI oturumlarında
+    # "Evidence mcp -repo …" olarak da çalışır; onlar uygulama değildir, kapatılmaz (eski ikiliyle sürer).
+    app_running() { pgrep -xf "$DEST/Contents/MacOS/Evidence" >/dev/null 2>&1; }
+    if app_running; then
         WAS_RUNNING=1
         if [ "${2:-}" != "--no-restart" ]; then
             echo "▸ açık Evidence kapatılıyor"
             osascript -e "tell application id \"$BUNDLE_ID\" to quit" >/dev/null 2>&1 || true
             for _ in $(seq 1 50); do
-                pgrep -f "$DEST/Contents/MacOS/Evidence" >/dev/null 2>&1 || break
+                app_running || break
                 sleep 0.1
             done
-            pgrep -f "$DEST/Contents/MacOS/Evidence" >/dev/null 2>&1 && die "Evidence kapanmadı; menü çubuğundan Çık deyip yeniden deneyin"
+            app_running && die "Evidence kapanmadı; menü çubuğundan Çık deyip yeniden deneyin"
         fi
     fi
     mkdir -p "$HOME/Applications"
@@ -110,5 +113,9 @@ if [ "${1:-}" = "--install" ]; then
         echo "✅ yeni sürüm açıldı"
     elif [ "$WAS_RUNNING" = 1 ]; then
         echo "  (açık Evidence eski sürümle sürüyor; çıkıp yeniden açınca yeni sürüm devreye girer)"
+    fi
+    MCP=$(pgrep -f "^$DEST/Contents/MacOS/Evidence mcp" | wc -l | tr -d ' ')
+    if [ "$MCP" -gt 0 ]; then
+        echo "  ($MCP AI bağlantısı eski sürümle sürüyor; Claude Code'da /mcp ile yeniden bağlanın)"
     fi
 fi

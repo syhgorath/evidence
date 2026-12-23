@@ -41,6 +41,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - CSS renkleri tasarım jetonlarına taşındı.
 
 ### Düzeltildi
+- `build-app.sh --install`, uygulama kapalıyken "Evidence kapanmadı" diye duruyordu: bir AI oturumunun çalıştırdığı `Evidence mcp` sürecini açık uygulama sanıyordu. Artık yalnız pencereli uygulama sayılır; eski sürümle süren AI bağlantıları ayrıca bildirilir (`/mcp` ile yeniden bağlanın).
 - Seçili proje, süzgeç, kaynak ("Sen/AI"), "Görselli" ve hızlı kaydın önerdiği son proje her açılışta sıfırlanıyordu (pencerenin portu her açılışta değişiyor, tarayıcı belleği porta bağlı). Artık depodaki `config.json`'da tutuluyor.
 - `evidence link`, git'in yok saymadığı (commit'e girebilecek) yapılandırma dosyası için de uyarır; önceden yalnız takip edilen dosyalar için uyarıyordu (ör. yeni oluşturulan `.claude/settings.local.json`).
 
