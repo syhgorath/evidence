@@ -90,3 +90,35 @@ func TestMaskSecretsNoFalsePositives(t *testing.T) {
 		t.Errorf("önekli anahtar maskelenmeli: %q", got)
 	}
 }
+
+func TestTimeline(t *testing.T) {
+	x := &XRay{Timeline: []TimelineEvent{
+		{T: 0, Kind: TLClick, Text: `"Merge" düğmesi`, Shot: 1},
+		{T: 2104, Kind: TLText, Text: "+ token=demo_tok_abcdefghijklmnopqrstu"},
+		{T: 2150, Kind: TLUI, Text: `"Merge" etkin`},
+	}}
+	c, err := SanitizeXRay(x)
+	if err != nil || c == nil || len(c.Timeline) != 3 {
+		t.Fatalf("%+v %v", c, err)
+	}
+	if strings.Contains(c.Timeline[1].Text, "demo_tok") {
+		t.Fatalf("maskelenmedi: %s", c.Timeline[1].Text)
+	}
+	s := c.Summary()
+	for _, want := range []string{"Zaman çizgisi", `+0.00  TIK     "Merge" düğmesi   [görsel 1]`, "+2.10  YAZI", "+2.15  ARAYÜZ"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("özette yok: %q\n%s", want, s)
+		}
+	}
+	for _, bad := range [][]TimelineEvent{
+		{{Kind: "uydurma"}}, {{Kind: TLUI, T: -1}}, {{Kind: TLUI, Shot: 11}},
+		make([]TimelineEvent, maxTimeline+1),
+	} {
+		if _, err := SanitizeXRay(&XRay{Timeline: bad}); err == nil {
+			t.Errorf("kabul edildi: %+v", bad[0])
+		}
+	}
+	if d := (XRayElem{Role: "AXButton", Title: "Merge", Disabled: true}).Describe(); !strings.Contains(d, "[devre dışı]") {
+		t.Errorf("devre dışı görünmüyor: %s", d)
+	}
+}

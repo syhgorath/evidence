@@ -27,7 +27,7 @@ export const state = {
   imagesOnly: false,
   quick: null, // kısayolla açılan hızlı kayıt: { returnAfter }
   xray: null, // yeni bulgu formundaki yakalamanın x-ray'i
-  xrayPick: { meta: true, elements: true, text: true },
+  xrayPick: { meta: true, elements: true, text: true, timeline: true },
 };
 
 export const $ = (sel, root = document) => root.querySelector(sel);

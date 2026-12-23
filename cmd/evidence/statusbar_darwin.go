@@ -14,6 +14,7 @@ package main
 #import <CoreGraphics/CoreGraphics.h>
 
 extern void evidenceMenuCapture(void);
+extern void evidenceMenuWatch(void);
 
 static void evidenceShowWindow(void) {
 	[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
@@ -34,6 +35,7 @@ static void evidenceHideWindow(void) {
 @end
 @implementation EvidenceMenuTarget
 - (void)capture:(id)sender { evidenceMenuCapture(); }
+- (void)watch:(id)sender { evidenceMenuWatch(); }
 - (void)show:(id)sender { evidenceShowWindow(); }
 - (void)hideWindow:(id)sender { evidenceHideWindow(); }
 - (void)quit:(id)sender { [NSApp terminate:nil]; }
@@ -73,7 +75,7 @@ static NSMenuItem *evidenceAddItem(NSMenu *m, NSString *title, SEL action, NSStr
 	return it;
 }
 
-static void evidenceInstallStatusItem(const char *chotkey) {
+static void evidenceInstallStatusItem(const char *chotkey, const char *cwatch) {
 	if (evidenceStatusItem != nil) return;
 	evidenceTarget = [[EvidenceMenuTarget alloc] init];
 	NSString *hk = [NSString stringWithUTF8String:chotkey];
@@ -86,6 +88,8 @@ static void evidenceInstallStatusItem(const char *chotkey) {
 	NSMenu *menu = [[NSMenu alloc] init];
 	NSString *cap = [hk length] > 0 ? [NSString stringWithFormat:@"Bulgu yakala  %@", hk] : @"Bulgu yakala";
 	evidenceAddItem(menu, cap, @selector(capture:), @"", 0);
+	NSString *wk = [NSString stringWithUTF8String:cwatch];
+	evidenceAddItem(menu, [wk length] > 0 ? [NSString stringWithFormat:@"İzle…  %@", wk] : @"İzle…", @selector(watch:), @"", 0);
 	evidenceAddItem(menu, @"Evidence'ı aç", @selector(show:), @"", 0);
 	[menu addItem:[NSMenuItem separatorItem]];
 	evidenceInfoItem = [[NSMenuItem alloc] initWithTitle:@"…" action:nil keyEquivalent:@""];
@@ -132,16 +136,27 @@ import (
 var (
 	menuMu        sync.Mutex
 	menuCaptureFn func()
+	menuWatchFn   func()
 )
 
 // installStatusItem: ana iş parçacığında (webview.New sonrası, Run öncesi).
-func installStatusItem(hotkeyLabel string, onCapture func()) {
+func installStatusItem(hotkeyLabel string, onCapture func(), watchLabel string, onWatch func()) {
 	menuMu.Lock()
-	menuCaptureFn = onCapture
+	menuCaptureFn, menuWatchFn = onCapture, onWatch
 	menuMu.Unlock()
-	cs := C.CString(hotkeyLabel)
+	cs, cw := C.CString(hotkeyLabel), C.CString(watchLabel)
 	defer C.free(unsafe.Pointer(cs))
-	C.evidenceInstallStatusItem(cs)
+	defer C.free(unsafe.Pointer(cw))
+	C.evidenceInstallStatusItem(cs, cw)
+}
+
+func fireMenuWatch() {
+	menuMu.Lock()
+	fn := menuWatchFn
+	menuMu.Unlock()
+	if fn != nil {
+		fn()
+	}
 }
 
 func fireMenuCapture() {

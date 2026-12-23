@@ -110,3 +110,30 @@ func TestPrefsSurviveRestart(t *testing.T) {
 		t.Fatalf("yeni sunucu tercihleri görmedi: %s", b)
 	}
 }
+
+// İzleme modu: birden çok kare ve zaman çizgisi bir kez alınır; eski "image" alanı ilk kare.
+func TestPendingShots(t *testing.T) {
+	e := setup(t)
+	p := pngBytes(t)
+	x := &store.XRay{Timeline: []store.TimelineEvent{{T: 0, Kind: store.TLClick, Text: `Button "Merge"`, Shot: 1}}}
+	id := e.srv.AddPendingShots([][]byte{p, p}, x)
+	r, b := e.do(t, "POST", "/api/pending?id="+id, nil, "")
+	var out struct {
+		Image  string `json:"image"`
+		Images []struct {
+			Data string `json:"data"`
+			Mime string `json:"mime"`
+		} `json:"images"`
+		XRay *store.XRay `json:"xray"`
+	}
+	json.Unmarshal(b, &out)
+	if r.StatusCode != 200 || len(out.Images) != 2 || out.Images[1].Mime != "image/png" || out.Image != out.Images[0].Data {
+		t.Fatalf("%d %s", r.StatusCode, b)
+	}
+	if out.XRay == nil || len(out.XRay.Timeline) != 1 {
+		t.Fatalf("zaman çizgisi: %s", b)
+	}
+	if r, _ = e.do(t, "POST", "/api/pending?id="+id, nil, ""); r.StatusCode != 404 {
+		t.Fatalf("ikinci kez alınmamalı: %d", r.StatusCode)
+	}
+}

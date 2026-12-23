@@ -35,6 +35,15 @@ func runWindow(url, title string, hooks windowHooks) {
 		}
 	}
 
+	watch := func() {
+		if hooks.OnWatch != nil {
+			hooks.OnWatch(front)
+		}
+	}
+	watchLabel := ""
+	if hooks.WatchHotkey != nil && registerWatchHotkey(*hooks.WatchHotkey, watch) == nil {
+		watchLabel = hooks.WatchHotkey.Label
+	}
 	label := ""
 	if hooks.Hotkey != nil {
 		err := registerHotkey(*hooks.Hotkey, capture)
@@ -45,7 +54,7 @@ func runWindow(url, title string, hooks windowHooks) {
 			hooks.OnHotkeyResult(err)
 		}
 	}
-	installStatusItem(label, capture)
+	installStatusItem(label, capture, watchLabel, watch)
 	if hooks.OnReady != nil {
 		hooks.OnReady(dispatch, capture, front)
 	}

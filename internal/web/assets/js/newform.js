@@ -3,7 +3,7 @@
 import { $, api, el, parseContext, savePref, state, toast } from './core.js';
 import { openImageEditor } from './editor.js';
 import { refresh } from './refresh.js';
-import { setXRay } from './xray.js';
+import { renderPreview, setXRay } from './xray.js';
 import { pickXRay } from './xraydata.js';
 
 /* ---------- yeni bulgu ---------- */
@@ -40,13 +40,14 @@ export function clearShots() {
   renderShots();
 }
 
-export function addShot(blob) {
+// addShot: frame, izleme kaydındaki kare numarası (zaman çizgisi ona işaret eder); elle eklenende yok.
+export function addShot(blob, frame = 0) {
   if (!blob || !/^image\/(png|jpeg)$/.test(blob.type)) {
     toast('Yalnız PNG ve JPEG görseller eklenebilir', true);
     return;
   }
   if (state.shots.length >= 10) { toast('En çok 10 görsel', true); return; }
-  state.shots.push({ blob, url: URL.createObjectURL(blob) });
+  state.shots.push({ blob, url: URL.createObjectURL(blob), frame });
   renderShots();
 }
 
@@ -54,13 +55,13 @@ export function renderShots() {
   $('#thumbs').replaceChildren(...state.shots.map((s, i) => el('div', { class: 'thumb' },
     el('img', { src: s.url, alt: '' }),
     el('button', { type: 'button', title: 'Kaldır', onclick: () => {
-      URL.revokeObjectURL(s.url); state.shots.splice(i, 1); renderShots();
+      URL.revokeObjectURL(s.url); state.shots.splice(i, 1); renderShots(); renderPreview();
     } }, '✕'),
     el('button', { type: 'button', class: 'edit', title: 'Gizle / pikselleştir / işaretle', onclick: async () => {
       const res = await openImageEditor(s.blob);
       if (!res) return;
       URL.revokeObjectURL(s.url);
-      state.shots[i] = { blob: res.blob, url: URL.createObjectURL(res.blob) };
+      state.shots[i] = { blob: res.blob, url: URL.createObjectURL(res.blob), frame: s.frame };
       renderShots();
     } }, '✎'),
   )));
@@ -85,14 +86,20 @@ export async function grabBlob(path, btn) {
   }
 }
 
-// takePending: bekleyen yakalamayı (base64 görsel + x-ray) bir kez alır.
-export async function takePending(id) {
-  const p = await api('/api/pending?id=' + encodeURIComponent(id), { method: 'POST' });
-  if (!p.image) return { blob: null, xray: p.xray || null }; // adaptör görselsiz gönderebilir
-  const bin = atob(p.image);
+function toBlob(b64, mime) {
+  const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return { blob: new Blob([bytes], { type: p.mime }), xray: p.xray || null };
+  return new Blob([bytes], { type: mime });
+}
+
+// takePending: bekleyen yakalamayı (base64 görseller + x-ray) bir kez alır. blob: ilk görsel (yoksa null:
+// adaptör görselsiz gönderebilir); blobs: hepsi (izleme modunda kareler, zaman sırasıyla).
+export async function takePending(id) {
+  const p = await api('/api/pending?id=' + encodeURIComponent(id), { method: 'POST' });
+  const imgs = p.images || (p.image ? [{ data: p.image, mime: p.mime }] : []);
+  const blobs = imgs.map((i) => toBlob(i.data, i.mime));
+  return { blob: blobs[0] || null, blobs, xray: p.xray || null };
 }
 
 export async function grab(path, btn) {
@@ -115,7 +122,7 @@ export async function saveNew(ev) {
     if (Object.keys(ctx).length) fd.append('context', JSON.stringify(ctx));
   } catch (e) { err.textContent = e.message; err.hidden = false; return; }
   state.shots.forEach((s, i) => fd.append('images', s.blob, `shot-${i + 1}.${s.blob.type === 'image/png' ? 'png' : 'jpg'}`));
-  const xr = pickXRay(state.xray, state.xrayPick);
+  const xr = pickXRay(state.xray, state.xrayPick, state.shots.map((s) => s.frame || 0));
   if (xr) fd.append('xray', JSON.stringify(xr));
   const btn = $('#btn-save');
   btn.disabled = true;

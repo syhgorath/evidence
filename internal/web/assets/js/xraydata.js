@@ -15,7 +15,9 @@ export function describeElem(e) {
 }
 
 // pickXRay: kullanıcının önizlemede seçtiği parçalar. meta: uygulama/pencere/adres/bölge; hepsi kapalıysa null.
-export function pickXRay(x, { meta = true, elements = true, text = true } = {}) {
+// frames: formdaki görsellerin yakalamadaki numaraları (izleme kareleri; elle eklenen 0); zaman çizgisinin görsel
+// numaraları bunlara göre yeniden sıralanır.
+export function pickXRay(x, { meta = true, elements = true, text = true, timeline = true } = {}, frames = null) {
   if (!x) return null;
   const out = { source: x.source };
   if (meta) {
@@ -24,7 +26,32 @@ export function pickXRay(x, { meta = true, elements = true, text = true } = {}) 
   if (elements && x.elements && x.elements.length) out.elements = x.elements;
   if (text && x.text && x.text.length) out.text = x.text;
   if (x.extra && x.extra.length && meta) out.extra = x.extra;
+  if (timeline && x.timeline && x.timeline.length) out.timeline = frames ? remapTimeline(x.timeline, frames) : x.timeline;
   return Object.keys(out).length > 1 ? out : null;
+}
+
+// remapTimeline: görsel çıkarılınca/yer değişince olayların görsel numaraları (kaldırılan görsele işaret eden: 0).
+export function remapTimeline(timeline, frames) {
+  return timeline.map((e) => {
+    const pos = e.shot ? frames.indexOf(e.shot) : -1;
+    const out = { ...e };
+    if (pos >= 0) out.shot = pos + 1; else delete out.shot;
+    return out;
+  });
+}
+
+export const TL_KINDS = { click: 'TIK', ui: 'ARAYÜZ', text: 'YAZI', frame: 'KARE', note: 'NOT' };
+
+// tlTime: kaydın başından saniye, Go TimelineEvent.Line ile aynı biçim (+2.10).
+export const tlTime = (ms) => `+${Math.floor(ms / 1000)}.${String(Math.floor((ms % 1000) / 10)).padStart(2, '0')}`;
+
+// suggestTitle: izleme kaydından başlık önerisi: son yeni çıkan yazı, yoksa son yeni öğe.
+export function suggestTitle(timeline) {
+  const rev = [...(timeline || [])].reverse();
+  const text = rev.find((e) => e.kind === 'text' && e.text.startsWith('+ '));
+  if (text) return text.text.slice(2).replace(/^"|"$/g, '').slice(0, 120);
+  const ui = rev.find((e) => e.kind === 'ui' && e.text.startsWith('yeni öğe: '));
+  return ui ? ui.text.slice('yeni öğe: '.length).slice(0, 120) : '';
 }
 
 // metaLines: uygulama, pencere, adres, belge satırları.

@@ -110,3 +110,9 @@ test('şablon metinlerin örnek çıktıları çevrilir', () => {
   }
   assert.equal(translate('#3 → Doğrulandı', EN), '#3 → Verified');
 });
+
+test('izleme metinleri', () => {
+  assert.equal(translate('Zaman çizgisi (7)', EN), 'Timeline (7)');
+  assert.equal(translate('X-ray: Safari · 7 olay · 4 öğe', EN), 'X-ray: Safari · 7 events · 4 elements');
+  assert.equal(translate('ARAYÜZ', EN), 'UI');
+});

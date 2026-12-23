@@ -34,6 +34,7 @@ cmd/evidence  ──▶ her şey (giriş noktası; pencere, menü, kısayol bura
 internal/web  ──▶ store, capture, export
 internal/mcp  ──▶ store
 internal/export ──▶ store
+internal/watch  ──▶ store   (izleme modunun saf kayıt mantığı)
 internal/store, internal/capture, internal/clientcfg, evidence (kök)  ──▶ iç paket yok
 ```
 

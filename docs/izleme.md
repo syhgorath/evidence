@@ -1,0 +1,100 @@
+# İzleme modu (MR) — tasarım taslağı
+
+Durum: **aşama 1 uygulandı** (2026-12-23; açık sorular önerilerle kapandı: ⌃⌥R, 10 kare, tek izleme).
+Kod: `internal/watch` (saf kayıt mantığı), `cmd/evidence/watch_flow.go` (döngü), `watch_darwin.go` (çerçeve, panel,
+tıklama), `overlay_darwin.go` (öğe seçimi). Aşama 2 bekliyor.
+
+## Neden
+
+Ekran görüntüsü ve x-ray tek bir anı gösterir ("röntgen"). Hataların çoğu ise bir süreçtir: düğmeye basılır,
+düğme kilitlenir, arka planda iş başlar, bir süre sonra hata çıkar, arayüz bir kart gösterir. Bunu yapay zekâya
+sözle anlatmak zordur. İzleme modu bu süreci kaydeder ("MR"): değişiklik anlarının görüntüleri ve bir zaman çizgisi.
+
+## Kararlar (2026-12-23, kullanıcıyla)
+
+| Konu | Karar |
+|---|---|
+| Yakalayıcılar | İki tane: **standart** (bugünkü, ⌃⌥E) ve **izleme** (ayrı kısayol/düğme). |
+| Ne izlenir | Ekranda seçilen bir **öğe** ya da bir **bölge**. Seçim silik bir çerçeve olarak ekranda kalır. |
+| Çerçeve neye bağlı | Öğe seçildiyse **o öğeye** (pencere taşınırsa çerçeve de taşınır). Bölge seçildiyse ekrandaki **yerinde sabit**. Kullanıcı başka ekranlara geçse de çerçeve oraya bakmaya devam eder, kullanıcının peşinden dolaşmaz. |
+| Ne zaman başlar | **İşlem başlayınca:** çerçeve kurulur ve "hazır" bekler; kayıt, çerçevenin içindeki ilk tıklamayla başlar. |
+| Ne zaman biter | Çerçevenin hemen kenarındaki küçük **Durdur** düğmesiyle. |
+| Sonuç | Hemen bir **özet** açılır: kareler ve zaman çizgisi satırları ✕ ile çıkarılabilir, açıklama eklenir. Kaydedince projenin bulgularına eklenir; o projenin AI ajanı MCP ile ele alır. |
+
+## Aşamalar
+
+1. **Dışarıdan izleme (bu taslak).** Her uygulamada çalışır, uygulamaya hiçbir şey eklenmez. Görüntü, erişilebilirlik
+   (öğelerin durumu) ve OCR ile **arayüz** zincirini görür: tıklandı → düğme kilitlendi → yazı değişti → hata kartı çıktı.
+2. **İçeriden kayıt (sonra, önce GitArc).** Dışarıdan görülemeyen **arka uç** (istekler, `git`/`gh` komutları, günlük
+   satırları, kod konumu) için. İzleme başlarken Evidence uygulamaya "kaydet", Durdur'da "ver" der; uygulama yalnız
+   o aralıkta kayıt tutar, öncesinde hiçbir şey yapmaz. Paket mi protokol mü sorusu, aşama 1'de Evidence'ın neye
+   ihtiyaç duyduğu netleşince yanıtlanacak.
+
+## Aşama 1 akışı
+
+```
+İzle kısayolu (öneri ⌃⌥R) ya da menü çubuğu › "İzle…"
+  → seçici: fare bir öğenin üstündeyken öğe vurgulanır (tıkla = öğe), sürükle = bölge, Esc = vazgeç
+  → silik çerçeve + kenarında küçük panel:  ● Hazır — işlemi başlatın   [Durdur]
+  → çerçeve içinde ilk tıklama:              ● Kaydediliyor 0:07         [Durdur]
+  → Durdur → özet penceresi → Kaydet → bulgu
+```
+
+## Ne kaydedilir
+
+Kayıt boyunca yaklaşık saniyede 4 kez (250 ms) örnek alınır; **yalnız değişiklikler** saklanır.
+
+| Kaynak | Olay | Örnek |
+|---|---|---|
+| Fare (çerçeve içi) | tıklama | `TIK  "Merge" düğmesi` |
+| Erişilebilirlik (öğe ve alt öğeleri) | etkin/devre dışı, yazı/değer, yeni/kaybolan öğe, odak | `ARAYÜZ  "Merge" devre dışı oldu` · `ARAYÜZ  yeni öğe: "Kuyruk koşusu durdu"` |
+| Görüntü | görünür değişiklik → **kare** | `KARE 3` (küçültülmüş farkla eşik; titreşim/imleç yanıp sönmesi sayılmaz) |
+| OCR (yalnız karelerde) | yeni çıkan / kaybolan yazı | `YAZI  + "Kuyruk koşusu durdu (blocked)"` |
+
+Zaman çizgisi örneği (AI'a giden biçim):
+
+```
++0.00  TIK     "Merge" (AXButton, PR #380 kartı)                 [kare 1]
++0.02  ARAYÜZ  "Merge" devre dışı · yazı "Kuyrukta…"             [kare 2]
++2.10  YAZI    + "Kuyruk koşusu durdu (blocked)"                  [kare 3]
++2.11  ARAYÜZ  yeni öğe: AXGroup "KRİTİK · İŞLEM HATASI"
++2.15  ARAYÜZ  "Merge" etkin
+```
+
+Gizlilik: bugünkü x-ray kuralları aynen geçerli (güvenli alan değerleri alınmaz, yazılar maskelenir). Kayıt yalnız
+bellekte tutulur; özet penceresinde kaydedilmezse hiçbir şey diske yazılmaz.
+
+## Özet penceresi
+
+- **Film şeridi:** kareler küçük resim olarak; her birinde ✕ (çıkar) ve ✎ (bugünkü görsel düzenleyici: gizle, işaretle).
+  Varsayılan seçim: ilk kare, son kare ve olay olan kareler; en çok 10 (bugünkü bulgu sınırı).
+- **Zaman çizgisi:** satırlar; her birinde ✕. Satıra tıklayınca ilgili kare büyür.
+- **Başlık** (son hata yazısından öneri), **açıklama**, **proje** (bugünkü hızlı kayıttaki gibi), öncelik/etiket.
+- **Kaydet** → bulgu; **Vazgeç** → hiçbir şey kalmaz.
+
+## Bulgu ve MCP
+
+- Görseller: seçilen kareler (`shot-N.png`), zaman çizgisindeki `[kare N]` bunlara işaret eder.
+- X-ray'e yeni bölüm: `timeline` (olaylar: göreli zaman, tür, metin, kare). Sınırlar ve maskeleme `SanitizeXRay`'de.
+- `evidence_get` özetinde zaman çizgisi metin olarak (yukarıdaki biçim) ve kareler görsel olarak gider.
+- Bulgu "izleme" kaynağıyla işaretlenir (listede küçük bir ⏺ rozeti).
+
+## Teknik notlar (macOS)
+
+- **Çerçeve:** kenarlıksız, saydam, tıklamaları geçiren (`ignoresMouseEvents`) üst düzey pencere; Durdur paneli ayrı,
+  tıklanabilir küçük bir pencere. İkisi de x-ray'de ve karelerde görünmez (görüntü alınırken dışarıda bırakılır).
+- **Öğe modunda görüntü pencereden alınır** (pencere kimliğiyle): üstüne başka pencere gelse ya da kullanıcı başka
+  masaüstüne geçse de izlenen pencerenin içi kaydedilir. Pencere küçültülürse kayıt "pencere gizli" olayı yazar.
+  **Bölge modunda** ekranın o dikdörtgeni o an ne gösteriyorsa o kaydedilir.
+- **Tıklama algılama:** küresel fare izleme; Erişilebilirlik izni gerekir (x-ray zaten istiyor). İzin yoksa kayıt
+  ilk görünür değişiklikle başlar.
+- **Erişilebilirlik:** öğe alt ağacının (en çok ~60 öğe) durumu her örnekte okunur ve bir öncekiyle karşılaştırılır.
+- **Güvenlik sınırları:** en çok 5 dakika (sonra kendiliğinden durur ve özeti açar), en çok 60 kare bellekte.
+- **Test:** fark algılama, olay üretimi (öğe ağacı karşılaştırması), zaman çizgisi metni ve kare seçimi saf Go/JS
+  modülleri olarak birim testli; çerçeve/panel/izin akışı elle denenir.
+
+## Açık sorular
+
+1. İzleme kısayolu: ⌃⌥R uygun mu?
+2. 10 kare sınırı izleme bulguları için yetiyor mu, yoksa izleme bulgularında 20'ye mi çıkalım?
+3. Aynı anda tek izleme mi (öneri: evet), yoksa birden çok çerçeve mi?

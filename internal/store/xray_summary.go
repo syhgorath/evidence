@@ -50,6 +50,12 @@ func (x *XRay) Summary() string {
 			b.WriteString("  " + l + "\n")
 		}
 	}
+	if len(x.Timeline) > 0 {
+		b.WriteString("Zaman çizgisi (izleme; kaydın başından saniye):\n")
+		for _, e := range x.Timeline {
+			b.WriteString("  " + e.Line() + "\n")
+		}
+	}
 	return strings.TrimRight(b.String(), "\n")
 }
 
@@ -66,6 +72,9 @@ func (e XRayElem) Describe() string {
 	}
 	if e.Value != "" {
 		parts = append(parts, fmt.Sprintf("değer=%q", e.Value))
+	}
+	if e.Disabled {
+		parts = append(parts, "[devre dışı]")
 	}
 	if e.Identifier != "" {
 		parts = append(parts, "id="+e.Identifier)

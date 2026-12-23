@@ -93,6 +93,18 @@ kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--line); border-
 .xr-elems { list-style: none; margin: 6px 0; padding: 0; max-height: 220px; overflow: auto; }
 .xr-elems li { padding: 2px 0; font-size: 12px; }
 .xr-elems code, .xr-text { font-family: ui-monospace, monospace; font-size: 11.5px; }
+.xr-timeline { list-style: none; margin: 6px 0; padding: 0; max-height: 260px; overflow: auto; font-size: 12px; }
+.xr-timeline li { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; border-top: 1px solid var(--line); }
+.xr-timeline li:first-child { border-top: 0; }
+.tl-t { font-family: ui-monospace, monospace; color: var(--muted); min-width: 42px; }
+.tl-k { font-size: 10px; font-weight: 600; min-width: 50px; color: var(--muted); }
+.tl-click { color: var(--accent); }
+.tl-ui { color: var(--prog); }
+.tl-text { color: var(--ver); }
+.tl-note { color: var(--err); }
+.tl-x { flex: 1; overflow-wrap: anywhere; }
+.tl-shot { color: var(--muted); white-space: nowrap; }
+.tl-rm { font-size: 11px; padding: 0 4px; }
 .xr-text { background: var(--side); border-radius: 6px; padding: 8px; max-height: 200px; overflow: auto; white-space: pre-wrap; margin: 6px 0; }
 .xr-card summary { cursor: pointer; display: flex; align-items: baseline; gap: 6px; }
 .xr-card summary h3 { display: inline; margin: 0; }

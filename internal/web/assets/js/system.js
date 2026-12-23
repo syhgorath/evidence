@@ -3,6 +3,7 @@
 import { $, api, el, state, toast } from './core.js';
 import { addShot, openNew, takePending } from './newform.js';
 import { setXRay } from './xray.js';
+import { suggestTitle } from './xraydata.js';
 
 /* ---------- kısayol, sürüm, izin ---------- */
 
@@ -41,11 +42,14 @@ window.evidenceNeedPermission = async () => {
 // opts: { app: ön plandaki uygulama, returnAfter: pencere gizliydi → kayıttan sonra yeniden gizlen }
 window.evidenceQuickCapture = async (id, opts = {}) => {
   try {
-    const { blob, xray } = await takePending(id);
+    const { blobs, xray } = await takePending(id);
     if (!$('#dlg-new').open) openNew({ quick: true, ...opts });
-    if (blob) addShot(blob);
+    // izleme: kareler numaralarıyla (zaman çizgisi onlara işaret eder); tek yakalama: tek görsel
+    blobs.forEach((b, i) => addShot(b, opts.watch ? i + 1 : 0));
     setXRay(xray);
-    $('#form-new').title.focus();
+    const title = $('#form-new').title;
+    if (opts.watch && !title.value) title.value = suggestTitle(xray && xray.timeline);
+    title.focus();
   } catch (e) { toast(e.message, true); }
 };
 window.evidenceToast = (msg, bad) => toast(msg, bad);

@@ -71,9 +71,17 @@ func (s *Server) takePending(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, store.ErrNotFound)
 		return
 	}
-	out := map[string]any{"xray": pc.xray}
-	if len(pc.data) > 0 {
-		out["image"], out["mime"] = base64.StdEncoding.EncodeToString(pc.data), http.DetectContentType(pc.data)
+	type img struct {
+		Data string `json:"data"`
+		Mime string `json:"mime"`
+	}
+	imgs := []img{}
+	for _, b := range pc.shots {
+		imgs = append(imgs, img{base64.StdEncoding.EncodeToString(b), http.DetectContentType(b)})
+	}
+	out := map[string]any{"xray": pc.xray, "images": imgs}
+	if len(imgs) > 0 { // eski biçim: ilk görsel (tek görselli yakalama)
+		out["image"], out["mime"] = imgs[0].Data, imgs[0].Mime
 	}
 	writeJSON(w, http.StatusOK, out)
 }

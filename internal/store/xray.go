@@ -13,15 +13,16 @@ import (
 
 // XRay: bir yakalamanın x-ray'i. Tüm alanlar isteğe bağlıdır.
 type XRay struct {
-	Source   string      `json:"source,omitempty"` // "macos" (dışarıdan) | adaptör adı
-	App      *XRayApp    `json:"app,omitempty"`
-	Window   string      `json:"window,omitempty"`   // pencere başlığı
-	URL      string      `json:"url,omitempty"`      // web içeriğiyse sayfa adresi
-	Document string      `json:"document,omitempty"` // açık belge (dosya yolu ya da adres)
-	Region   *XRayRect   `json:"region,omitempty"`   // seçilen bölge (ekran noktası)
-	Elements []XRayElem  `json:"elements,omitempty"` // bölgedeki arayüz öğeleri
-	Text     []string    `json:"text,omitempty"`     // OCR satırları
-	Extra    []XRayExtra `json:"extra,omitempty"`    // adaptörün eklediği bölümler (konsol, ağ, durum…)
+	Source   string          `json:"source,omitempty"` // "macos" (dışarıdan) | adaptör adı
+	App      *XRayApp        `json:"app,omitempty"`
+	Window   string          `json:"window,omitempty"`   // pencere başlığı
+	URL      string          `json:"url,omitempty"`      // web içeriğiyse sayfa adresi
+	Document string          `json:"document,omitempty"` // açık belge (dosya yolu ya da adres)
+	Region   *XRayRect       `json:"region,omitempty"`   // seçilen bölge (ekran noktası)
+	Elements []XRayElem      `json:"elements,omitempty"` // bölgedeki arayüz öğeleri
+	Text     []string        `json:"text,omitempty"`     // OCR satırları
+	Extra    []XRayExtra     `json:"extra,omitempty"`    // adaptörün eklediği bölümler (konsol, ağ, durum…)
+	Timeline []TimelineEvent `json:"timeline,omitempty"` // izleme modu: kayıt boyunca olaylar (timeline.go)
 }
 
 // XRayApp: yakalanan uygulama.
@@ -51,6 +52,7 @@ type XRayElem struct {
 	DOMClasses []string  `json:"dom_classes,omitempty"`
 	Path       string    `json:"path,omitempty"` // üst öğeler: "AXWindow › AXGroup › AXButton"
 	Frame      *XRayRect `json:"frame,omitempty"`
+	Disabled   bool      `json:"disabled,omitempty"` // AXEnabled=false (ör. işlem sürerken kilitlenen düğme)
 }
 
 // XRayExtra: adaptörün serbest bölümü (başlık + satırlar).
@@ -137,6 +139,11 @@ func SanitizeXRay(x *XRay) (*XRay, error) {
 		}
 		out.Extra = append(out.Extra, XRayExtra{Title: xrayField(ex.Title), Lines: cleanLines(ex.Lines)})
 	}
+	tl, err := cleanTimeline(x.Timeline)
+	if err != nil {
+		return nil, err
+	}
+	out.Timeline = tl
 	if out.empty() {
 		return nil, nil
 	}
@@ -147,6 +154,7 @@ func cleanElem(e XRayElem) XRayElem {
 	c := XRayElem{
 		Role: xrayField(e.Role), Subrole: xrayField(e.Subrole), Title: xrayField(e.Title), Label: xrayField(e.Label),
 		Identifier: xrayField(e.Identifier), DOMID: xrayField(e.DOMID), Path: xrayField(e.Path), Frame: cleanRect(e.Frame),
+		Disabled: e.Disabled,
 	}
 	if e.Subrole != "AXSecureTextField" && e.Role != "AXSecureTextField" {
 		c.Value = xrayField(e.Value) // parola alanının değeri hiç saklanmaz
@@ -182,5 +190,5 @@ func cleanRect(r *XRayRect) *XRayRect {
 
 func (x *XRay) empty() bool {
 	return x.App == nil && x.Window == "" && x.URL == "" && x.Document == "" && x.Region == nil &&
-		len(x.Elements) == 0 && len(x.Text) == 0 && len(x.Extra) == 0
+		len(x.Elements) == 0 && len(x.Text) == 0 && len(x.Extra) == 0 && len(x.Timeline) == 0
 }

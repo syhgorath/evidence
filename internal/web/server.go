@@ -70,21 +70,30 @@ func (s *Server) SetHotkey(label, errMsg string) {
 
 const maxPending = 5
 
-// pendingCapture: yakalanan görsel ve (varsa) x-ray'i.
+// pendingCapture: yakalanan görseller (izleme modunda birden çok kare) ve (varsa) x-ray'i.
 type pendingCapture struct {
-	data []byte
-	xray *store.XRay
+	shots [][]byte
+	xray  *store.XRay
 }
 
 // AddPending: görseli (ve x-ray'i) bekletir, arayüzün bir kez alabileceği kimliği döner. En eski taşan silinir.
 func (s *Server) AddPending(data []byte, xray *store.XRay) string {
+	var shots [][]byte
+	if len(data) > 0 {
+		shots = [][]byte{data}
+	}
+	return s.AddPendingShots(shots, xray)
+}
+
+// AddPendingShots: izleme modu: kareler (zaman sırasıyla; zaman çizgisindeki görsel numaraları bunlara) ve x-ray.
+func (s *Server) AddPendingShots(shots [][]byte, xray *store.XRay) string {
 	id := randHex(8)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.pending == nil {
 		s.pending = map[string]pendingCapture{}
 	}
-	s.pending[id] = pendingCapture{data, xray}
+	s.pending[id] = pendingCapture{shots, xray}
 	s.pendingKeys = append(s.pendingKeys, id)
 	for len(s.pendingKeys) > maxPending {
 		delete(s.pending, s.pendingKeys[0])

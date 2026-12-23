@@ -5,9 +5,14 @@ package main
 import "C"
 
 //export evidenceHotkeyFired
-func evidenceHotkeyFired() {
+func evidenceHotkeyFired(slot C.int) {
 	// Ana döngüyü bekletmemek için iş ayrı goroutine'de (bölge seçimi saniyeler sürer).
-	go fireHotkey()
+	go fireHotkey(int(slot))
+}
+
+//export evidenceMenuWatch
+func evidenceMenuWatch() {
+	go fireMenuWatch()
 }
 
 //export evidenceMenuCapture
@@ -19,3 +24,9 @@ func evidenceMenuCapture() {
 func evidenceSelectionDone(ok C.int, x, y, w, h C.double) {
 	go selectionDone(ok == 1, float64(x), float64(y), float64(w), float64(h))
 }
+
+//export evidenceWatchStopPressed
+func evidenceWatchStopPressed() { watchStopPressed() }
+
+//export evidenceWatchClicked
+func evidenceWatchClicked(x, y C.double) { watchClicked(float64(x), float64(y)) }

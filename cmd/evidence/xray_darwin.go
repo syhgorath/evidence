@@ -72,6 +72,11 @@ static NSDictionary *evidenceAXElem(AXUIElementRef el, NSString **url) {
 		NSString *v = evidenceAXString(el, (CFStringRef)keys[k]);
 		if (v) d[k] = v;
 	}
+	CFTypeRef en = NULL;
+	if (AXUIElementCopyAttributeValue(el, kAXEnabledAttribute, &en) == kAXErrorSuccess && en != NULL) {
+		if (CFGetTypeID(en) == CFBooleanGetTypeID() && !CFBooleanGetValue(en)) d[@"disabled"] = @YES;
+		CFRelease(en);
+	}
 	NSArray *cls = evidenceAXStrings(el, CFSTR("AXDOMClassList"));
 	if (cls) d[@"dom_classes"] = cls;
 	NSDictionary *f = evidenceAXFrame(el);
@@ -122,7 +127,8 @@ static pid_t evidenceWindowInfo(CGPoint q, NSString **title) {
 }
 
 // evidenceXRayJSON: bölgenin x-ray'i JSON olarak (store.XRay alan adlarıyla). Dönen bellek free edilmeli.
-static char *evidenceXRayJSON(double x, double y, double w, double h) {
+// onlyPid > 0: öğeler yalnız o uygulamadan okunur (üstteki pencereler, ör. izleme çerçevesi, araya girmez).
+static char *evidenceXRayJSON(double x, double y, double w, double h, int onlyPid) {
 	@autoreleasepool {
 		NSMutableDictionary *out = [NSMutableDictionary dictionary];
 		out[@"source"] = @"macos";
@@ -130,9 +136,10 @@ static char *evidenceXRayJSON(double x, double y, double w, double h) {
 		CGPoint center = CGPointMake(x + w / 2, y + h / 2);
 		NSString *title = nil;
 		pid_t pid = evidenceWindowInfo(center, &title);
+		if (onlyPid > 0) pid = onlyPid;
 		if (title) out[@"window"] = title;
 		if (AXIsProcessTrusted()) {
-			AXUIElementRef sys = AXUIElementCreateSystemWide();
+			AXUIElementRef sys = onlyPid > 0 ? AXUIElementCreateApplication(onlyPid) : AXUIElementCreateSystemWide();
 			AXUIElementSetMessagingTimeout(sys, 1.0);
 			NSMutableArray *elems = [NSMutableArray array];
 			NSMutableSet *seen = [NSMutableSet set];
@@ -187,8 +194,11 @@ func accessibilityPermission(prompt bool) string {
 }
 
 // xrayRegion: bölgenin x-ray'i (temizlenmemiş; çağıran store.SanitizeXRay'den geçirir). Arka planda çağrılabilir.
-func xrayRegion(r store.XRayRect) *store.XRay {
-	cs := C.evidenceXRayJSON(C.double(r.X), C.double(r.Y), C.double(r.W), C.double(r.H))
+func xrayRegion(r store.XRayRect) *store.XRay { return xrayRegionOf(r, 0) }
+
+// xrayRegionOf: yalnız pid uygulamasının öğeleriyle (0: en üstteki ne ise).
+func xrayRegionOf(r store.XRayRect, pid int) *store.XRay {
+	cs := C.evidenceXRayJSON(C.double(r.X), C.double(r.Y), C.double(r.W), C.double(r.H), C.int(pid))
 	if cs == nil {
 		return nil
 	}

@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"evidence/internal/store"
+	"evidence/internal/web"
 )
 
 // Varsayılan derleme (CGO'suz): gömülü pencere, menü çubuğu simgesi ve global kısayol yok;
@@ -35,3 +36,5 @@ func xrayRegion(r store.XRayRect) *store.XRay    { return nil }
 func accessibilityPermission(prompt bool) string { return "unknown" }
 
 var errSelectionCancelled = errors.New("seçim iptal edildi")
+
+func watchFlow(srv *web.Server, front func(js string), dispatch func(func())) {}

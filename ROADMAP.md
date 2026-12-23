@@ -56,6 +56,16 @@ Bitti: yeni bir repoda `evidence link` → yeni Claude oturumu → "bulgulara ba
 - [x] Maskeleme, kaydetmeden önce önizleme ve parça seçimi; MCP/Markdown özeti.
 - Kalan: görsel dosyası için renk/boyut bilgisi; Chrome'da DOM kimliklerinin gerçek ortamda denenmesi.
 
+## 3.6 İzleme modu ("MR", tasarım: [docs/izleme.md](docs/izleme.md))
+
+- [x] Aşama 1, dışarıdan izleme: ⌃⌥R / menü "İzle…" → öğe ya da bölge → silik çerçeve; çerçeve içindeki ilk
+  tıklamayla kayıt, kenardaki Durdur; değişiklik kareleri, öğe durumu (devre dışı/yazı/yeni öğe), OCR farkı →
+  zaman çizgisi; özet formunda kare ve satır çıkarma; MCP/Markdown özeti.
+- [ ] Aşama 2, içeriden kayıt (önce GitArc): izleme başlarken uygulamaya "kaydet", Durdur'da "ver"; arka uç olayları
+  (istekler, `git`/`gh` komutları, günlük satırları, kod konumu) aynı zaman çizgisine. Paket mi protokol mü burada
+  karara bağlanır.
+- [ ] İzleme kısayolunu ayarlardan değiştirme.
+
 ## 4. Adaptörler (uygulamanın içinden kayıt + otomatik bağlam)
 
 Amaç: Jam/Shake benzeri — kayıt uygulamanın içinden açılır, AI'ın işine yarayan bağlam kendiliğinden eklenir.

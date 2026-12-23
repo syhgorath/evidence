@@ -25,6 +25,8 @@ type windowHooks struct {
 	Hotkey         *hotkeySpec
 	OnCapture      func(front func(js string)) // kısayol ya da menü "Bulgu yakala"; goroutine'de çağrılır
 	OnHotkeyResult func(err error)             // kısayol kayıt sonucu (nil: başarılı)
+	WatchHotkey    *hotkeySpec                 // izleme kısayolu (⌃⌥R)
+	OnWatch        func(front func(js string)) // kısayol ya da menü "İzle…"; goroutine'de çağrılır
 	// OnReady: pencere kuruldu; dispatch ana iş parçacığında çalıştırır, capture kısayolun çağırdığı işlevdir
 	// (ayarlarda kısayol değişince yeniden kaydetmek için), front uygulamayı öne getirip arayüzde js çalıştırır.
 	OnReady func(dispatch func(func()), capture func(), front func(js string))
@@ -75,7 +77,13 @@ func runUI(browser, noOpen bool, out io.Writer) error {
 func windowSetup(srv *web.Server, st *store.Store) windowHooks {
 	var dispatch func(func()) // OnReady'de (Run'dan önce, ilk kısayoldan önce) atanır
 	hk := &hotkeyState{}
-	hooks := windowHooks{OnCapture: func(front func(string)) { quickCapture(srv, front, dispatch) }}
+	hooks := windowHooks{
+		OnCapture: func(front func(string)) { quickCapture(srv, front, dispatch) },
+		OnWatch:   func(front func(string)) { watchFlow(srv, front, dispatch) },
+	}
+	if ws, err := parseHotkey(defaultWatchHotkey); err == nil {
+		hooks.WatchHotkey = &ws
+	}
 	setting := hotkeySetting(st.Root)
 	spec, err := parseHotkey(setting)
 	switch {
@@ -209,6 +217,11 @@ func quickCapture(srv *web.Server, front func(js string), dispatch func(func()))
 		return
 	}
 	id := srv.AddPending(data, xr)
-	opts, _ := json.Marshal(map[string]any{"app": app, "returnAfter": !visible})
-	front("window.evidenceQuickCapture && evidenceQuickCapture(" + jsString(id) + ", " + string(opts) + ")")
+	front(quickCaptureJS(id, map[string]any{"app": app, "returnAfter": !visible}))
+}
+
+// quickCaptureJS: arayüzde bekleyen yakalamayla yeni bulgu formunu açan çağrı.
+func quickCaptureJS(id string, opts map[string]any) string {
+	b, _ := json.Marshal(opts)
+	return "window.evidenceQuickCapture && evidenceQuickCapture(" + jsString(id) + ", " + string(b) + ")"
 }

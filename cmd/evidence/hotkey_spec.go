@@ -14,6 +14,9 @@ import (
 
 const defaultHotkey = "ctrl+alt+e"
 
+// defaultWatchHotkey: izleme modu (docs/izleme.md); şimdilik ayarlardan değişmez.
+const defaultWatchHotkey = "ctrl+alt+r"
+
 // Carbon değiştirici maskeleri (Events.h).
 const (
 	carbonCmd     = 0x0100

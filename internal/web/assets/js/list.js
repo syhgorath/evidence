@@ -44,6 +44,7 @@ export function renderList() {
         pill(f.status),
         f.source === 'ai' ? el('span', { class: 'ai' }, 'AI') : null,
         f.images && f.images.length ? el('span', {}, '🖼 ' + f.images.length) : null,
+        f.xray && f.xray.timeline && f.xray.timeline.length ? el('span', { title: 'İzleme kaydı (zaman çizgisi)' }, '⏺') : null,
         el('span', {}, ago(f.updated_at)),
         ...tagChips(f.tags, searchTag),
       ),

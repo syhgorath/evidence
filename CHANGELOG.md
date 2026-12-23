@@ -6,6 +6,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 ## [Unreleased]
 
 ### Eklendi
+- **İzleme modu ("MR"):** ⌃⌥R ya da menü çubuğu › İzle…: ekranda bir öğe (fare üstündeyken vurgulanır, tıkla) ya da bölge (sürükle) seçilir; silik bir çerçeve oraya bakmaya devam eder (öğe/pencere taşınırsa çerçeve de taşınır; üstüne başka pencere gelse de izlenen pencerenin içi kaydedilir). Çerçevenin içindeki ilk tıklamayla kayıt başlar, kenardaki **Durdur** ile biter. Kayıt: değişiklik kareleri, düğmelerin devre dışı/etkin olması, yazı değişiklikleri, yeni/kaybolan öğeler ve yeni çıkan yazılar (OCR) bir zaman çizgisinde. Özet hemen açılır: kareler ve satırlar ✕ ile çıkarılır, başlık son hata yazısından önerilir; kaydedince bulgu olur ve zaman çizgisi MCP'de AI'a gider. En çok 5 dakika ve 10 kare; kaydedilmezse diske hiçbir şey yazılmaz. Tasarım: `docs/izleme.md`.
 - **İngilizce arayüz:** Ayarlar › Dil / Language (Türkçe / English). Tercih depodaki `config.json`'da tutulur, her açılışta korunur. Kullanıcının yazdıkları (başlık, açıklama, notlar, bağlam, x-ray) çevrilmez; Evidence'ın geçmişe yazdığı notlar ("oluşturuldu", "düzenlendi: …") çevrilir. Menü çubuğu, bölge seçici ve komut satırı şimdilik Türkçe.
 - **Proje ayarları** (araç çubuğunda proje adının yanındaki ⚙): yeniden adlandırma (bulgular, çöpteki bulgular ve bağlı klasördeki `.evidence.json` yeni ada geçer; dolu ada birleştirme yapılmaz), proje klasörü (AI'a bağlama komutu kopyalanabilir) ve disk özeti (bulgu, görsel, boyut, çöp). `evidence link` bağladığı klasörü kendisi kaydeder.
 - **Adaptör alımı** (`POST /api/ingest`, `docs/adapters.md`): başka bir uygulama (ör. KeyLab) içeriden bağlamını (konsol hataları, başarısız istekler, ekran, sürüm) gönderir; Evidence bölge seçiciyi açar, dışarıdan x-ray ile birleştirir ve formu proje/başlık/bağlam dolu açar. Oturum çerezi değil ayrı anahtar; adres ve anahtar Evidence açıkken `api.json`'da (0600). `direct: true` doğrudan kaydeder.
@@ -42,6 +43,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - CSS renkleri tasarım jetonlarına taşındı.
 
 ### Düzeltildi
+- X-ray önizlemesinde, öğe ya da yazı yokken "nullnull" metni görünüyordu.
 - `build-app.sh --install`, uygulama kapalıyken "Evidence kapanmadı" diye duruyordu: bir AI oturumunun çalıştırdığı `Evidence mcp` sürecini açık uygulama sanıyordu. Artık yalnız pencereli uygulama sayılır; eski sürümle süren AI bağlantıları ayrıca bildirilir (`/mcp` ile yeniden bağlanın).
 - Seçili proje, süzgeç, kaynak ("Sen/AI"), "Görselli" ve hızlı kaydın önerdiği son proje her açılışta sıfırlanıyordu (pencerenin portu her açılışta değişiyor, tarayıcı belleği porta bağlı). Artık depodaki `config.json`'da tutuluyor.
 - `evidence link`, git'in yok saymadığı (commit'e girebilecek) yapılandırma dosyası için de uyarır; önceden yalnız takip edilen dosyalar için uyarıyordu (ör. yeni oluşturulan `.claude/settings.local.json`).

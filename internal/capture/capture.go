@@ -107,3 +107,24 @@ func Rect(x, y, w, h int) ([]byte, error) {
 	}
 	return os.ReadFile(p)
 }
+
+// Window: pencerenin kendi görüntüsü (kimliğiyle, gölgesiz). Üstüne başka pencere gelse de pencerenin içi alınır;
+// izleme modu öğe/pencere izlerken bunu kullanır.
+func Window(id uint32) ([]byte, error) {
+	if runtime.GOOS != "darwin" {
+		return nil, errors.New("ekran görüntüsü yalnız macOS'ta")
+	}
+	p, done, err := tempPNG()
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	if outb, err := exec.Command("screencapture", "-x", "-o", "-t", "png", fmt.Sprintf("-l%d", id), p).CombinedOutput(); err != nil {
+		msg := strings.TrimSpace(string(outb))
+		if strings.Contains(msg, "could not create image") {
+			return nil, ErrNoPermission
+		}
+		return nil, fmt.Errorf("screencapture: %s", strings.TrimSpace(msg+" "+err.Error()))
+	}
+	return os.ReadFile(p)
+}

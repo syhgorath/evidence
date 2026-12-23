@@ -68,7 +68,8 @@ const exact = {
   'Tıklayıp kısa bir not yazın': 'Click and type a short note', 'Sürükleyerek bölge seçin. Gizli bilgi için': 'Drag to select an area. For secrets use',
   "'yi kullanın. Uygulanınca orijinal saklanmaz.": '. Once applied, the original is not kept.',
   // x-ray
-  'Uygulama, pencere, adres': 'App, window, address', 'Uygulama': 'App', 'Pencere': 'Window', 'Adres': 'Address', 'Belge': 'Document',
+  'Uygulama, pencere, adres': 'App, window, address', 'Satırı çıkar': 'Remove line', 'Görsel': 'Image',
+  'TIK': 'CLICK', 'ARAYÜZ': 'UI', 'YAZI': 'TEXT', 'KARE': 'FRAME', 'NOT': 'NOTE', 'İzleme kaydı (zaman çizgisi)': 'Watch recording (timeline)', 'Uygulama': 'App', 'Pencere': 'Window', 'Adres': 'Address', 'Belge': 'Document',
   'Ekran görüntüsünün altındaki yapı; AI hatanın yerini bununla bulur. Gizli görünen değerler maskelendi. İstemediğinizin işaretini kaldırın.': 'The structure under the screenshot; the AI uses it to locate the bug. Values that look secret were masked. Untick what you do not want to include.',
   'Arayüz öğeleri için Erişilebilirlik izni gerekir (Ayarlar).': 'UI elements need the Accessibility permission (Settings).',
   // ayarlar
@@ -137,7 +138,7 @@ const patterns = [
   [/^ · (.+) · (\d\d:\d\d)'den beri$/, ' · $1 · since $2'],
   [/^Bağlam satırı anahtar=değer olmalı: (.+)$/, 'Context lines must be key=value: $1'],
   [/^X-ray: /, 'X-ray: '], [/(\d+) öğe/g, '$1 elements'], [/(\d+) satır yazı/g, '$1 lines of text'], [/(\d+) satır/g, '$1 lines'],
-  [/^Arayüz öğeleri \((\d+)\)$/, 'UI elements ($1)'], [/^Görüntüdeki yazılar \((\d+)\)$/, 'Text in the image ($1)'],
+  [/^Arayüz öğeleri \((\d+)\)$/, 'UI elements ($1)'], [/^Zaman çizgisi \((\d+)\)$/, 'Timeline ($1)'], [/(\d+) olay/g, '$1 events'], [/^Görüntüdeki yazılar \((\d+)\)$/, 'Text in the image ($1)'],
   [/^(\d+) bulgu, (\d+) görsel, (.+?)(?:; çöpte (\d+) bulgu, (.+))?$/, (m, a, b, c, d, e) => `${a} findings, ${b} images, ${c}${d ? `; ${d} in trash, ${e}` : ''}`],
   [/^Yeniden adlandırıldı; (.+) güncellendi$/, 'Renamed; $1 updated'], [/^Yeniden adlandırıldı\. (.+)$/, 'Renamed. $1'],
   // yeniden adlandırma uyarıları (store.relinkRepo)
