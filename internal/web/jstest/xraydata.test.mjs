@@ -42,6 +42,7 @@ test('tlTime ve suggestTitle', () => {
   assert.equal(tlTime(65432), '+65.43');
   assert.equal(suggestTitle([{ kind: 'text', text: '+ "Önce"' }, { kind: 'text', text: '+ "Kuyruk koşusu durdu"' }, { kind: 'text', text: '− "Merge"' }]), 'Kuyruk koşusu durdu');
   assert.equal(suggestTitle([{ kind: 'ui', text: 'yeni öğe: Group "HATA"' }]), 'Group "HATA"');
+  assert.equal(suggestTitle([{ kind: 'text', text: '+ "Hata: bağlantı koptu"' }, { kind: 'text', text: '+ … ve 16 satır daha' }]), 'Hata: bağlantı koptu');
   assert.equal(suggestTitle([]), '');
   assert.equal(suggestTitle(undefined), '');
 });

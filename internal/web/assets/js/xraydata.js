@@ -45,10 +45,11 @@ export const TL_KINDS = { click: 'TIK', ui: 'ARAYÜZ', text: 'YAZI', frame: 'KAR
 // tlTime: kaydın başından saniye, Go TimelineEvent.Line ile aynı biçim (+2.10).
 export const tlTime = (ms) => `+${Math.floor(ms / 1000)}.${String(Math.floor((ms % 1000) / 10)).padStart(2, '0')}`;
 
-// suggestTitle: izleme kaydından başlık önerisi: son yeni çıkan yazı, yoksa son yeni öğe.
+// suggestTitle: izleme kaydından başlık önerisi: son yeni çıkan yazı, yoksa son yeni öğe. Kaydın kendi özet
+// satırları ("+ … ve 16 satır daha") yazı sayılmaz.
 export function suggestTitle(timeline) {
   const rev = [...(timeline || [])].reverse();
-  const text = rev.find((e) => e.kind === 'text' && e.text.startsWith('+ '));
+  const text = rev.find((e) => e.kind === 'text' && e.text.startsWith('+ ') && !e.text.startsWith('+ …'));
   if (text) return text.text.slice(2).replace(/^"|"$/g, '').slice(0, 120);
   const ui = rev.find((e) => e.kind === 'ui' && e.text.startsWith('yeni öğe: '));
   return ui ? ui.text.slice('yeni öğe: '.length).slice(0, 120) : '';

@@ -44,6 +44,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - CSS renkleri tasarım jetonlarına taşındı.
 
 ### Düzeltildi
+- İzleme özetinde başlık önerisi, çok satır yazı çıkınca kaydın kendi özet satırını ("… ve 16 satır daha") başlık yapıyordu.
 - İzleme çerçevesi ve paneli başka masaüstüne (Space) geçince kullanıcının peşinden geliyordu; artık seçimin yapıldığı masaüstünde kalır.
 - İzleme panelindeki "Durdur" açık sistem temasında okunmuyordu (koyu zeminde koyu yazı, çerçevesiz düğme); panel artık her temada koyu görünümle çizilir.
 - Proje adı alanı "Keylab" gibi büyük harfli ya da Türkçe karakterli adlarda "İstenilen biçimi kullanın" diye kaydı durduruyordu; ad artık kendiliğinden düzeltilir ("Keylab" → "keylab", "Şifre Kasası" → "sifre-kasasi"). Komut satırı da klasör adından aynı kuralla ad üretir.
