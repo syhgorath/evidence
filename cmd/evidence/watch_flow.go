@@ -159,8 +159,9 @@ func (w *watcher) run() {
 		curMu.Unlock()
 	}()
 	w.armedAt = time.Now()
-	r := w.rect
+	r, wid := w.rect, w.t.wid
 	w.dispatch(func() {
+		watchSetAnchor(wid) // önüne başka pencere gelince çerçeve gizlenir
 		watchShow(r)
 		watchStartMonitor()
 	})
@@ -184,6 +185,8 @@ func (w *watcher) run() {
 
 func (w *watcher) onTick() bool {
 	w.follow()
+	r := w.rect
+	w.dispatch(func() { watchRaise(r) }) // önüne başka pencere (Evidence dahil) geldiyse çerçeve gizlenir
 	s := w.sample()
 	if !w.recording {
 		w.armed = &s

@@ -18,6 +18,11 @@ extern void evidenceWatchStopPressed(void);
 extern void evidenceWatchClicked(double x, double y);
 
 static NSWindow *evWatchFrame = nil;
+// evWatchAnchor: izlenen pencere (CGWindowID). Doluysa çerçeve ve panel yalnız izlenen yerin önünde o pencere
+// varken görünür; önüne başka bir pencere (Evidence dahil) gelince gizlenir. macOS başka bir uygulamanın
+// penceresinin hemen üstüne dizmeye izin vermediği için (orderWindow:relativeTo: en öne çıkarır) böyle.
+static unsigned int evWatchAnchor = 0;
+static int evWatchShown = 0; // izleme kapandıktan sonra gelen "öne getir" çağrısı çerçeveyi yeniden açmasın
 static NSPanel *evWatchPanel = nil;
 static NSTextField *evWatchLabel = nil;
 static id evWatchMonitor = nil;
@@ -123,9 +128,41 @@ static void evWatchCreate(void) {
 	[bg release];
 }
 
+// evidenceWatchTopAt: Quartz noktasında en öndeki sıradan pencere (çerçeve ve panel hariç; Evidence'ınkiler dahil).
+static unsigned int evidenceWatchTopAt(CGPoint q) {
+	unsigned int found = 0;
+	CFArrayRef list = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID);
+	if (list == NULL) return 0;
+	for (NSDictionary *w in (NSArray *)list) {
+		unsigned int n = [w[(id)kCGWindowNumber] unsignedIntValue];
+		if ([w[(id)kCGWindowLayer] intValue] != 0 || n == (unsigned int)evWatchFrame.windowNumber || n == (unsigned int)evWatchPanel.windowNumber) continue;
+		CGRect r;
+		if (CGRectMakeWithDictionaryRepresentation((CFDictionaryRef)w[(id)kCGWindowBounds], &r) && CGRectContainsPoint(r, q)) { found = n; break; }
+	}
+	CFRelease(list);
+	return found;
+}
+
+// evidenceWatchRaise: çerçeve ve paneli gösterir ya da (izlenen yerin önünde başka pencere varsa) gizler.
+// Hedefin ortası (Quartz) verilir; izleme döngüsü her örnekte çağırır.
+static void evidenceWatchRaise(double cx, double cy) {
+	if (evWatchFrame == nil || !evWatchShown) return;
+	BOOL covered = evWatchAnchor != 0 && evidenceWatchTopAt(CGPointMake(cx, cy)) != evWatchAnchor;
+	if (covered) {
+		[evWatchFrame orderOut:nil];
+		[evWatchPanel orderOut:nil];
+		return;
+	}
+	[evWatchFrame orderFrontRegardless];
+	[evWatchPanel orderFrontRegardless];
+}
+
+static void evidenceWatchSetAnchor(unsigned int wid) { evWatchAnchor = wid; }
+
 // evidenceWatchShow: çerçeveyi hedefin (Quartz) 4 nokta dışına, paneli çerçevenin sağ üstüne koyar.
 static void evidenceWatchShow(double x, double y, double w, double h) {
 	if (evWatchFrame == nil) evWatchCreate();
+	evWatchShown = 1;
 	NSRect r = NSInsetRect(evWatchCocoa(x, y, w, h), -4, -4);
 	[evWatchFrame setFrame:r display:YES];
 	[evWatchFrame.contentView setNeedsDisplay:YES];
@@ -136,8 +173,7 @@ static void evidenceWatchShow(double x, double y, double w, double h) {
 	if (NSMaxY(pr) > NSMaxY(vis)) pr.origin.y = NSMinY(r) - 32; // üstte yer yoksa altına
 	if (NSMinX(pr) < NSMinX(vis)) pr.origin.x = NSMinX(vis) + 4;
 	[evWatchPanel setFrame:pr display:YES];
-	[evWatchFrame orderFrontRegardless];
-	[evWatchPanel orderFrontRegardless];
+	evidenceWatchRaise(x + w / 2, y + h / 2);
 }
 
 static void evidenceWatchSetState(int recording, const char *text) {
@@ -159,7 +195,7 @@ static void evidenceWatchGoto(int pid, void *el) {
 		}
 	}
 	if (evWatchFrame == nil) return;
-	[evWatchFrame orderFrontRegardless];
+	[evWatchFrame orderFrontRegardless]; // "ona git": uygulama öne geldi; çerçeveyi hemen göster
 	[evWatchPanel orderFrontRegardless];
 	for (int i = 1; i <= 6; i++) {
 		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(i * 0.18 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -169,6 +205,8 @@ static void evidenceWatchGoto(int pid, void *el) {
 }
 
 static void evidenceWatchHide(void) {
+	evWatchAnchor = 0;
+	evWatchShown = 0;
 	[evWatchFrame orderOut:nil];
 	[evWatchPanel orderOut:nil];
 }
@@ -249,6 +287,12 @@ func watchSetState(recording bool, text string) {
 }
 
 func watchHide() { C.evidenceWatchHide() }
+
+// watchRaise: izlenen yerin önünde başka pencere varsa çerçeveyi gizler, yoksa gösterir. Ana iş parçacığında.
+func watchRaise(r store.XRayRect) { C.evidenceWatchRaise(C.double(r.X+r.W/2), C.double(r.Y+r.H/2)) }
+
+// watchSetAnchor: izlenen pencere (0: çerçeve her zaman görünür, ör. pencere bilinmiyor). Ana iş parçacığında.
+func watchSetAnchor(wid uint32) { C.evidenceWatchSetAnchor(C.uint(wid)) }
 
 // watchGotoTarget: ana iş parçacığında.
 func watchGotoTarget(pid int, el unsafe.Pointer) { C.evidenceWatchGoto(C.int(pid), el) }

@@ -44,6 +44,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - CSS renkleri tasarım jetonlarına taşındı.
 
 ### Düzeltildi
+- İzleme çerçevesi ve paneli her pencerenin üstünde duruyordu (izlenen yerin önüne Evidence ya da başka bir pencere gelince de görünüyordu). Artık izlenen pencere öndeyken görünür, önüne başka pencere gelince gizlenir; kayıt sürer.
 - İzleme özetinde başlık önerisi, çok satır yazı çıkınca kaydın kendi özet satırını ("… ve 16 satır daha") başlık yapıyordu.
 - İzleme çerçevesi ve paneli başka masaüstüne (Space) geçince kullanıcının peşinden geliyordu; artık seçimin yapıldığı masaüstünde kalır.
 - İzleme panelindeki "Durdur" açık sistem temasında okunmuyordu (koyu zeminde koyu yazı, çerçevesiz düğme); panel artık her temada koyu görünümle çizilir.
