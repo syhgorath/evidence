@@ -136,6 +136,7 @@ static unsigned int evidenceWatchTopAt(CGPoint q) {
 	for (NSDictionary *w in (NSArray *)list) {
 		unsigned int n = [w[(id)kCGWindowNumber] unsignedIntValue];
 		if ([w[(id)kCGWindowLayer] intValue] != 0 || n == (unsigned int)evWatchFrame.windowNumber || n == (unsigned int)evWatchPanel.windowNumber) continue;
+		if ([w[(id)kCGWindowAlpha] doubleValue] < 0.1) continue; // görünmez (saydam) pencereler örtmez
 		CGRect r;
 		if (CGRectMakeWithDictionaryRepresentation((CFDictionaryRef)w[(id)kCGWindowBounds], &r) && CGRectContainsPoint(r, q)) { found = n; break; }
 	}
@@ -147,17 +148,36 @@ static unsigned int evidenceWatchTopAt(CGPoint q) {
 // Hedefin ortası (Quartz) verilir; izleme döngüsü her örnekte çağırır.
 static void evidenceWatchRaise(double cx, double cy) {
 	if (evWatchFrame == nil || !evWatchShown) return;
-	BOOL covered = evWatchAnchor != 0 && evidenceWatchTopAt(CGPointMake(cx, cy)) != evWatchAnchor;
-	if (covered) {
-		[evWatchFrame orderOut:nil];
-		[evWatchPanel orderOut:nil];
-		return;
-	}
-	[evWatchFrame orderFrontRegardless];
+	// Panel hiç gizlenmez (Durdur her zaman erişilebilir); çerçeve, önüne başka pencere gelince gizlenir.
 	[evWatchPanel orderFrontRegardless];
+	BOOL covered = evWatchAnchor != 0 && evidenceWatchTopAt(CGPointMake(cx, cy)) != evWatchAnchor;
+	if (covered) [evWatchFrame orderOut:nil];
+	else [evWatchFrame orderFrontRegardless];
 }
 
 static void evidenceWatchSetAnchor(unsigned int wid) { evWatchAnchor = wid; }
+
+// evWatchPanelIn: panelin yeri (Cocoa): çerçevenin üstü, sığmazsa altı, o da sığmazsa (ekranı dolduran pencere)
+// çerçevenin içinde sağ üst köşe. Her durumda vis'e (menü çubuğu ve Dock dışı görünür alan) sıkıştırılır; panel
+// ekran dışına düşüp Durdur kaybolmasın.
+static NSRect evWatchPanelIn(NSRect r, NSRect vis) {
+	const CGFloat W = 320, H = 28, gap = 4;
+	NSRect pr = NSMakeRect(NSMaxX(r) - W, NSMaxY(r) + gap, W, H); // üstte
+	if (NSMaxY(pr) > NSMaxY(vis) - gap) pr.origin.y = NSMinY(r) - H - gap; // altta
+	if (NSMinY(pr) < NSMinY(vis) + gap) { // içeride, sağ üst köşe
+		pr.origin.y = MIN(NSMaxY(r), NSMaxY(vis)) - H - 10;
+		pr.origin.x = MIN(NSMaxX(r), NSMaxX(vis)) - W - 10;
+	}
+	pr.origin.x = MAX(NSMinX(vis) + gap, MIN(pr.origin.x, NSMaxX(vis) - W - gap));
+	pr.origin.y = MAX(NSMinY(vis) + gap, MIN(pr.origin.y, NSMaxY(vis) - H - gap));
+	return pr;
+}
+
+static NSRect evWatchPanelRect(NSRect r) {
+	NSScreen *scr = [NSScreen mainScreen];
+	for (NSScreen *s in [NSScreen screens]) if (NSIntersectsRect(s.frame, r)) { scr = s; break; }
+	return evWatchPanelIn(r, scr.visibleFrame);
+}
 
 // evidenceWatchShow: çerçeveyi hedefin (Quartz) 4 nokta dışına, paneli çerçevenin sağ üstüne koyar.
 static void evidenceWatchShow(double x, double y, double w, double h) {
@@ -166,13 +186,7 @@ static void evidenceWatchShow(double x, double y, double w, double h) {
 	NSRect r = NSInsetRect(evWatchCocoa(x, y, w, h), -4, -4);
 	[evWatchFrame setFrame:r display:YES];
 	[evWatchFrame.contentView setNeedsDisplay:YES];
-	NSRect pr = NSMakeRect(NSMaxX(r) - 320, NSMaxY(r) + 4, 320, 28);
-	NSScreen *scr = [NSScreen mainScreen];
-	for (NSScreen *s in [NSScreen screens]) if (NSIntersectsRect(s.frame, r)) { scr = s; break; }
-	NSRect vis = scr.visibleFrame;
-	if (NSMaxY(pr) > NSMaxY(vis)) pr.origin.y = NSMinY(r) - 32; // üstte yer yoksa altına
-	if (NSMinX(pr) < NSMinX(vis)) pr.origin.x = NSMinX(vis) + 4;
-	[evWatchPanel setFrame:pr display:YES];
+	[evWatchPanel setFrame:evWatchPanelRect(r) display:YES];
 	evidenceWatchRaise(x + w / 2, y + h / 2);
 }
 

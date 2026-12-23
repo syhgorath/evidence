@@ -6,6 +6,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 ## [Unreleased]
 
 ### Eklendi
+- Menü çubuğundaki açık izleme satırında ✕ (izlemeyi durdurur); satır süreyi önde gösterir ("● 0:12  KeyLab › …").
 - **Proje ekle** (kenar çubuğunda "Projeler" yanındaki +): klasör seçilir (Evidence.app'te yerel klasör penceresi, tarayıcıda yol yazılır), ad klasördeki `.evidence.json`'dan ya da klasör adından önerilir; proje bulgusuz da oluşur ve klasör projeye bağlanır.
 - **İzleme modu ("MR"):** ⌃⌥R ya da menü çubuğu › İzle…: ekranda bir öğe (fare üstündeyken vurgulanır, tıkla) ya da bölge (sürükle) seçilir; silik bir çerçeve oraya bakmaya devam eder (öğe/pencere taşınırsa çerçeve de taşınır; üstüne başka pencere gelse de izlenen pencerenin içi kaydedilir). Çerçevenin içindeki ilk tıklamayla kayıt başlar. Durdurma: çerçevenin kenarındaki panelde **Durdur**, ⌃⌥R'ye ikinci basış ya da menü çubuğu › İzlemeyi durdur. İzleme sürerken menü çubuğu simgesinde kırmızı ⏺ ve menünün başında hedef satırı ("Uygulama › hedef · ● 0:12"); satıra tıklayınca izlenen uygulama öne gelir ve çerçeve yanıp söner. Hazır bekleyen izleme 10 dakikada kendiliğinden kapanır. Kayıt: değişiklik kareleri, düğmelerin devre dışı/etkin olması, yazı değişiklikleri, yeni/kaybolan öğeler ve yeni çıkan yazılar (OCR) bir zaman çizgisinde. Özet hemen açılır: kareler ve satırlar ✕ ile çıkarılır, başlık son hata yazısından önerilir; kaydedince bulgu olur ve zaman çizgisi MCP'de AI'a gider. En çok 5 dakika ve 10 kare; kaydedilmezse diske hiçbir şey yazılmaz. Tasarım: `docs/izleme.md`.
 - **İngilizce arayüz:** Ayarlar › Dil / Language (Türkçe / English). Tercih depodaki `config.json`'da tutulur, her açılışta korunur. Kullanıcının yazdıkları (başlık, açıklama, notlar, bağlam, x-ray) çevrilmez; Evidence'ın geçmişe yazdığı notlar ("oluşturuldu", "düzenlendi: …") çevrilir. Menü çubuğu, bölge seçici ve komut satırı şimdilik Türkçe.
@@ -44,6 +45,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - CSS renkleri tasarım jetonlarına taşındı.
 
 ### Düzeltildi
+- İzlemede ekranı dolduran bir pencere seçilince Durdur paneli ekranın dışına (Dock altına) düşüyordu; panel artık sığmazsa çerçevenin içinde sağ üst köşede durur ve hep görünür alanda kalır. Panel hiç gizlenmez (yalnız çerçeve, önüne pencere gelince); görünmez saydam pencereler "örtüyor" sayılmaz.
 - İzleme çerçevesi ve paneli her pencerenin üstünde duruyordu (izlenen yerin önüne Evidence ya da başka bir pencere gelince de görünüyordu). Artık izlenen pencere öndeyken görünür, önüne başka pencere gelince gizlenir; kayıt sürer.
 - İzleme özetinde başlık önerisi, çok satır yazı çıkınca kaydın kendi özet satırını ("… ve 16 satır daha") başlık yapıyordu.
 - İzleme çerçevesi ve paneli başka masaüstüne (Space) geçince kullanıcının peşinden geliyordu; artık seçimin yapıldığı masaüstünde kalır.

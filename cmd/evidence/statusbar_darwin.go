@@ -34,6 +34,40 @@ static void evidenceHideWindow(void) {
 	[NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
 }
 
+// EvidenceWatchRow: menüdeki açık izleme satırı: tıklayınca hedefe gider, sağdaki ✕ izlemeyi durdurur.
+@interface EvidenceWatchRow : NSView
+@property (retain) NSTextField *label;
+@end
+@implementation EvidenceWatchRow
+- (instancetype)initWithFrame:(NSRect)f {
+	self = [super initWithFrame:f];
+	self.label = [NSTextField labelWithString:@""];
+	self.label.frame = NSMakeRect(14, 3, f.size.width - 50, 18);
+	self.label.lineBreakMode = NSLineBreakByTruncatingTail;
+	self.label.font = [NSFont menuFontOfSize:0];
+	[self addSubview:self.label];
+	NSButton *x = [NSButton buttonWithTitle:@"✕" target:self action:@selector(stop:)];
+	x.bordered = NO;
+	x.frame = NSMakeRect(f.size.width - 32, 2, 22, 20);
+	x.toolTip = @"İzlemeyi durdur";
+	[self addSubview:x];
+	return self;
+}
+- (void)drawRect:(NSRect)dirty {
+	BOOL hi = self.enclosingMenuItem.isHighlighted;
+	if (hi) { [[NSColor selectedContentBackgroundColor] set]; NSRectFill(NSInsetRect(self.bounds, 5, 0)); }
+	self.label.textColor = hi ? [NSColor selectedMenuItemTextColor] : [NSColor labelColor];
+}
+- (void)mouseUp:(NSEvent *)e {
+	[self.enclosingMenuItem.menu cancelTracking];
+	evidenceMenuWatchGoto();
+}
+- (void)stop:(id)sender {
+	[self.enclosingMenuItem.menu cancelTracking];
+	evidenceMenuWatchStop();
+}
+@end
+
 @interface EvidenceMenuTarget : NSObject
 @end
 @implementation EvidenceMenuTarget
@@ -95,6 +129,9 @@ static void evidenceInstallStatusItem(const char *chotkey, const char *cwatch) {
 
 	NSMenu *menu = [[NSMenu alloc] init];
 	evidenceWatchItem = evidenceAddItem(menu, @"", @selector(watchGoto:), @"", 0);
+	EvidenceWatchRow *row = [[EvidenceWatchRow alloc] initWithFrame:NSMakeRect(0, 0, 360, 24)];
+	evidenceWatchItem.view = row;
+	[row release];
 	NSString *wk2 = [NSString stringWithUTF8String:cwatch];
 	evidenceWatchStopItem = evidenceAddItem(menu, [wk2 length] > 0 ? [NSString stringWithFormat:@"İzlemeyi durdur  %@", wk2] : @"İzlemeyi durdur",
 		@selector(watchStop:), @"", 0);
@@ -164,7 +201,8 @@ static void evidenceSetWatchMenu(const char *ctitle) {
 	BOOL on = title.length > 0;
 	evidenceWatching = on;
 	evidenceWatchItem.title = on ? [NSString stringWithFormat:@"⏺ %@", title] : @"";
-	evidenceWatchItem.toolTip = @"Tıklayınca izlenen uygulamaya gider ve çerçeveyi gösterir";
+	((EvidenceWatchRow *)evidenceWatchItem.view).label.stringValue = evidenceWatchItem.title;
+	evidenceWatchItem.view.toolTip = @"Tıklayınca izlenen uygulamaya gider ve çerçeveyi gösterir; ✕ izlemeyi durdurur";
 	[evidenceWatchItem setHidden:!on];
 	[evidenceWatchStopItem setHidden:!on];
 	[evidenceWatchSep setHidden:!on];

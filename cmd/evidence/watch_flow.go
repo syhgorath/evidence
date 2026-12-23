@@ -204,12 +204,14 @@ func (w *watcher) onTick() bool {
 // showState: panel ve menü çubuğu satırı. Metin döngünün goroutine'inde hazırlanır, ana iş parçacığına yalnız
 // sonuç geçer (kayıt durumu orada okunmaz).
 func (w *watcher) showState() {
-	rec, state := w.recording, "● Hazır — işlemi başlatın"
+	rec, state, short := w.recording, "● Hazır — işlemi başlatın", "Hazır"
 	if rec {
 		el := time.Since(w.start)
-		state = fmt.Sprintf("● Kaydediliyor %d:%02d", int(el.Minutes()), int(el.Seconds())%60)
+		clock := fmt.Sprintf("%d:%02d", int(el.Minutes()), int(el.Seconds())%60)
+		state, short = "● Kaydediliyor "+clock, "● "+clock
 	}
-	panel, menu := state+" · "+w.title, w.title+"   "+state
+	// menü satırı dar: kısa durum önde, hedef sonda (uzunsa hedef kesilir, süre görünür kalır)
+	panel, menu := state+" · "+w.title, short+"  "+w.title
 	w.dispatch(func() {
 		watchSetState(rec, panel)
 		setWatchMenu(menu)
