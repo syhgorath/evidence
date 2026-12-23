@@ -26,14 +26,32 @@ static id evWatchMonitor = nil;
 @property BOOL recording;
 @end
 @implementation EvidenceWatchFrameView
+// İki tonlu kesik çizgi: koyu alt çizgi + üstte açık (hazır) ya da kırmızı (kayıt) kesikler; her zeminde görünür.
 - (void)drawRect:(NSRect)dirty {
-	NSBezierPath *p = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 1.5, 1.5) xRadius:4 yRadius:4];
-	CGFloat dash[2] = {6, 4};
+	NSBezierPath *p = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 2, 2) xRadius:4 yRadius:4];
+	p.lineWidth = 3;
+	[[NSColor colorWithWhite:0 alpha:0.7] set];
+	[p stroke];
+	CGFloat dash[2] = {7, 5};
 	[p setLineDash:dash count:2 phase:0];
 	p.lineWidth = 2;
-	[(self.recording ? [NSColor colorWithRed:0.95 green:0.25 blue:0.25 alpha:0.85] : [NSColor colorWithWhite:1 alpha:0.55]) set];
+	[(self.recording ? [NSColor colorWithRed:1 green:0.27 blue:0.27 alpha:1] : [NSColor colorWithWhite:1 alpha:0.95]) set];
 	[p stroke];
 }
+@end
+
+// Kenarlıksız panel normalde anahtar pencere olamaz; düğmeye ilk tıklama da ona gitmez. İkisi de açılır.
+@interface EvidenceWatchPanel : NSPanel
+@end
+@implementation EvidenceWatchPanel
+- (BOOL)canBecomeKeyWindow { return YES; }
+- (BOOL)canBecomeMainWindow { return NO; }
+@end
+
+@interface EvidenceFirstMouseButton : NSButton
+@end
+@implementation EvidenceFirstMouseButton
+- (BOOL)acceptsFirstMouse:(NSEvent *)e { return YES; }
 @end
 
 @interface EvidenceWatchTarget : NSObject
@@ -69,23 +87,28 @@ static void evWatchCreate(void) {
 	evWatchFrame.contentView = fv;
 	[fv release];
 
-	evWatchPanel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 250, 28)
+	evWatchPanel = [[EvidenceWatchPanel alloc] initWithContentRect:NSMakeRect(0, 0, 320, 28)
 		styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel backing:NSBackingStoreBuffered defer:NO];
 	evWatchSetupWindow(evWatchPanel);
 	evWatchPanel.hidesOnDeactivate = NO; // Evidence öndeki uygulama değilken de görünsün
 	evWatchPanel.becomesKeyOnlyIfNeeded = YES;
-	NSView *bg = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 250, 28)];
+	NSView *bg = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 320, 28)];
 	bg.wantsLayer = YES;
-	bg.layer.backgroundColor = [[NSColor colorWithWhite:0.08 alpha:0.82] CGColor];
+	bg.layer.backgroundColor = [[NSColor colorWithWhite:0.08 alpha:0.9] CGColor];
+	bg.layer.borderColor = [[NSColor colorWithWhite:1 alpha:0.35] CGColor]; // koyu zeminde de kenarı seçilsin
+	bg.layer.borderWidth = 1;
 	bg.layer.cornerRadius = 7;
 	evWatchLabel = [[NSTextField labelWithString:@""] retain];
-	evWatchLabel.frame = NSMakeRect(10, 6, 166, 16);
+	evWatchLabel.frame = NSMakeRect(10, 6, 236, 16);
+	evWatchLabel.lineBreakMode = NSLineBreakByTruncatingTail;
 	evWatchLabel.textColor = [NSColor whiteColor];
 	evWatchLabel.font = [NSFont monospacedDigitSystemFontOfSize:11 weight:NSFontWeightMedium];
 	[bg addSubview:evWatchLabel];
 	evWatchTarget = [[EvidenceWatchTarget alloc] init];
-	NSButton *stop = [NSButton buttonWithTitle:@"Durdur" target:evWatchTarget action:@selector(stop:)];
-	stop.frame = NSMakeRect(180, 3, 64, 22);
+	EvidenceFirstMouseButton *stop = [[[EvidenceFirstMouseButton alloc] initWithFrame:NSMakeRect(250, 3, 64, 22)] autorelease];
+	stop.title = @"Durdur";
+	stop.target = evWatchTarget;
+	stop.action = @selector(stop:);
 	stop.controlSize = NSControlSizeSmall;
 	stop.bezelStyle = NSBezelStyleRounded;
 	[bg addSubview:stop];
@@ -99,7 +122,7 @@ static void evidenceWatchShow(double x, double y, double w, double h) {
 	NSRect r = NSInsetRect(evWatchCocoa(x, y, w, h), -4, -4);
 	[evWatchFrame setFrame:r display:YES];
 	[evWatchFrame.contentView setNeedsDisplay:YES];
-	NSRect pr = NSMakeRect(NSMaxX(r) - 250, NSMaxY(r) + 4, 250, 28);
+	NSRect pr = NSMakeRect(NSMaxX(r) - 320, NSMaxY(r) + 4, 320, 28);
 	NSScreen *scr = [NSScreen mainScreen];
 	for (NSScreen *s in [NSScreen screens]) if (NSIntersectsRect(s.frame, r)) { scr = s; break; }
 	NSRect vis = scr.visibleFrame;
@@ -115,6 +138,27 @@ static void evidenceWatchSetState(int recording, const char *text) {
 	((EvidenceWatchFrameView *)evWatchFrame.contentView).recording = recording ? YES : NO;
 	[evWatchFrame.contentView setNeedsDisplay:YES];
 	evWatchLabel.stringValue = [NSString stringWithUTF8String:text];
+}
+
+// evidenceWatchGoto: izlenen uygulamayı öne getirir, öğenin penceresini kaldırır, çerçeveyi üç kez yakıp söndürür.
+static void evidenceWatchGoto(int pid, void *el) {
+	NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
+	if (app) [app activateWithOptions:NSApplicationActivateAllWindows];
+	if (el) {
+		CFTypeRef win = NULL;
+		if (AXUIElementCopyAttributeValue((AXUIElementRef)el, kAXWindowAttribute, &win) == kAXErrorSuccess && win) {
+			AXUIElementPerformAction((AXUIElementRef)win, kAXRaiseAction);
+			CFRelease(win);
+		}
+	}
+	if (evWatchFrame == nil) return;
+	[evWatchFrame orderFrontRegardless];
+	[evWatchPanel orderFrontRegardless];
+	for (int i = 1; i <= 6; i++) {
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(i * 0.18 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+			evWatchFrame.alphaValue = (i % 2) ? 0.15 : 1.0;
+		});
+	}
 }
 
 static void evidenceWatchHide(void) {
@@ -197,9 +241,12 @@ func watchSetState(recording bool, text string) {
 	C.evidenceWatchSetState(rec, cs)
 }
 
-func watchHide()         { C.evidenceWatchHide() }
-func watchStartMonitor() { C.evidenceWatchStartMonitor() }
-func watchStopMonitor()  { C.evidenceWatchStopMonitor() }
+func watchHide() { C.evidenceWatchHide() }
+
+// watchGotoTarget: ana iş parçacığında.
+func watchGotoTarget(pid int, el unsafe.Pointer) { C.evidenceWatchGoto(C.int(pid), el) }
+func watchStartMonitor()                         { C.evidenceWatchStartMonitor() }
+func watchStopMonitor()                          { C.evidenceWatchStopMonitor() }
 
 func releaseElem(el unsafe.Pointer) { C.evidenceWatchRelease(el) }
 

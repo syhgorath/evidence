@@ -30,3 +30,9 @@ func evidenceWatchStopPressed() { watchStopPressed() }
 
 //export evidenceWatchClicked
 func evidenceWatchClicked(x, y C.double) { watchClicked(float64(x), float64(y)) }
+
+//export evidenceMenuWatchGoto
+func evidenceMenuWatchGoto() { watchGoto() }
+
+//export evidenceMenuWatchStop
+func evidenceMenuWatchStop() { watchStopPressed() }

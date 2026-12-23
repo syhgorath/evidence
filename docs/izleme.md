@@ -21,6 +21,15 @@ sözle anlatmak zordur. İzleme modu bu süreci kaydeder ("MR"): değişiklik an
 | Ne zaman biter | Çerçevenin hemen kenarındaki küçük **Durdur** düğmesiyle. |
 | Sonuç | Hemen bir **özet** açılır: kareler ve zaman çizgisi satırları ✕ ile çıkarılabilir, açıklama eklenir. Kaydedince projenin bulgularına eklenir; o projenin AI ajanı MCP ile ele alır. |
 
+## Durdurma ve görünürlük (ilk denemeden sonra)
+
+- Durdur üç yoldan: çerçevenin kenarındaki panel, ⌃⌥R'ye ikinci basış, menü çubuğu › "İzlemeyi durdur".
+- Menü çubuğu: izleme sürerken simgede kırmızı ⏺; menünün başında "Uygulama › hedef · durum" satırı. Satıra
+  tıklayınca izlenen uygulama öne gelir (öğenin penceresi kaldırılır) ve çerçeve üç kez yanıp söner.
+- Çerçeve iki tonlu (koyu alt çizgi + açık/kırmızı kesikler): açık ve koyu zeminde görünür. Panelin açık kenarı var.
+- Hazır bekleyen (henüz tıklanmamış) izleme 10 dakikada kendiliğinden kapanır.
+- Birden çok çerçeve sonraya bırakıldı (tek kayıt, ortak zaman çizgisi, [A]/[B] kaynak etiketi önerisiyle).
+
 ## Aşamalar
 
 1. **Dışarıdan izleme (bu taslak).** Her uygulamada çalışır, uygulamaya hiçbir şey eklenmez. Görüntü, erişilebilirlik

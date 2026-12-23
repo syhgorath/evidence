@@ -9,6 +9,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -19,9 +20,10 @@ import (
 )
 
 const (
-	watchTick  = 300 * time.Millisecond
-	watchMax   = 5 * time.Minute
-	watchShots = 10 // bulgunun görsel sınırı
+	watchTick     = 300 * time.Millisecond
+	watchMax      = 5 * time.Minute  // kayıt en çok bu kadar sürer
+	watchArmedMax = 10 * time.Minute // "hazır" bu kadar beklerse izleme kendiliğinden kapanır
+	watchShots    = 10               // bulgunun görsel sınırı
 )
 
 type watchMode int
@@ -32,7 +34,11 @@ const (
 	modeElem                    // arayüz öğesi
 )
 
-var watchActive atomic.Bool
+var (
+	watchActive atomic.Bool
+	curMu       sync.Mutex
+	curWatcher  *watcher // menüdeki "ona git" için
+)
 
 var errWindowGone = errors.New("izlenen pencere yok")
 
@@ -45,18 +51,23 @@ type watcher struct {
 	rec       *watch.Recorder
 	recording bool
 	start     time.Time
+	armedAt   time.Time
 	armed     *watch.Sample // hazır beklerken son örnek: tıklamadan önceki durum
 	elemLost  bool
+	title     string // menü ve panelde: "Google Chrome › Button "Merge""
 }
 
-// watchFlow: tek izleme; ikinci kez çağrılırsa bildirim gösterir.
+// watchFlow: tek izleme. İzleme sürerken yeniden çağrılırsa (⌃⌥R'ye ikinci basış) izlemeyi durdurur.
 func watchFlow(srv *web.Server, front func(js string), dispatch func(func())) {
 	if screenPermission() == "denied" {
 		front("window.evidenceNeedPermission && evidenceNeedPermission()")
 		return
 	}
-	if dispatch == nil || !watchActive.CompareAndSwap(false, true) {
-		front("window.evidenceToast && evidenceToast(" + jsString("Bir izleme zaten sürüyor") + ", true)")
+	if dispatch == nil {
+		return
+	}
+	if !watchActive.CompareAndSwap(false, true) {
+		watchStopPressed()
 		return
 	}
 	defer watchActive.Store(false)
@@ -94,7 +105,37 @@ func newWatcher(t watchTarget, dispatch func(func())) *watcher {
 	case t.wid != 0 && sameRect(t.rect, t.wid):
 		w.mode = modeWindow
 	}
+	w.title = w.describeTarget()
 	return w
+}
+
+// describeTarget: "Uygulama › hedef" (öğe: rolü ve yazısı; pencere: başlığı; bölge: boyutu).
+func (w *watcher) describeTarget() string {
+	app, target := "", fmt.Sprintf("bölge %d×%d", w.rect.W, w.rect.H)
+	xr := xrayRegionOf(w.rect, w.t.pid)
+	if xr != nil && xr.App != nil {
+		app = xr.App.Name
+	}
+	switch {
+	case w.mode == modeElem:
+		target = w.clickDesc(w.rect.X+w.rect.W/2, w.rect.Y+w.rect.H/2)
+	case w.mode == modeWindow && xr != nil && xr.Window != "":
+		target = xr.Window
+	}
+	if app == "" {
+		return target
+	}
+	return app + " › " + target
+}
+
+// watchGoto: menüdeki izleme satırı: izlenen uygulamayı öne getirir, çerçeveyi gösterir (ana iş parçacığında).
+func watchGoto() {
+	curMu.Lock()
+	w := curWatcher
+	curMu.Unlock()
+	if w != nil {
+		watchGotoTarget(w.t.pid, w.t.elem)
+	}
 }
 
 func sameRect(r store.XRayRect, wid uint32) bool {
@@ -108,13 +149,23 @@ func (w *watcher) run() {
 	stop := make(chan struct{}, 1)
 	clicks := make(chan [2]float64, 32)
 	setWatchChannels(stop, clicks)
-	defer setWatchChannels(nil, nil)
+	curMu.Lock()
+	curWatcher = w
+	curMu.Unlock()
+	defer func() {
+		setWatchChannels(nil, nil)
+		curMu.Lock()
+		curWatcher = nil
+		curMu.Unlock()
+	}()
+	w.armedAt = time.Now()
+	r := w.rect
 	w.dispatch(func() {
-		watchShow(w.rect)
-		watchSetState(false, "● Hazır — işlemi başlatın")
+		watchShow(r)
 		watchStartMonitor()
 	})
-	defer w.dispatch(func() { watchStopMonitor(); watchHide() })
+	w.showState()
+	defer w.dispatch(func() { watchStopMonitor(); watchHide(); setWatchMenu("") })
 	tick := time.NewTicker(watchTick)
 	defer tick.Stop()
 	for {
@@ -136,17 +187,30 @@ func (w *watcher) onTick() bool {
 	s := w.sample()
 	if !w.recording {
 		w.armed = &s
-		return true
+		return time.Since(w.armedAt) < watchArmedMax
 	}
 	if time.Since(w.start) > watchMax {
 		w.rec.Note(time.Since(w.start), "5 dakika doldu; kayıt kendiliğinden durdu")
 		return false
 	}
 	w.add(s)
-	el := time.Since(w.start)
-	label := fmt.Sprintf("● Kaydediliyor %d:%02d", int(el.Minutes()), int(el.Seconds())%60)
-	w.dispatch(func() { watchSetState(true, label) })
+	w.showState()
 	return true
+}
+
+// showState: panel ve menü çubuğu satırı. Metin döngünün goroutine'inde hazırlanır, ana iş parçacığına yalnız
+// sonuç geçer (kayıt durumu orada okunmaz).
+func (w *watcher) showState() {
+	rec, state := w.recording, "● Hazır — işlemi başlatın"
+	if rec {
+		el := time.Since(w.start)
+		state = fmt.Sprintf("● Kaydediliyor %d:%02d", int(el.Minutes()), int(el.Seconds())%60)
+	}
+	panel, menu := state+" · "+w.title, w.title+"   "+state
+	w.dispatch(func() {
+		watchSetState(rec, panel)
+		setWatchMenu(menu)
+	})
 }
 
 // onClick: çerçeve içindeki tıklama; ilki kaydı başlatır (hazır beklerkenki son örnek "önce" karesi olur).
@@ -163,7 +227,7 @@ func (w *watcher) onClick(c [2]float64) {
 			before.At = 0
 			w.add(before)
 		}
-		w.dispatch(func() { watchSetState(true, "● Kaydediliyor 0:00") })
+		w.showState()
 	}
 	w.rec.Click(time.Since(w.start), w.clickDesc(x, y))
 	w.add(w.sample())

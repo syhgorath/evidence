@@ -12,9 +12,12 @@ package main
 #cgo LDFLAGS: -framework Cocoa -framework CoreGraphics
 #import <Cocoa/Cocoa.h>
 #import <CoreGraphics/CoreGraphics.h>
+#include <stdlib.h>
 
 extern void evidenceMenuCapture(void);
 extern void evidenceMenuWatch(void);
+extern void evidenceMenuWatchGoto(void);
+extern void evidenceMenuWatchStop(void);
 
 static void evidenceShowWindow(void) {
 	[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
@@ -36,6 +39,8 @@ static void evidenceHideWindow(void) {
 @implementation EvidenceMenuTarget
 - (void)capture:(id)sender { evidenceMenuCapture(); }
 - (void)watch:(id)sender { evidenceMenuWatch(); }
+- (void)watchGoto:(id)sender { evidenceMenuWatchGoto(); }
+- (void)watchStop:(id)sender { evidenceMenuWatchStop(); }
 - (void)show:(id)sender { evidenceShowWindow(); }
 - (void)hideWindow:(id)sender { evidenceHideWindow(); }
 - (void)quit:(id)sender { [NSApp terminate:nil]; }
@@ -43,6 +48,9 @@ static void evidenceHideWindow(void) {
 
 static NSStatusItem *evidenceStatusItem = nil;
 static NSMenuItem *evidenceInfoItem = nil;
+// Açık izleme: menünün başında hedef satırı (tıklayınca ona gider), durdurma ve ayraç; izleme yokken gizli.
+static NSMenuItem *evidenceWatchItem = nil, *evidenceWatchStopItem = nil, *evidenceWatchSep = nil;
+static int evidenceFixedCount = 0, evidenceWatching = 0;
 static EvidenceMenuTarget *evidenceTarget = nil;
 
 // Şablon simge: vizör köşeleri + nokta (menü çubuğunda açık/koyu temaya göre renklenir).
@@ -86,6 +94,15 @@ static void evidenceInstallStatusItem(const char *chotkey, const char *cwatch) {
 	evidenceStatusItem.button.toolTip = @"Evidence";
 
 	NSMenu *menu = [[NSMenu alloc] init];
+	evidenceWatchItem = evidenceAddItem(menu, @"", @selector(watchGoto:), @"", 0);
+	NSString *wk2 = [NSString stringWithUTF8String:cwatch];
+	evidenceWatchStopItem = evidenceAddItem(menu, [wk2 length] > 0 ? [NSString stringWithFormat:@"İzlemeyi durdur  %@", wk2] : @"İzlemeyi durdur",
+		@selector(watchStop:), @"", 0);
+	evidenceWatchSep = [NSMenuItem separatorItem];
+	[menu addItem:evidenceWatchSep];
+	[evidenceWatchItem setHidden:YES];
+	[evidenceWatchStopItem setHidden:YES];
+	[evidenceWatchSep setHidden:YES];
 	NSString *cap = [hk length] > 0 ? [NSString stringWithFormat:@"Bulgu yakala  %@", hk] : @"Bulgu yakala";
 	evidenceAddItem(menu, cap, @selector(capture:), @"", 0);
 	NSString *wk = [NSString stringWithUTF8String:cwatch];
@@ -114,11 +131,44 @@ static void evidenceInstallStatusItem(const char *chotkey, const char *cwatch) {
 	[[NSApp mainMenu] addItem:winItem];
 }
 
+// evidenceStatusTitle: simgenin yanı: izleme sürüyorsa kırmızı ⏺, onay bekleyen varsa sayısı.
+static void evidenceStatusTitle(void) {
+	NSMutableAttributedString *t = [[NSMutableAttributedString alloc] init];
+	if (evidenceWatching) {
+		NSAttributedString *dot = [[NSAttributedString alloc] initWithString:@" ⏺"
+			attributes:@{NSForegroundColorAttributeName: [NSColor systemRedColor]}];
+		[t appendAttributedString:dot];
+		[dot release];
+	}
+	if (evidenceFixedCount > 0) {
+		NSAttributedString *n = [[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@" %d", evidenceFixedCount]];
+		[t appendAttributedString:n];
+		[n release];
+	}
+	evidenceStatusItem.button.attributedTitle = t;
+	[t release];
+}
+
 // evidenceSetStatus: onay bekleyen sayısı simgenin yanında; bilgi satırı menüde.
 static void evidenceSetStatus(int fixed, int active) {
 	if (evidenceStatusItem == nil) return;
-	evidenceStatusItem.button.title = fixed > 0 ? [NSString stringWithFormat:@" %d", fixed] : @"";
+	evidenceFixedCount = fixed;
+	evidenceStatusTitle();
 	evidenceInfoItem.title = [NSString stringWithFormat:@"Onay bekleyen %d · aktif %d", fixed, active];
+}
+
+// evidenceSetWatchMenu: açık izlemenin menü satırı (boş: izleme yok).
+static void evidenceSetWatchMenu(const char *ctitle) {
+	if (evidenceStatusItem == nil) return;
+	NSString *title = [NSString stringWithUTF8String:ctitle];
+	BOOL on = title.length > 0;
+	evidenceWatching = on;
+	evidenceWatchItem.title = on ? [NSString stringWithFormat:@"⏺ %@", title] : @"";
+	evidenceWatchItem.toolTip = @"Tıklayınca izlenen uygulamaya gider ve çerçeveyi gösterir";
+	[evidenceWatchItem setHidden:!on];
+	[evidenceWatchStopItem setHidden:!on];
+	[evidenceWatchSep setHidden:!on];
+	evidenceStatusTitle();
 }
 
 static void evidenceTerminate(void) { [NSApp terminate:nil]; }
@@ -170,6 +220,13 @@ func fireMenuCapture() {
 
 // setStatus: ana iş parçacığında.
 func setStatus(fixed, active int) { C.evidenceSetStatus(C.int(fixed), C.int(active)) }
+
+// setWatchMenu: ana iş parçacığında; boş başlık menüdeki izleme satırlarını gizler.
+func setWatchMenu(title string) {
+	cs := C.CString(title)
+	defer C.free(unsafe.Pointer(cs))
+	C.evidenceSetWatchMenu(cs)
+}
 
 // showWindow: ana iş parçacığında; uygulamayı Dock'a geri getirip öne alır.
 func showWindow() { C.evidenceShowWindow() }
