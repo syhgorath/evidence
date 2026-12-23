@@ -77,3 +77,19 @@ func TestShellQuote(t *testing.T) {
 		}
 	}
 }
+
+func TestLangAPI(t *testing.T) {
+	e := setup(t)
+	if _, b := e.do(t, "GET", "/api/lang", nil, ""); !bytes.Contains(b, []byte(`"lang":"tr"`)) {
+		t.Fatalf("varsayılan: %s", b)
+	}
+	if r, _ := e.do(t, "POST", "/api/lang", []byte(`{"lang":"fr"}`), "application/json"); r.StatusCode != 400 {
+		t.Fatalf("geçersiz dil: %d", r.StatusCode)
+	}
+	if r, b := e.do(t, "POST", "/api/lang", []byte(`{"lang":"en"}`), "application/json"); r.StatusCode != 200 || !bytes.Contains(b, []byte(`"lang":"en"`)) {
+		t.Fatalf("kaydet: %d %s", r.StatusCode, b)
+	}
+	if _, b := e.do(t, "GET", "/api/lang", nil, ""); !bytes.Contains(b, []byte(`"lang":"en"`)) {
+		t.Fatalf("kalıcı değil: %s", b)
+	}
+}

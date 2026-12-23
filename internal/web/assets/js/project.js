@@ -75,8 +75,7 @@ async function rename(old, name) {
   if (!name || name === old) return;
   const ok = await confirmDialog({
     title: `"${old}" → "${name}"`,
-    text: 'Açık AI oturumları eski adla çalışmaya devam eder: Claude Code\'da /mcp ile yeniden bağlanın. '
-      + 'Proje adını kendisi gönderen adaptörler (ör. KeyLab "keylab") eski adla yeni bir proje açar.',
+    text: 'Açık AI oturumları eski adla çalışmaya devam eder: Claude Code\'da /mcp ile yeniden bağlanın. Proje adını kendisi gönderen adaptörler (ör. KeyLab "keylab") eski adla yeni bir proje açar.',
     ok: 'Yeniden adlandır',
   });
   if (!ok) return;

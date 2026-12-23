@@ -5,15 +5,15 @@ import { describeElem, metaLines } from './xraydata.js';
 
 function metaTable(x) {
   const rows = metaLines(x);
-  return rows.length ? el('table', { class: 'ctx' }, ...rows.map(([k, v]) => el('tr', {}, el('td', {}, k), el('td', {}, v)))) : null;
+  return rows.length ? el('table', { class: 'ctx' }, ...rows.map(([k, v]) => el('tr', {}, el('td', {}, k), el('td', { translate: 'no' }, v)))) : null;
 }
 
 function elemList(x) {
-  return el('ul', { class: 'xr-elems' }, ...(x.elements || []).map((e) => el('li', {}, el('code', {}, describeElem(e)))));
+  return el('ul', { class: 'xr-elems', translate: 'no' }, ...(x.elements || []).map((e) => el('li', {}, el('code', {}, describeElem(e)))));
 }
 
 function textBlock(x) {
-  return el('pre', { class: 'xr-text' }, (x.text || []).join('\n'));
+  return el('pre', { class: 'xr-text', translate: 'no' }, (x.text || []).join('\n'));
 }
 
 // setXRay: yeni bulgu formuna yakalamanın x-ray'ini koyar (null: kaldırır).
@@ -58,6 +58,6 @@ export function xrayCard(f) {
     metaTable(x),
     x.elements && x.elements.length ? elemList(x) : null,
     x.text && x.text.length ? textBlock(x) : null,
-    ...(x.extra || []).map((ex) => el('div', {}, el('h3', {}, ex.title), el('pre', { class: 'xr-text' }, ex.lines.join('\n')))),
+    ...(x.extra || []).map((ex) => el('div', { translate: 'no' }, el('h3', {}, ex.title), el('pre', { class: 'xr-text' }, ex.lines.join('\n')))),
   );
 }

@@ -21,7 +21,7 @@ Bir sınırı gerçekten değiştirmek gerekiyorsa değer `quality_test.go`'da g
 | Yasak JS API'leri | `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`, dizgeli `setTimeout` | XSS; metin `textContent`/`el()` ile yazılır |
 | HTML | satır içi `style=` ve `onclick=` yok | CSP (`script-src 'self'`, `style-src 'self'`) |
 | CSS renkleri | ham renk yalnız `:root` jetonlarında, bileşenler `var(--…)` | Tema tutarlılığı (açık/koyu) |
-| Saf JS modülleri | `search.js`, `pixel.js`: içe aktarma ve DOM yok | Node ile bağımlılıksız test edilebilsin |
+| Saf JS modülleri | `search.js`, `pixel.js`, `keys.js`, `xraydata.js`, `i18ndata.js`, `phrases-en.js`: içe aktarma ve DOM yok | Node ile bağımlılıksız test edilebilsin |
 | API oturumu | her `/api/` kaydı oturumsuz istekte 401 (`routes_test.go`) | Yeni uçta `auth` unutulamaz |
 | Sürüm | `VERSION` geçerli SemVer ve `CHANGELOG.md`'de başlığı var | Sürüm notu unutulamaz |
 | Sağlayıcı biçiminde anahtar yok | `sk_live_…`, `ghp_…`, `AKIA…`, `xoxb-…` testlerde bile yasak | GitHub gizli bilgi taraması push'u reddeder; sahte değerler `demo_…` |
@@ -44,6 +44,7 @@ Yeni paket eklenince `quality_test.go` içindeki `allowedImports`'a katmanıyla 
 - **Güvenlik:** sunucu yalnız `127.0.0.1`; oturum çerezi `HttpOnly`+`SameSite=Strict`; `Host` ve yazma isteklerinde
   `Origin` denetlenir; durum değiştiren uç `POST`. Dışarıdan gelen metin (bulgu, görsel adı) veri olarak işlenir.
 - **Gizli bilgi:** görsellerde token/parola için "Gizle" (düz kapatma); pikselleştirme gizlilik sağlamaz.
+- **Arayüz dili:** arayüz Türkçe yazılır; her yeni metnin İngilizcesi `phrases-en.js`'e eklenir (`jstest/i18n.test.mjs` `index.html`'deki ve JS'teki düz Türkçe dizgeleri denetler). Kullanıcı verisi gösteren öğeye `translate: 'no'`.
 - **Arayüz:** çerçeve yok (düz HTML/CSS/JS, ES modülleri); WKWebView'de `confirm()`/`alert()` çalışmaz, kendi
   pencerelerimiz kullanılır; arka plan yenilemesi yalnız veri değişince yeniden çizer ve açık formu ezmez.
 - **Test:** her yeni davranış testle gelir; bir düzeltme, düzeltme kapalıyken düşen bir testle kanıtlanır.

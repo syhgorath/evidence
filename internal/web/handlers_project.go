@@ -102,3 +102,23 @@ func withQuery(r *http.Request, k, v string) *http.Request {
 	r2.URL.RawQuery = q.Encode()
 	return r2
 }
+
+// lang: arayüz dili (config.json; tarayıcı ve pencere aynı tercihi görür).
+func (s *Server) lang(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]string{"lang": s.Store.Lang()})
+}
+
+func (s *Server) saveLang(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Lang string `json:"lang"`
+	}
+	if err := decodeJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	if err := s.Store.SetLang(in.Lang); err != nil {
+		writeErr(w, err)
+		return
+	}
+	s.lang(w, r)
+}

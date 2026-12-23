@@ -37,7 +37,7 @@ export function renderList() {
     box.append(el('button', { class: 'item' + (f.id === state.selected ? ' on' : ''), onclick: () => selectFinding(f.id) },
       el('div', { class: 'top' },
         el('span', { class: 'id' }, '#' + f.id),
-        el('span', { class: 'title' }, f.title),
+        el('span', { class: 'title', translate: 'no' }, f.title),
       ),
       el('div', { class: 'meta' },
         priorityBadge(f.priority),

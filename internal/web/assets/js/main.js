@@ -10,6 +10,7 @@ import { refresh } from './refresh.js';
 import { addImagesTo } from './shots.js';
 import { openSettings } from './settings.js';
 import { openProject } from './project.js';
+import { initI18n } from './i18n.js';
 import { openTrash } from './sidebar.js';
 import { loadInfo, loadPermission } from './system.js';
 
@@ -101,6 +102,7 @@ function wire() {
   window.addEventListener('focus', loadPermission);
 }
 
+await initI18n(); // çeviri ilk çizimden önce kurulur
 wire();
 loadInfo();
 loadPermission();

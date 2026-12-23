@@ -32,7 +32,7 @@ Bitti: arka plandaki başka bir uygulamadayken kısayol → bölge → başlık 
 - [x] Öncelik (yüksek/normal/düşük) ve etiket; MCP listesi önceliğe göre sıralanır.
 - [x] Markdown dışa aktarma (tek bulgu ya da görünen liste) — issue'ya yapıştırmak için.
 - [x] Proje ayarları: yeniden adlandırma, proje klasörünü bağlama (repo yolu), görsel sayısı/boyut özeti.
-- [ ] İngilizce arayüz (TR/EN düğmesi, KeyLab'daki ifade tablosu yaklaşımı).
+- [x] İngilizce arayüz (TR/EN, KeyLab'daki ifade tablosu yaklaşımı). Menü çubuğu, bölge seçici ve CLI henüz Türkçe.
 
 ## 3. AI döngüsü
 

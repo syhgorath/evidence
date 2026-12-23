@@ -1,5 +1,6 @@
 // Ayrıntı paneli: durum düğmeleri, düzenleme formu, silme, geçmiş.
 
+import { isSystemNote } from './i18ndata.js';
 import { $, api, confirmDialog, contextText, el, fmtTime, parseContext, pill, postJSON, state, toast } from './core.js';
 import { renderList } from './list.js';
 import { refresh } from './refresh.js';
@@ -76,7 +77,7 @@ export async function deleteFinding() {
 
 export function section(title, body) {
   if (!body) return null;
-  return el('div', { class: 'card' }, el('h3', {}, title), el('p', {}, body));
+  return el('div', { class: 'card' }, el('h3', {}, title), el('p', { translate: 'no' }, body));
 }
 
 
@@ -114,14 +115,14 @@ export function renderDetail() {
   const ctx = f.context && Object.keys(f.context).length
     ? el('div', { class: 'card' }, el('h3', {}, 'Bağlam'),
         el('table', { class: 'ctx' }, ...Object.entries(f.context).sort().map(([k, v]) =>
-          el('tr', {}, el('td', {}, k), el('td', {}, v)))))
+          el('tr', { translate: 'no' }, el('td', {}, k), el('td', {}, v)))))
     : null;
 
   const hist = el('div', { class: 'card' }, el('h3', {}, 'Geçmiş'),
     el('ul', { class: 'hist' }, ...f.history.map((e) => el('li', {},
       el('span', { class: 'when' }, fmtTime(e.at)),
       el('span', { class: 'by' + (e.by === 'ai' ? ' ai' : '') }, e.by === 'ai' ? 'AI' : 'Sen'),
-      el('span', { class: 'what' }, e.status ? pill(e.status) : null, e.status && e.note ? '  ' : '', e.note || '',
+      el('span', { class: 'what' }, e.status ? pill(e.status) : null, e.status && e.note ? '  ' : '', e.note ? el('span', { translate: isSystemNote(e.note) ? null : 'no' }, e.note) : '',
         e.commit ? el('code', { class: 'commit', title: 'Commit' }, e.commit.slice(0, 7)) : null,
         e.files && e.files.length ? el('div', { class: 'files' }, ...e.files.map((f) => el('code', {}, f))) : null),
     ))),
@@ -132,7 +133,7 @@ export function renderDetail() {
   );
 
   pane.replaceChildren(el('div', { class: 'd-wrap' },
-    el('div', { class: 'd-head' }, el('h2', {}, f.title), pill(f.status)),
+    el('div', { class: 'd-head' }, el('h2', { translate: 'no' }, f.title), pill(f.status)),
     el('div', { class: 'd-sub' },
       `#${f.id} · ${f.project} · ${f.source === 'ai' ? 'AI kaydetti' : 'sen kaydettin'} · ${fmtTime(f.created_at)}`,
       f.archived ? ' · arşivde' : ''),

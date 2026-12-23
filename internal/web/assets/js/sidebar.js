@@ -27,7 +27,7 @@ export function renderProjects() {
       onclick: () => selectProject(p.name),
       title: `${p.active} aktif, ${p.fixed} onay bekliyor, toplam ${p.total}`,
     },
-      el('span', { class: 'name' }, p.name),
+      el('span', { class: 'name', translate: 'no' }, p.name),
       p.fixed ? el('span', { class: 'badge fixed' }, p.fixed) : null,
       p.active ? el('span', { class: 'badge' }, p.active) : null,
     ));

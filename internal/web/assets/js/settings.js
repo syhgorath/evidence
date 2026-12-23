@@ -2,6 +2,7 @@
 
 import { $, api, el, postJSON, toast } from './core.js';
 import { labelFromSpec, specFromEvent } from './keys.js';
+import { lang, setLang } from './i18n.js';
 import { loadInfo } from './system.js';
 
 const LOGIN = {
@@ -40,7 +41,7 @@ async function render(s) {
   const rec = el('button', { type: 'button', class: 'btn', id: 'hk-record', disabled: !s.supported,
     onclick: () => startRecording(rec) }, 'Yeni kısayol kaydet');
   const off = el('button', { type: 'button', class: 'btn', disabled: !s.supported || s.hotkey === 'off',
-    onclick: () => saveHotkey('off') }, 'Kapat');
+    onclick: () => saveHotkey('off') }, 'Kısayolu kapat');
   const login = el('input', { type: 'checkbox', id: 'login-item', checked: s.login_item === 'enabled',
     disabled: s.login_item === 'unsupported', onchange: (e) => saveLogin(e.target.checked) });
   body.replaceChildren(
@@ -58,6 +59,7 @@ async function render(s) {
     ),
     axSection(perm),
     mcpSection(conns),
+    langSection(),
   );
 }
 
@@ -117,4 +119,13 @@ function axSection(perm) {
 async function requestAX() {
   try { await api('/api/permission/request?kind=accessibility', { method: 'POST' }); } catch (e) { toast(e.message, true); }
   setTimeout(async () => render(await api('/api/settings')), 1500);
+}
+
+// langSection: arayüz dili; değişince sayfa yeniden yüklenir (çeviri açılışta uygulanır).
+function langSection() {
+  const b = (code, label) => el('button', { type: 'button', class: lang() === code ? 'on' : null,
+    onclick: () => { if (lang() !== code) setLang(code); } }, label);
+  return el('section', { class: 'set-row' },
+    el('h3', {}, 'Dil / Language'),
+    el('div', { class: 'seg small' }, b('tr', 'Türkçe'), b('en', 'English')));
 }
