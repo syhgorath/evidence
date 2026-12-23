@@ -39,3 +39,4 @@ var errSelectionCancelled = errors.New("seçim iptal edildi")
 
 func watchFlow(srv *web.Server, front func(js string), dispatch func(func())) {}
 func pickFolder() pickedFolder                                                { return pickedFolder{} }
+func watchFinishQuiet()                                                       {}

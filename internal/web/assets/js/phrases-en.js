@@ -89,6 +89,7 @@ const exact = {
   "Ayarlar'da Evidence'ı açın; uygulamayı yeniden başlatmak gerekebilir.": 'Turn on Evidence in Settings; you may need to relaunch the app.',
   'Dil / Language': 'Dil / Language', 'Türkçe': 'Türkçe', 'English': 'English', // dil adları kendi dilinde
   // proje ayarları
+  'İzleme sürüyor: Kaydet bulguyu kaydedip izlemeyi bitirir, Vazgeç izlemeye döner': 'Watch is running: Save saves the finding and ends the watch, Cancel goes back to watching',
   'Yeniden adlandır': 'Rename', 'Proje ekle': 'Add project', 'Seç…': 'Choose…', 'Ekle': 'Add', '~/Developer/proje': '~/Developer/project',
   "(isteğe bağlı; AI'a bağlamak ve yeniden adlandırmak için)": '(optional; to connect the AI and to rename)',
   "Klasör seçici yalnız Evidence.app içinde; yolu yazın": 'The folder picker only works in Evidence.app; type the path',

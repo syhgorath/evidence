@@ -10,19 +10,22 @@ import (
 // Result: bulguya girecek kareler (en çok max, zaman sırasıyla) ve görsel numaralarıyla zaman çizgisi.
 // Seçim: ilk kare, son kare, olayların olduğu kareler; yer kalırsa diğer değişiklik kareleri eşit aralıkla.
 // Seçilmeyen kareye işaret eden olay görselsiz kalır; başka olayla aynı karedeki "görünür değişiklik" satırı atılır.
+// Kaydı değiştirmez: izleme sürerken "Detay" ile tekrar tekrar alınabilir, kayıt kaldığı yerden sürer.
 func (r *Recorder) Result(max int) ([][]byte, []store.TimelineEvent) {
-	r.closeLastFrame()
-	if len(r.frames) == 0 || max <= 0 {
-		return nil, r.timeline(map[int]int{})
+	c := *r // son kare kopyaya eklenir; asıl kayıt değişmez
+	c.frames = append([]frame(nil), r.frames...)
+	c.closeLastFrame()
+	if len(c.frames) == 0 || max <= 0 {
+		return nil, c.timeline(map[int]int{})
 	}
-	chosen := r.chooseFrames(max)
+	chosen := c.chooseFrames(max)
 	shot := map[int]int{}
 	var shots [][]byte
 	for i, f := range chosen {
 		shot[f] = i + 1
-		shots = append(shots, r.frames[f].png)
+		shots = append(shots, c.frames[f].png)
 	}
-	return shots, r.timeline(shot)
+	return shots, c.timeline(shot)
 }
 
 // closeLastFrame: son örnek son kareden farklıysa (değişiklik sonrası ekran) son kare olarak eklenir.

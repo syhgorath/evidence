@@ -111,6 +111,7 @@ func windowSetup(srv *web.Server, st *store.Store) windowHooks {
 		wireSettings(srv, st, hk, d, capture)
 		srv.Ingest = func(req web.IngestRequest, img []byte) { ingestFlow(srv, req, img, d, front) }
 		srv.PickFolder = func() (string, bool) { p := onMain(d, pickFolder); return p.path, p.ok }
+		srv.WatchFinish = watchFinishQuiet // izleme yokken etkisiz
 		go statusLoop(st, d)
 	}
 	return hooks

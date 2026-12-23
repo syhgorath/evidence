@@ -15,6 +15,7 @@ package main
 #include <stdlib.h>
 
 extern void evidenceWatchStopPressed(void);
+extern void evidenceWatchDetailPressed(void);
 extern void evidenceWatchClicked(double x, double y);
 
 static NSWindow *evWatchFrame = nil;
@@ -25,6 +26,7 @@ static unsigned int evWatchAnchor = 0;
 static int evWatchShown = 0; // izleme kapandıktan sonra gelen "öne getir" çağrısı çerçeveyi yeniden açmasın
 static NSPanel *evWatchPanel = nil;
 static NSTextField *evWatchLabel = nil;
+static NSButton *evWatchDetail = nil; // yalnız kayıt sürerken görünür
 static id evWatchMonitor = nil;
 
 @interface EvidenceWatchFrameView : NSView
@@ -63,6 +65,7 @@ static id evWatchMonitor = nil;
 @end
 @implementation EvidenceWatchTarget
 - (void)stop:(id)sender { evidenceWatchStopPressed(); }
+- (void)detail:(id)sender { evidenceWatchDetailPressed(); }
 @end
 static EvidenceWatchTarget *evWatchTarget = nil;
 
@@ -94,12 +97,12 @@ static void evWatchCreate(void) {
 	evWatchFrame.contentView = fv;
 	[fv release];
 
-	evWatchPanel = [[EvidenceWatchPanel alloc] initWithContentRect:NSMakeRect(0, 0, 320, 28)
+	evWatchPanel = [[EvidenceWatchPanel alloc] initWithContentRect:NSMakeRect(0, 0, 390, 28)
 		styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel backing:NSBackingStoreBuffered defer:NO];
 	evWatchSetupWindow(evWatchPanel);
 	evWatchPanel.hidesOnDeactivate = NO; // Evidence öndeki uygulama değilken de görünsün
 	evWatchPanel.becomesKeyOnlyIfNeeded = YES;
-	NSView *bg = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 320, 28)];
+	NSView *bg = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 390, 28)];
 	bg.wantsLayer = YES;
 	bg.layer.backgroundColor = [[NSColor colorWithWhite:0.08 alpha:0.9] CGColor];
 	bg.layer.borderColor = [[NSColor colorWithWhite:1 alpha:0.35] CGColor]; // koyu zeminde de kenarı seçilsin
@@ -114,7 +117,17 @@ static void evWatchCreate(void) {
 	evWatchLabel.font = [NSFont monospacedDigitSystemFontOfSize:11 weight:NSFontWeightMedium];
 	[bg addSubview:evWatchLabel];
 	evWatchTarget = [[EvidenceWatchTarget alloc] init];
-	EvidenceFirstMouseButton *stop = [[[EvidenceFirstMouseButton alloc] initWithFrame:NSMakeRect(250, 3, 64, 22)] autorelease];
+	// Detay: kaydı bitirmeden o ana kadarkini formda gösterir; Durdur: izlemeyi bitirir.
+	evWatchDetail = [[EvidenceFirstMouseButton alloc] initWithFrame:NSMakeRect(250, 3, 64, 22)];
+	evWatchDetail.title = @"Detay";
+	evWatchDetail.bezelStyle = NSBezelStyleRounded;
+	evWatchDetail.controlSize = NSControlSizeSmall;
+	evWatchDetail.font = [NSFont systemFontOfSize:11 weight:NSFontWeightRegular];
+	evWatchDetail.target = evWatchTarget;
+	evWatchDetail.action = @selector(detail:);
+	evWatchDetail.hidden = YES;
+	[bg addSubview:evWatchDetail];
+	EvidenceFirstMouseButton *stop = [[[EvidenceFirstMouseButton alloc] initWithFrame:NSMakeRect(320, 3, 64, 22)] autorelease];
 	stop.title = @"Durdur";
 	stop.bezelStyle = NSBezelStyleRounded;
 	stop.controlSize = NSControlSizeSmall;
@@ -161,7 +174,7 @@ static void evidenceWatchSetAnchor(unsigned int wid) { evWatchAnchor = wid; }
 // çerçevenin içinde sağ üst köşe. Her durumda vis'e (menü çubuğu ve Dock dışı görünür alan) sıkıştırılır; panel
 // ekran dışına düşüp Durdur kaybolmasın.
 static NSRect evWatchPanelIn(NSRect r, NSRect vis) {
-	const CGFloat W = 320, H = 28, gap = 4;
+	const CGFloat W = 390, H = 28, gap = 4;
 	NSRect pr = NSMakeRect(NSMaxX(r) - W, NSMaxY(r) + gap, W, H); // üstte
 	if (NSMaxY(pr) > NSMaxY(vis) - gap) pr.origin.y = NSMinY(r) - H - gap; // altta
 	if (NSMinY(pr) < NSMinY(vis) + gap) { // içeride, sağ üst köşe
@@ -195,6 +208,7 @@ static void evidenceWatchSetState(int recording, const char *text) {
 	((EvidenceWatchFrameView *)evWatchFrame.contentView).recording = recording ? YES : NO;
 	[evWatchFrame.contentView setNeedsDisplay:YES];
 	evWatchLabel.stringValue = [NSString stringWithUTF8String:text];
+	evWatchDetail.hidden = recording ? NO : YES;
 }
 
 // evidenceWatchGoto: izlenen uygulamayı öne getirir, öğenin penceresini kaldırır, çerçeveyi üç kez yakıp söndürür.
@@ -334,35 +348,47 @@ func windowRect(wid uint32) (store.XRayRect, bool) {
 }
 
 // Geri çağırmalar (yerel olay → izleme döngüsü). Döngü yokken yok sayılır.
+// watchSignals: izleme döngüsünün dinlediği olaylar.
+type watchSignals struct {
+	stop   chan struct{}   // Durdur: izleme biter, son hali formda açılır
+	detail chan struct{}   // Detay: o ana kadarki hal formda, izleme sürer
+	finish chan struct{}   // Detay formunda Tamam: bulgu kaydedildi, izleme sessizce biter
+	clicks chan [2]float64 // küresel tıklamalar
+}
+
 var (
 	watchCbMu sync.Mutex
-	watchStop chan struct{}
-	watchClk  chan [2]float64
+	watchSig  *watchSignals
 )
 
-func setWatchChannels(stop chan struct{}, clicks chan [2]float64) {
+func setWatchSignals(s *watchSignals) {
 	watchCbMu.Lock()
-	watchStop, watchClk = stop, clicks
+	watchSig = s
 	watchCbMu.Unlock()
 }
 
-func watchStopPressed() {
+// sendSignal: döngü yoksa ya da meşgulse yok sayılır (ana iş parçacığı beklemesin).
+func sendSignal(pick func(*watchSignals) chan struct{}) {
 	watchCbMu.Lock()
 	defer watchCbMu.Unlock()
-	if watchStop != nil {
+	if watchSig != nil {
 		select {
-		case watchStop <- struct{}{}:
+		case pick(watchSig) <- struct{}{}:
 		default:
 		}
 	}
 }
 
+func watchStopPressed()   { sendSignal(func(s *watchSignals) chan struct{} { return s.stop }) }
+func watchDetailPressed() { sendSignal(func(s *watchSignals) chan struct{} { return s.detail }) }
+func watchFinishQuiet()   { sendSignal(func(s *watchSignals) chan struct{} { return s.finish }) }
+
 func watchClicked(x, y float64) {
 	watchCbMu.Lock()
 	defer watchCbMu.Unlock()
-	if watchClk != nil {
+	if watchSig != nil {
 		select {
-		case watchClk <- [2]float64{x, y}:
+		case watchSig.clicks <- [2]float64{x, y}:
 		default: // döngü yetişemiyorsa tıklama atlanır (ana iş parçacığı beklemesin)
 		}
 	}

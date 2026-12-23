@@ -88,6 +88,56 @@ static void evidenceFinishSelection(int ok, NSRect quartz) {
 	evidenceSelectionDone(ok, quartz.origin.x, quartz.origin.y, quartz.size.width, quartz.size.height);
 }
 
+// Kenarlıksız pencere varsayılan olarak anahtar pencere olamaz; o zaman Esc katmana hiç ulaşmıyordu.
+@interface EvidenceOverlayWindow : NSWindow
+@end
+@implementation EvidenceOverlayWindow
+- (BOOL)canBecomeKeyWindow { return YES; }
+@end
+
+// EvidenceCancelButton: seçim katmanındaki Durdur (ilk tıklamayı alır; katmanın tıklama-seçim davranışına girmez).
+@interface EvidenceCancelButton : NSButton
+@end
+@implementation EvidenceCancelButton
+- (BOOL)acceptsFirstMouse:(NSEvent *)e { return YES; }
+@end
+
+@interface EvidenceCancelTarget : NSObject
+@end
+@implementation EvidenceCancelTarget
+- (void)cancel:(id)sender { evidenceFinishSelection(0, NSZeroRect); }
+@end
+static EvidenceCancelTarget *evidenceCancelTarget = nil;
+
+// evidenceAddHint: ana ekranın katmanında üstte ortada ipucu şeridi ve Durdur düğmesi.
+static void evidenceAddHint(NSView *v, int watch) {
+	NSString *text = watch ? @"Öğeye tıklayın ya da bölge sürükleyin · Esc" : @"Bölge sürükleyin ya da pencereye tıklayın · Esc";
+	CGFloat W = 470, H = 34;
+	NSView *bar = [[NSView alloc] initWithFrame:NSMakeRect((v.bounds.size.width - W) / 2, v.bounds.size.height - H - 60, W, H)];
+	bar.wantsLayer = YES;
+	bar.layer.backgroundColor = [[NSColor colorWithWhite:0.08 alpha:0.92] CGColor];
+	bar.layer.borderColor = [[NSColor colorWithWhite:1 alpha:0.35] CGColor];
+	bar.layer.borderWidth = 1;
+	bar.layer.cornerRadius = 8;
+	bar.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+	NSTextField *l = [NSTextField labelWithString:text];
+	l.frame = NSMakeRect(12, 8, W - 110, 18);
+	l.textColor = [NSColor whiteColor];
+	l.font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
+	[bar addSubview:l];
+	if (evidenceCancelTarget == nil) evidenceCancelTarget = [[EvidenceCancelTarget alloc] init];
+	EvidenceCancelButton *b = [[[EvidenceCancelButton alloc] initWithFrame:NSMakeRect(W - 88, 5, 78, 24)] autorelease];
+	b.title = @"Durdur";
+	b.bezelStyle = NSBezelStyleRounded;
+	b.controlSize = NSControlSizeSmall;
+	b.font = [NSFont systemFontOfSize:11 weight:NSFontWeightSemibold];
+	b.target = evidenceCancelTarget;
+	b.action = @selector(cancel:);
+	[bar addSubview:b];
+	[v addSubview:bar];
+	[bar release];
+}
+
 @interface EvidenceSelectView : NSView
 @property NSPoint start;
 @property NSPoint current;
@@ -192,7 +242,7 @@ static void evidenceStartSelection(int watch) {
 		if ([w canBecomeMainWindow] && ([w isVisible] || [w isMiniaturized])) { [evidenceHiddenWindows addObject:w]; [w orderOut:nil]; }
 	}
 	for (NSScreen *screen in [NSScreen screens]) {
-		NSWindow *w = [[NSWindow alloc] initWithContentRect:screen.frame styleMask:NSWindowStyleMaskBorderless
+		NSWindow *w = [[EvidenceOverlayWindow alloc] initWithContentRect:screen.frame styleMask:NSWindowStyleMaskBorderless
 			backing:NSBackingStoreBuffered defer:NO];
 		w.level = NSScreenSaverWindowLevel;
 		w.opaque = NO;
@@ -203,6 +253,7 @@ static void evidenceStartSelection(int watch) {
 		w.acceptsMouseMovedEvents = watch ? YES : NO;
 		EvidenceSelectView *v = [[EvidenceSelectView alloc] initWithFrame:NSMakeRect(0, 0, screen.frame.size.width, screen.frame.size.height)];
 		w.contentView = v;
+		if (screen == [NSScreen screens][0]) evidenceAddHint(v, watch);
 		[v release];
 		[w setFrame:screen.frame display:YES];
 		[w makeKeyAndOrderFront:nil];
@@ -317,3 +368,13 @@ func selectWith(dispatch func(func()), watch bool) (store.XRayRect, error) {
 
 // restoreWindows: seçimden önce açık olan Evidence pencerelerini geri getirir (ana iş parçacığında).
 func restoreWindows() { C.evidenceRestoreWindows() }
+
+// selectionActive: bölge seçimi sürüyor mu (⌃⌥R seçim ekranındayken vazgeçirir).
+func selectionActive() bool {
+	selMu.Lock()
+	defer selMu.Unlock()
+	return selCh != nil
+}
+
+// cancelSelection: açık seçim katmanını kapatır (ana iş parçacığında çağrılır).
+func cancelSelection() { C.evidenceCancelSelection() }

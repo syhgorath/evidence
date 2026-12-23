@@ -1,6 +1,6 @@
 // Yeni bulgu formu: görsel toplama (yapıştır, sürükle, pano, ekrandan), kaydetme.
 
-import { $, api, el, parseContext, savePref, state, toast } from './core.js';
+import { $, api, el, parseContext, postJSON, savePref, state, toast } from './core.js';
 import { openImageEditor } from './editor.js';
 import { refresh } from './refresh.js';
 import { renderPreview, setXRay } from './xray.js';
@@ -32,6 +32,7 @@ export function openNew(opts = {}) {
 export function onNewClosed() {
   const q = state.quick;
   state.quick = null;
+  state.liveWatch = false;
   if (q && q.returnAfter) api('/api/window/hide', { method: 'POST' }).catch(() => {});
 }
 
@@ -128,8 +129,10 @@ export async function saveNew(ev) {
   if (xr) fd.append('xray', JSON.stringify(xr));
   const btn = $('#btn-save');
   btn.disabled = true;
+  const live = state.liveWatch; // kapatma bayrağı sıfırlar; önce oku
   try {
     const f = await api('/api/findings', { method: 'POST', body: fd });
+    if (live) postJSON('/api/watch/finish', {}).catch(() => {}); // Detay'dan kaydedildi: izlemeyi bitir
     $('#dlg-new').close();
     clearShots();
     toast(`${f.project} #${f.id} kaydedildi`);

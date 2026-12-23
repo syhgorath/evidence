@@ -36,3 +36,6 @@ func evidenceMenuWatchGoto() { watchGoto() }
 
 //export evidenceMenuWatchStop
 func evidenceMenuWatchStop() { watchStopPressed() }
+
+//export evidenceWatchDetailPressed
+func evidenceWatchDetailPressed() { watchDetailPressed() }

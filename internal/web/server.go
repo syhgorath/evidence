@@ -47,6 +47,7 @@ type Server struct {
 	SetLoginItem func(on bool) error
 	HideWindow   func()                // hızlı kayıttan sonra: pencereyi gizle, odak önceki uygulamaya dönsün
 	PickFolder   func() (string, bool) // yerel klasör seçme penceresi (pencereli uygulama); false: vazgeçildi
+	WatchFinish  func()                // izleme sürerken: Detay formunda Tamam → izlemeyi sessizce bitir
 	// Ingest: adaptör isteği (pencereli uygulama doldurur): bölge seçimi + x-ray birleştirme + form.
 	Ingest      func(req IngestRequest, image []byte)
 	ingestToken string
@@ -137,6 +138,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/project", s.auth(http.HandlerFunc(s.projectInfo)))
 	mux.Handle("GET /api/project/probe", s.auth(http.HandlerFunc(s.projectProbe)))
 	mux.Handle("POST /api/project/create", s.auth(http.HandlerFunc(s.projectCreate)))
+	mux.Handle("POST /api/watch/finish", s.auth(http.HandlerFunc(s.watchFinish)))
 	mux.Handle("POST /api/pick-folder", s.auth(http.HandlerFunc(s.pickFolder)))
 	mux.Handle("POST /api/project/repo", s.auth(http.HandlerFunc(s.projectRepo)))
 	mux.Handle("POST /api/project/rename", s.auth(http.HandlerFunc(s.projectRename)))

@@ -1,7 +1,7 @@
 // Kısayol, sürüm ve izin bilgisi; Go pencere katmanının çağırdığı window.evidence* kancaları.
 
 import { $, api, el, state, toast } from './core.js';
-import { addShot, openNew, takePending } from './newform.js';
+import { addShot, clearShots, openNew, takePending } from './newform.js';
 import { setXRay } from './xray.js';
 import { suggestTitle } from './xraydata.js';
 
@@ -44,6 +44,9 @@ window.evidenceQuickCapture = async (id, opts = {}) => {
   try {
     const { blobs, xray } = await takePending(id);
     if (!$('#dlg-new').open) openNew({ quick: true, ...opts });
+    else if (opts.watch) clearShots(); // Detay formu açıkken yeni hal (Detay ya da Durdur): eskisinin yerine
+    state.liveWatch = !!opts.live; // Detay: izleme sürüyor; Kaydet izlemeyi bitirir, Vazgeç izlemeye döner
+    if (opts.live) toast('İzleme sürüyor: Kaydet bulguyu kaydedip izlemeyi bitirir, Vazgeç izlemeye döner');
     // izleme: kareler numaralarıyla (zaman çizgisi onlara işaret eder); tek yakalama: tek görsel
     blobs.forEach((b, i) => addShot(b, opts.watch ? i + 1 : 0));
     setXRay(xray);

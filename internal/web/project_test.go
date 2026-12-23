@@ -172,3 +172,15 @@ func TestProjectCreateAPI(t *testing.T) {
 		t.Fatalf("vazgeç: %d", r.StatusCode)
 	}
 }
+
+func TestWatchFinishAPI(t *testing.T) {
+	e := setup(t)
+	if r, _ := e.do(t, "POST", "/api/watch/finish", []byte(`{}`), "application/json"); r.StatusCode != 204 {
+		t.Fatalf("izleme yokken: %d", r.StatusCode)
+	}
+	called := 0
+	e.srv.WatchFinish = func() { called++ }
+	if r, _ := e.do(t, "POST", "/api/watch/finish", []byte(`{}`), "application/json"); r.StatusCode != 204 || called != 1 {
+		t.Fatalf("bitir: %d, çağrı %d", r.StatusCode, called)
+	}
+}

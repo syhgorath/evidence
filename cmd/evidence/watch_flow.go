@@ -54,10 +54,13 @@ type watcher struct {
 	armedAt   time.Time
 	armed     *watch.Sample // hazır beklerken son örnek: tıklamadan önceki durum
 	elemLost  bool
-	title     string // menü ve panelde: "Google Chrome › Button "Merge""
+	quiet     bool                                // Detay formunda Tamam: bulgu kaydedildi, form açılmaz
+	onDetail  func(shots [][]byte, x *store.XRay) // Detay: o ana kadarki hali forma gönderir
+	title     string                              // menü ve panelde: "Google Chrome › Button "Merge""
 }
 
-// watchFlow: tek izleme. İzleme sürerken yeniden çağrılırsa (⌃⌥R'ye ikinci basış) izlemeyi durdurur.
+// watchFlow: tek izleme. İzleme sürerken yeniden çağrılırsa (⌃⌥R'ye ikinci basış) seçim ekranındaysa vazgeçer,
+// izleme sürüyorsa durdurur.
 func watchFlow(srv *web.Server, front func(js string), dispatch func(func())) {
 	if screenPermission() == "denied" {
 		front("window.evidenceNeedPermission && evidenceNeedPermission()")
@@ -67,7 +70,11 @@ func watchFlow(srv *web.Server, front func(js string), dispatch func(func())) {
 		return
 	}
 	if !watchActive.CompareAndSwap(false, true) {
-		watchStopPressed()
+		if selectionActive() {
+			dispatch(cancelSelection)
+		} else {
+			watchStopPressed()
+		}
 		return
 	}
 	defer watchActive.Store(false)
@@ -87,7 +94,14 @@ func watchFlow(srv *web.Server, front func(js string), dispatch func(func())) {
 	}
 	defer releaseElem(t.elem)
 	w := newWatcher(t, dispatch)
+	w.onDetail = func(shots [][]byte, x *store.XRay) {
+		id := srv.AddPendingShots(shots, x)
+		front(quickCaptureJS(id, map[string]any{"app": app, "returnAfter": !visible, "watch": true, "live": true}))
+	}
 	w.run()
+	if w.quiet {
+		return // Detay formunda kaydedildi; formu arayüz kapattı
+	}
 	if !w.recording || w.rec.Empty() {
 		giveBack()
 		return
@@ -146,14 +160,14 @@ func sameRect(r store.XRayRect, wid uint32) bool {
 
 // run: Durdur'a, süre sınırına ya da pencere kaybolana kadar örnek alır.
 func (w *watcher) run() {
-	stop := make(chan struct{}, 1)
-	clicks := make(chan [2]float64, 32)
-	setWatchChannels(stop, clicks)
+	sig := &watchSignals{stop: make(chan struct{}, 1), detail: make(chan struct{}, 1), finish: make(chan struct{}, 1),
+		clicks: make(chan [2]float64, 32)}
+	setWatchSignals(sig)
 	curMu.Lock()
 	curWatcher = w
 	curMu.Unlock()
 	defer func() {
-		setWatchChannels(nil, nil)
+		setWatchSignals(nil)
 		curMu.Lock()
 		curWatcher = nil
 		curMu.Unlock()
@@ -171,9 +185,16 @@ func (w *watcher) run() {
 	defer tick.Stop()
 	for {
 		select {
-		case <-stop:
+		case <-sig.stop:
 			return
-		case c := <-clicks:
+		case <-sig.finish:
+			w.quiet = true
+			return
+		case <-sig.detail:
+			if w.recording && !w.rec.Empty() && w.onDetail != nil {
+				w.onDetail(w.result())
+			}
+		case c := <-sig.clicks:
 			w.onClick(c)
 		case <-tick.C:
 			if !w.onTick() {

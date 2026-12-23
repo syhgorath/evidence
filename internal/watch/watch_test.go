@@ -202,3 +202,25 @@ func TestCropRetina(t *testing.T) {
 		t.Error("pencere dışı hedef reddedilmeli")
 	}
 }
+
+// Detay: sonuç kayıt sürerken alınabilir; kaydı değiştirmez. Eski hata: son örnek son kareden yalnız biraz
+// farklıysa (imleç), Result onu kalıcı kare yapıyordu; her Detay kayda gereksiz bir kare ekliyordu.
+func TestResultDoesNotDisturbRecording(t *testing.T) {
+	r := New()
+	p0, s0 := screen(t)
+	p1, s1 := screen(t, image.Rect(50, 50, 150, 100))
+	pc, sc := screen(t, image.Rect(50, 50, 150, 100), image.Rect(170, 120, 172, 126)) // + imleç: kare sayılmaz
+	p2, s2 := screen(t, image.Rect(10, 10, 190, 40))
+	r.Add(Sample{At: 0, PNG: p0, Sig: s0})
+	r.Add(Sample{At: ms(300), PNG: p1, Sig: s1})
+	r.Add(Sample{At: ms(600), PNG: pc, Sig: sc})
+	shots1, tl1 := r.Result(10)
+	if len(shots1) != 3 { // ilk, değişiklik, son hal (imleçli)
+		t.Fatalf("Detay: %d kare", len(shots1))
+	}
+	r.Add(Sample{At: ms(900), PNG: p2, Sig: s2})
+	shots2, tl2 := r.Result(10)
+	if len(shots2) != 3 || len(tl2) <= len(tl1) {
+		t.Fatalf("Detay'dan sonra: %d kare (beklenen 3: ilk, değişiklik, son), %d→%d olay", len(shots2), len(tl1), len(tl2))
+	}
+}

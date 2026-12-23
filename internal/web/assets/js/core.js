@@ -26,6 +26,7 @@ export const state = {
   source: '', // kaynak süzgeci: '' | user | ai
   imagesOnly: false,
   quick: null, // kısayolla açılan hızlı kayıt: { returnAfter }
+  liveWatch: false, // form izlemenin Detay'ından açıldı (izleme sürüyor)
   xray: null, // yeni bulgu formundaki yakalamanın x-ray'i
   xrayPick: { meta: true, elements: true, text: true, timeline: true },
 };

@@ -185,3 +185,11 @@ func (s *Server) pickFolder(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"path": p})
 }
+
+// watchFinish: Detay'dan açılan formda bulgu kaydedildi; süren izleme form açmadan biter. İzleme yoksa 204.
+func (s *Server) watchFinish(w http.ResponseWriter, r *http.Request) {
+	if f := s.WatchFinish; f != nil {
+		f()
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

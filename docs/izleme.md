@@ -21,6 +21,14 @@ sözle anlatmak zordur. İzleme modu bu süreci kaydeder ("MR"): değişiklik an
 | Ne zaman biter | Çerçevenin hemen kenarındaki küçük **Durdur** düğmesiyle. |
 | Sonuç | Hemen bir **özet** açılır: kareler ve zaman çizgisi satırları ✕ ile çıkarılabilir, açıklama eklenir. Kaydedince projenin bulgularına eklenir; o projenin AI ajanı MCP ile ele alır. |
 
+## Detay ve Durdur (kullanıcı kararı, 2026-12-23)
+
+- **Durdur** her yerde izlemeyi bitirir: seçim ekranında (üstteki şeritte; Esc ve ⌃⌥R de vazgeçirir), hazırda ve
+  kayıt sürerken. Kayıt varsa son hali formda açılır: Kaydet = bulgu, Vazgeç = atılır (izleme bitmiştir).
+- **Detay** (yalnız kayıt sürerken) izlemeyi bitirmeden o ana kadarkini formda gösterir. Formda **Kaydet** bulguyu
+  kaydeder ve izlemeyi bitirir; **Vazgeç** formu kapatır, izleme kaldığı yerden sürer.
+- Menü çubuğundaki ✕ ve "İzlemeyi durdur" Durdur'dur.
+
 ## Durdurma ve görünürlük (ilk denemeden sonra)
 
 - Durdur üç yoldan: çerçevenin kenarındaki panel, ⌃⌥R'ye ikinci basış, menü çubuğu › "İzlemeyi durdur".
