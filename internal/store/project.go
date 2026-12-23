@@ -20,9 +20,15 @@ type ProjectConfig struct {
 
 var nonProject = regexp.MustCompile(`[^a-z0-9._-]+`)
 
-// SlugFromName: klasör adından geçerli bir proje adı üretir ("My App" → "my-app").
+// trLetters: Türkçe harfler proje adında ASCII karşılıklarına çevrilir ("Şifre Yöneticisi" → "sifre-yoneticisi").
+// Büyük I, Türkçe kuralıyla ı değil i olur: proje adları çoğunlukla İngilizcedir ("KeyLab" → "keylab").
+var trLetters = strings.NewReplacer("ç", "c", "Ç", "c", "ğ", "g", "Ğ", "g", "ı", "i", "I", "i", "İ", "i",
+	"ö", "o", "Ö", "o", "ş", "s", "Ş", "s", "ü", "u", "Ü", "u")
+
+// SlugFromName: klasör ya da yazılan addan geçerli bir proje adı üretir ("My App" → "my-app", "KeyLab" → "keylab").
+// Arayüzdeki karşılığı assets/js/slug.js; ikisi aynı örneklerle test edilir.
 func SlugFromName(name string) string {
-	s := nonProject.ReplaceAllString(strings.ToLower(strings.TrimSpace(name)), "-")
+	s := nonProject.ReplaceAllString(strings.ToLower(trLetters.Replace(strings.TrimSpace(name))), "-")
 	s = strings.Trim(s, "-._")
 	if len(s) > 40 {
 		s = strings.Trim(s[:40], "-._")

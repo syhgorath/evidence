@@ -147,3 +147,52 @@ func dirSize(dir string) int64 {
 	})
 	return n
 }
+
+// ProjectProbe: klasör için önerilen proje adı (önce klasördeki .evidence.json, yoksa klasör adı).
+type ProjectProbe struct {
+	Name   string `json:"name"`
+	Source string `json:"source"` // "config" (.evidence.json) | "folder"
+	Exists bool   `json:"exists"` // bu adla proje zaten var
+}
+
+// ProbeRepo: klasörün proje adı önerisi; klasör yoksa ErrBadInput.
+func (s *Store) ProbeRepo(repo string) (ProjectProbe, error) {
+	var p ProjectProbe
+	if !filepath.IsAbs(repo) {
+		return p, fmt.Errorf("%w: proje klasörü mutlak yol olmalı", ErrBadInput)
+	}
+	if st, err := os.Stat(repo); err != nil || !st.IsDir() {
+		return p, fmt.Errorf("%w: %s bir klasör değil", ErrBadInput, repo)
+	}
+	p.Name, p.Source = SlugFromName(filepath.Base(repo)), "folder"
+	if b, err := os.ReadFile(filepath.Join(repo, ConfigFile)); err == nil {
+		var c ProjectConfig
+		if json.Unmarshal(b, &c) == nil && ValidProject(c.Project) {
+			p.Name, p.Source = c.Project, "config"
+		}
+	}
+	p.Exists, _ = s.projectExists(p.Name)
+	return p, nil
+}
+
+// CreateProject: yeni (boş) proje; repo verilirse bağlı klasör olarak kaydedilir. Ad doluysa ErrProjectExists.
+func (s *Store) CreateProject(name, repo string) error {
+	if !ValidProject(name) {
+		return ErrBadProject
+	}
+	if ok, err := s.projectExists(name); err != nil || ok {
+		return errors.Join(ErrProjectExists, err)
+	}
+	if repo != "" {
+		if _, err := s.ProbeRepo(repo); err != nil {
+			return err
+		}
+	}
+	if err := s.EnsureProject(name); err != nil {
+		return err
+	}
+	if repo == "" {
+		return nil
+	}
+	return s.SetProjectRepo(name, repo)
+}

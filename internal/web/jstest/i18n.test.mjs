@@ -45,7 +45,7 @@ test('index.html metinlerinin hepsi çevrilir', () => {
     .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '');
   const texts = [...html.matchAll(/>([^<]+)</g)].map((m) => m[1].trim())
     .concat([...html.matchAll(/(?:title|placeholder|aria-label)="([^"]+)"/g)].map((m) => m[1]));
-  const missing = texts.filter((t) => /[A-Za-zÇĞİÖŞÜçğıöşü]{2}/.test(t) && !/^(Evidence|AI|X-ray|keylab)$/.test(t))
+  const missing = texts.filter((t) => /[A-Za-zÇĞİÖŞÜçğıöşü]{2}/.test(t) && !/^(Evidence|AI|X-ray|keylab|gitarc)$/.test(t))
     .filter((t) => !known(t));
   assert.deepEqual([...new Set(missing)], []);
 });
@@ -102,7 +102,8 @@ test('şablon metinlerin örnek çıktıları çevrilir', () => {
     'keylab: kapanmış bulgular arşivlensin mi?', '5 bulgu arşivlendi', '#3 Markdown olarak kopyalandı', '#3 arşivlendi',
     '#3 arşivden çıkarıldı', 'Yeniden adlandırıldı. bağlı klasörde .evidence.json yok; AI bu klasörde projeyi klasör adından bulur', 'Yeniden adlandırıldı. /a/.evidence.json başka bir projeyi gösteriyor (x); değiştirilmedi', 'Yeniden adlandırıldı; /a/.evidence.json güncellendi',
     'Kısayol: ⌃⌥E', '⚠ 2 AI bağlantısı eski sürümde', 'Arayüz öğeleri (4)', 'Görüntüdeki yazılar (9)',
-    'Safari · 4 öğe · 9 satır', '3 bulgu, 1 görsel, 2.0 KB',
+    'Safari · 4 öğe · 9 satır', '3 bulgu, 1 görsel, 2.0 KB', '"gitarc" projesi eklendi',
+    '"gitarc" adlı proje zaten var; başka bir ad yazın ya da kenar çubuğundan seçin.',
   ];
   for (const s of samples) {
     const out = translate(s, EN);

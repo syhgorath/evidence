@@ -19,6 +19,22 @@ static void evidenceHideApp(void) {
 	[NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
 }
 
+// evidencePickFolder: yerel klasör seçme penceresi (ana iş parçacığında, kipli). Seçilen yol strdup'lanır
+// (free edilmeli); vazgeçilirse NULL.
+static char *evidencePickFolder(void) {
+	NSOpenPanel *p = [NSOpenPanel openPanel];
+	p.canChooseDirectories = YES;
+	p.canChooseFiles = NO;
+	p.allowsMultipleSelection = NO;
+	p.canCreateDirectories = NO;
+	p.prompt = @"Seç";
+	p.message = @"Projenin kod klasörünü seçin";
+	p.directoryURL = [NSURL fileURLWithPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Developer"]];
+	[NSApp activateIgnoringOtherApps:YES];
+	if ([p runModal] != NSModalResponseOK || p.URL == nil) return NULL;
+	return strdup(p.URL.path.fileSystemRepresentation);
+}
+
 // evidenceWindowVisible: uygulama etkin ve ana penceresi görünür mü.
 static int evidenceWindowVisible(void) {
 	if (![NSApp isActive] || [NSApp isHidden]) return 0;
@@ -104,4 +120,14 @@ func setLoginItem(on bool) error {
 		return errors.New(C.GoString(cs))
 	}
 	return nil
+}
+
+// pickFolder: ana iş parçacığında çağrılır (onMain); vazgeçilirse false.
+func pickFolder() pickedFolder {
+	cs := C.evidencePickFolder()
+	if cs == nil {
+		return pickedFolder{}
+	}
+	defer C.free(unsafe.Pointer(cs))
+	return pickedFolder{C.GoString(cs), true}
 }

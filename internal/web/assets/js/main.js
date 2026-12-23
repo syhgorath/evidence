@@ -10,6 +10,8 @@ import { refresh } from './refresh.js';
 import { addImagesTo } from './shots.js';
 import { openSettings } from './settings.js';
 import { openProject } from './project.js';
+import { wireAddProject } from './addproject.js';
+import { slug } from './slug.js';
 import { initI18n } from './i18n.js';
 import { openTrash } from './sidebar.js';
 import { loadInfo, loadPermission } from './system.js';
@@ -18,11 +20,13 @@ function wire() {
   $('#btn-new').addEventListener('click', () => openNew());
   $('#btn-settings').addEventListener('click', openSettings);
   $('#btn-project').addEventListener('click', openProject);
+  wireAddProject();
   $('#mcp-warn').addEventListener('click', openSettings);
   $('#dlg-new').addEventListener('close', onNewClosed);
   $('#btn-trash').addEventListener('click', openTrash);
   $('#btn-empty-trash').addEventListener('click', emptyTrash);
   $('#form-new').addEventListener('submit', saveNew);
+  $('#form-new').project.addEventListener('change', (e) => { e.target.value = slug(e.target.value); });
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
   $('#dlg-img').addEventListener('click', () => $('#dlg-img').close());
   $('#filters').addEventListener('click', (e) => {

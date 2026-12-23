@@ -64,6 +64,8 @@ kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--line); border-
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; padding: 16px 16px 10px; letter-spacing: .2px; }
 .brand .logo { width: 24px; height: 24px; }
 .side-label { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); padding: 10px 16px 4px; }
+.side-row { display: flex; align-items: center; justify-content: space-between; padding-right: 10px; }
+.side-row .add { font-size: 15px; line-height: 1; padding: 0 6px; }
 .projects { flex: 1; overflow: auto; padding: 0 8px; }
 .proj { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; padding: 6px 8px; cursor: pointer; }
 .proj:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }

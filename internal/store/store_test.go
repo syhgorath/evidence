@@ -2,6 +2,7 @@ package store
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"image"
 	"image/png"
@@ -193,5 +194,25 @@ func TestFormatGuard(t *testing.T) {
 	os.WriteFile(filepath.Join(root, "store.json"), []byte(`bozuk`), 0o600)
 	if _, err := Open(root); err == nil {
 		t.Fatal("bozuk meta reddedilmeli")
+	}
+}
+
+// Ortak örnekler: aynı dosya arayüzdeki slug.js testinde de kullanılır (jstest/slug.test.mjs).
+func TestSlugFromNameCases(t *testing.T) {
+	b, err := os.ReadFile("testdata/slug_cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases [][2]string
+	if err := json.Unmarshal(b, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cases {
+		if got := SlugFromName(c[0]); got != c[1] {
+			t.Errorf("SlugFromName(%q) = %q, beklenen %q", c[0], got, c[1])
+		}
+		if c[1] != "" && !ValidProject(c[1]) {
+			t.Errorf("%q geçerli proje adı değil", c[1])
+		}
 	}
 }

@@ -144,3 +144,44 @@ func (s *Server) savePref(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// projectProbe: klasör için önerilen ad (?repo=).
+func (s *Server) projectProbe(w http.ResponseWriter, r *http.Request) {
+	p, err := s.Store.ProbeRepo(expandHome(strings.TrimSpace(r.URL.Query().Get("repo"))))
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, p)
+}
+
+func (s *Server) projectCreate(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Name string `json:"name"`
+		Repo string `json:"repo"`
+	}
+	if err := decodeJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	name := strings.TrimSpace(in.Name)
+	if err := s.Store.CreateProject(name, expandHome(strings.TrimSpace(in.Repo))); err != nil {
+		writeErr(w, err)
+		return
+	}
+	s.projectInfo(w, withQuery(r, "project", name))
+}
+
+// pickFolder: pencereli uygulamada yerel klasör seçme penceresi; vazgeçilirse 204, tarayıcı modunda 501.
+func (s *Server) pickFolder(w http.ResponseWriter, r *http.Request) {
+	if s.PickFolder == nil {
+		notInApp(w)
+		return
+	}
+	p, ok := s.PickFolder()
+	if !ok {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"path": p})
+}

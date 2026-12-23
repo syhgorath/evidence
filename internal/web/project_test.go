@@ -3,6 +3,7 @@ package web
 import (
 	"bytes"
 	"encoding/json"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -135,5 +136,39 @@ func TestPendingShots(t *testing.T) {
 	}
 	if r, _ = e.do(t, "POST", "/api/pending?id="+id, nil, ""); r.StatusCode != 404 {
 		t.Fatalf("ikinci kez alınmamalı: %d", r.StatusCode)
+	}
+}
+
+func TestProjectCreateAPI(t *testing.T) {
+	e := setup(t)
+	repo := filepath.Join(t.TempDir(), "GitArc")
+	os.MkdirAll(repo, 0o755)
+	r, b := e.do(t, "GET", "/api/project/probe?repo="+url.QueryEscape(repo), nil, "")
+	if r.StatusCode != 200 || !bytes.Contains(b, []byte(`"name":"gitarc"`)) || !bytes.Contains(b, []byte(`"source":"folder"`)) {
+		t.Fatalf("öneri: %d %s", r.StatusCode, b)
+	}
+	if r, _ = e.do(t, "GET", "/api/project/probe?repo=goreli", nil, ""); r.StatusCode != 400 {
+		t.Fatalf("göreli: %d", r.StatusCode)
+	}
+	r, b = e.do(t, "POST", "/api/project/create", jsonBody(t, map[string]string{"name": "gitarc", "repo": repo}), "application/json")
+	if r.StatusCode != 200 || !bytes.Contains(b, []byte(`"repo":"`+repo+`"`)) {
+		t.Fatalf("oluştur: %d %s", r.StatusCode, b)
+	}
+	if _, b = e.do(t, "GET", "/api/projects", nil, ""); !bytes.Contains(b, []byte(`"name":"gitarc"`)) {
+		t.Fatalf("listede yok: %s", b)
+	}
+	if r, _ = e.do(t, "POST", "/api/project/create", jsonBody(t, map[string]string{"name": "gitarc"}), "application/json"); r.StatusCode != 409 {
+		t.Fatalf("dolu ad: %d", r.StatusCode)
+	}
+	if r, _ = e.do(t, "POST", "/api/pick-folder", nil, ""); r.StatusCode != 501 {
+		t.Fatalf("tarayıcı modunda klasör seçici yok: %d", r.StatusCode)
+	}
+	e.srv.PickFolder = func() (string, bool) { return repo, true }
+	if r, b = e.do(t, "POST", "/api/pick-folder", nil, ""); r.StatusCode != 200 || !bytes.Contains(b, []byte("GitArc")) {
+		t.Fatalf("seçici: %d %s", r.StatusCode, b)
+	}
+	e.srv.PickFolder = func() (string, bool) { return "", false }
+	if r, _ = e.do(t, "POST", "/api/pick-folder", nil, ""); r.StatusCode != 204 {
+		t.Fatalf("vazgeç: %d", r.StatusCode)
 	}
 }

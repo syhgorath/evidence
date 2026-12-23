@@ -11,7 +11,7 @@
 <div class="app">
   <aside class="sidebar">
     <div class="brand"><img src="icon.png" alt="" class="logo">Evidence</div>
-    <div class="side-label">Projeler</div>
+    <div class="side-label side-row"><span>Projeler</span><button id="btn-add-project" class="icon add" type="button" title="Proje ekle">+</button></div>
     <nav id="projects" class="projects"></nav>
     <button id="btn-trash" class="proj trash-link" type="button"><span class="name">🗑 Çöp</span><span id="trash-count" class="badge" hidden></span></button>
     <div class="side-foot">
@@ -71,7 +71,7 @@
     <div class="dlg-body">
       <div class="row2">
         <label>Proje
-          <input name="project" list="project-names" required pattern="[a-z0-9][a-z0-9._\-]{0,39}" autocomplete="off" placeholder="keylab">
+          <input name="project" list="project-names" required maxlength="60" autocomplete="off" placeholder="keylab">
           <datalist id="project-names"></datalist>
         </label>
         <label class="grow">Başlık
@@ -131,6 +131,21 @@
 <dialog id="dlg-project" class="dlg small">
   <header class="dlg-head"><h2>Proje: <span id="project-dlg-title"></span></h2><button type="button" class="icon" data-close aria-label="Kapat">✕</button></header>
   <div class="dlg-body" id="project-body"></div>
+</dialog>
+
+<dialog id="dlg-add-project" class="dlg small">
+  <form id="form-add-project" novalidate>
+    <header class="dlg-head"><h2>Proje ekle</h2><button type="button" class="icon" data-close aria-label="Kapat">✕</button></header>
+    <div class="dlg-body">
+      <label>Proje klasörü <span class="muted">(isteğe bağlı; AI'a bağlamak ve yeniden adlandırmak için)</span>
+        <span class="set-field"><input name="repo" placeholder="~/Developer/proje" autocomplete="off" spellcheck="false"><button type="button" class="btn" id="btn-pick-folder">Seç…</button></span>
+      </label>
+      <label>Ad <input name="name" maxlength="40" autocomplete="off" spellcheck="false" placeholder="gitarc"></label>
+      <p class="muted" id="add-project-note"></p>
+      <p class="err" id="add-project-err" hidden></p>
+    </div>
+    <footer class="dlg-foot"><button type="button" class="btn" data-close>Vazgeç</button><button type="submit" class="btn primary">Ekle</button></footer>
+  </form>
 </dialog>
 
 <dialog id="dlg-prompt" class="dlg small">

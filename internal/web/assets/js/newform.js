@@ -5,6 +5,7 @@ import { openImageEditor } from './editor.js';
 import { refresh } from './refresh.js';
 import { renderPreview, setXRay } from './xray.js';
 import { pickXRay } from './xraydata.js';
+import { slug } from './slug.js';
 
 /* ---------- yeni bulgu ---------- */
 
@@ -114,6 +115,7 @@ export async function saveNew(ev) {
   const form = $('#form-new');
   const err = $('#new-err');
   err.hidden = true;
+  form.project.value = slug(form.project.value); // "Keylab" → "keylab": biçim uyarısıyla durdurma
   if (!form.reportValidity()) return;
   const fd = new FormData();
   for (const k of ['project', 'title', 'description', 'expected', 'steps', 'priority', 'tags']) fd.append(k, form[k].value);

@@ -27,6 +27,7 @@ func windowVisible() bool           { return true }
 func frontmostApp() string          { return "" }
 func loginItemStatus() string       { return "unsupported" }
 func setLoginItem(on bool) error    { return errors.New("yalnız macOS") }
+func pickFolder() pickedFolder      { return pickedFolder{} }
 func unregisterHotkey()             {}
 
 func selectRegion(dispatch func(func())) (store.XRayRect, error) {

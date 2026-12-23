@@ -3,6 +3,7 @@
 import { $, api, confirmDialog, el, postJSON, savePref, state, toast } from './core.js';
 import { loadList } from './list.js';
 import { loadProjects, loadTrash } from './sidebar.js';
+import { slug } from './slug.js';
 
 export function fmtBytes(n) {
   if (n < 1024) return n + ' B';
@@ -27,7 +28,7 @@ function render(info) {
 
 function nameSection(info) {
   const input = el('input', { id: 'proj-name', value: info.name, maxlength: 40, autocomplete: 'off', spellcheck: 'false' });
-  const go = () => rename(info.name, input.value.trim());
+  const go = () => { input.value = slug(input.value); rename(info.name, input.value); };
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
   return el('section', { class: 'set-row' },
     el('h3', {}, 'Ad'),

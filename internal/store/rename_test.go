@@ -141,3 +141,44 @@ func TestRenameProjectRepoPointsElsewhere(t *testing.T) {
 		t.Fatalf("başka projeyi gösteren dosya değişti: %s", b)
 	}
 }
+
+func TestCreateProjectAndProbe(t *testing.T) {
+	s := newStore(t)
+	repo := filepath.Join(t.TempDir(), "Şifre App")
+	os.MkdirAll(repo, 0o755)
+	p, err := s.ProbeRepo(repo)
+	if err != nil || p.Name != "sifre-app" || p.Source != "folder" || p.Exists {
+		t.Fatalf("klasör adı: %+v %v", p, err)
+	}
+	os.WriteFile(filepath.Join(repo, ConfigFile), []byte(`{"project":"sifre"}`), 0o644)
+	if p, _ = s.ProbeRepo(repo); p.Name != "sifre" || p.Source != "config" {
+		t.Fatalf(".evidence.json: %+v", p)
+	}
+	if _, err := s.ProbeRepo("göreli"); !errors.Is(err, ErrBadInput) {
+		t.Fatalf("göreli yol: %v", err)
+	}
+	if err := s.CreateProject("sifre", repo); err != nil {
+		t.Fatal(err)
+	}
+	if ps, _ := s.Projects(); len(ps) != 1 || ps[0] != "sifre" {
+		t.Fatalf("projeler: %v", ps)
+	}
+	if m, _ := s.ProjectMeta("sifre"); m.Repo != repo {
+		t.Fatalf("klasör kaydedilmedi: %+v", m)
+	}
+	if p, _ = s.ProbeRepo(repo); !p.Exists {
+		t.Fatal("var olan proje bildirilmeli")
+	}
+	if err := s.CreateProject("sifre", ""); !errors.Is(err, ErrProjectExists) {
+		t.Fatalf("dolu ad: %v", err)
+	}
+	if err := s.CreateProject("Kötü", ""); !errors.Is(err, ErrBadProject) {
+		t.Fatalf("geçersiz ad: %v", err)
+	}
+	if err := s.CreateProject("bos", filepath.Join(repo, "yok")); !errors.Is(err, ErrBadInput) {
+		t.Fatalf("olmayan klasör: %v", err)
+	}
+	if ok, _ := s.projectExists("bos"); ok {
+		t.Fatal("hatalı klasörle proje oluşmamalı")
+	}
+}

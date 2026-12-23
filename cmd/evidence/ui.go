@@ -110,6 +110,7 @@ func windowSetup(srv *web.Server, st *store.Store) windowHooks {
 		wirePermission(srv, d)
 		wireSettings(srv, st, hk, d, capture)
 		srv.Ingest = func(req web.IngestRequest, img []byte) { ingestFlow(srv, req, img, d, front) }
+		srv.PickFolder = func() (string, bool) { p := onMain(d, pickFolder); return p.path, p.ok }
 		go statusLoop(st, d)
 	}
 	return hooks
@@ -224,4 +225,10 @@ func quickCapture(srv *web.Server, front func(js string), dispatch func(func()))
 func quickCaptureJS(id string, opts map[string]any) string {
 	b, _ := json.Marshal(opts)
 	return "window.evidenceQuickCapture && evidenceQuickCapture(" + jsString(id) + ", " + string(b) + ")"
+}
+
+// pickedFolder: yerel klasör seçicinin sonucu.
+type pickedFolder struct {
+	path string
+	ok   bool
 }

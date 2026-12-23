@@ -89,7 +89,11 @@ const exact = {
   "Ayarlar'da Evidence'ı açın; uygulamayı yeniden başlatmak gerekebilir.": 'Turn on Evidence in Settings; you may need to relaunch the app.',
   'Dil / Language': 'Dil / Language', 'Türkçe': 'Türkçe', 'English': 'English', // dil adları kendi dilinde
   // proje ayarları
-  'Yeniden adlandır': 'Rename', 'Proje klasörü': 'Project folder', 'Komut kopyalandı': 'Command copied',
+  'Yeniden adlandır': 'Rename', 'Proje ekle': 'Add project', 'Seç…': 'Choose…', 'Ekle': 'Add', '~/Developer/proje': '~/Developer/project',
+  "(isteğe bağlı; AI'a bağlamak ve yeniden adlandırmak için)": '(optional; to connect the AI and to rename)',
+  "Klasör seçici yalnız Evidence.app içinde; yolu yazın": 'The folder picker only works in Evidence.app; type the path',
+  'Ad klasördeki .evidence.json dosyasından alındı.': 'The name comes from .evidence.json in the folder.',
+  'Ad klasör adından önerildi; değiştirebilirsiniz.': 'The name is suggested from the folder name; you can change it.', 'Proje adı gerekli': 'A project name is required', 'Proje klasörü': 'Project folder', 'Komut kopyalandı': 'Command copied',
   'Proje klasörü kaydedildi': 'Project folder saved', 'Klasör bağı kaldırıldı': 'Folder link removed', 'Yeniden adlandırıldı': 'Renamed',
   'Küçük harf, rakam, . _ - (en çok 40). Bulgular, çöpteki bulgular ve bağlı klasördeki .evidence.json yeni ada geçer.': 'Lowercase letters, digits, . _ - (up to 40). Findings, trashed findings and .evidence.json in the linked folder move to the new name.',
   '/Users/…/proje ya da ~/Developer/proje': '/Users/…/project or ~/Developer/project',
@@ -140,7 +144,9 @@ const patterns = [
   [/^X-ray: /, 'X-ray: '], [/(\d+) öğe/g, '$1 elements'], [/(\d+) satır yazı/g, '$1 lines of text'], [/(\d+) satır/g, '$1 lines'],
   [/^Arayüz öğeleri \((\d+)\)$/, 'UI elements ($1)'], [/^Zaman çizgisi \((\d+)\)$/, 'Timeline ($1)'], [/(\d+) olay/g, '$1 events'], [/^Görüntüdeki yazılar \((\d+)\)$/, 'Text in the image ($1)'],
   [/^(\d+) bulgu, (\d+) görsel, (.+?)(?:; çöpte (\d+) bulgu, (.+))?$/, (m, a, b, c, d, e) => `${a} findings, ${b} images, ${c}${d ? `; ${d} in trash, ${e}` : ''}`],
-  [/^Yeniden adlandırıldı; (.+) güncellendi$/, 'Renamed; $1 updated'], [/^Yeniden adlandırıldı\. (.+)$/, 'Renamed. $1'],
+  [/^Yeniden adlandırıldı; (.+) güncellendi$/, 'Renamed; $1 updated'],
+  [/^"(.+)" projesi eklendi$/, 'Project "$1" added'],
+  [/^"(.+)" adlı proje zaten var; başka bir ad yazın ya da kenar çubuğundan seçin\.$/, 'A project named "$1" already exists; type another name or pick it in the sidebar.'], [/^Yeniden adlandırıldı\. (.+)$/, 'Renamed. $1'],
   // yeniden adlandırma uyarıları (store.relinkRepo)
   [/bağlı klasörde \.evidence\.json yok; AI bu klasörde projeyi klasör adından bulur/, 'the linked folder has no .evidence.json; the AI finds the project by the folder name there'],
   [/ başka bir projeyi gösteriyor \((.+)\); değiştirilmedi/, ' points to another project ($1); left unchanged'],

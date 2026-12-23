@@ -21,7 +21,7 @@ Bir sınırı gerçekten değiştirmek gerekiyorsa değer `quality_test.go`'da g
 | Yasak JS API'leri | `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`, dizgeli `setTimeout`, `localStorage`/`sessionStorage` | XSS; metin `textContent`/`el()` ile yazılır. Pencerenin portu her açılışta değişir, depolama porta bağlıdır: kalıcı tercih `/api/prefs` (config.json) |
 | HTML | satır içi `style=` ve `onclick=` yok | CSP (`script-src 'self'`, `style-src 'self'`) |
 | CSS renkleri | ham renk yalnız `:root` jetonlarında, bileşenler `var(--…)` | Tema tutarlılığı (açık/koyu) |
-| Saf JS modülleri | `search.js`, `pixel.js`, `keys.js`, `xraydata.js`, `i18ndata.js`, `phrases-en.js`: içe aktarma ve DOM yok | Node ile bağımlılıksız test edilebilsin |
+| Saf JS modülleri | `search.js`, `pixel.js`, `keys.js`, `xraydata.js`, `i18ndata.js`, `phrases-en.js`, `slug.js`: içe aktarma ve DOM yok | Node ile bağımlılıksız test edilebilsin |
 | API oturumu | her `/api/` kaydı oturumsuz istekte 401 (`routes_test.go`) | Yeni uçta `auth` unutulamaz |
 | Sürüm | `VERSION` geçerli SemVer ve `CHANGELOG.md`'de başlığı var | Sürüm notu unutulamaz |
 | Sağlayıcı biçiminde anahtar yok | `sk_live_…`, `ghp_…`, `AKIA…`, `xoxb-…` testlerde bile yasak | GitHub gizli bilgi taraması push'u reddeder; sahte değerler `demo_…` |

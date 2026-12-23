@@ -45,7 +45,8 @@ type Server struct {
 	GetSettings  func() Settings
 	SaveHotkey   func(spec string) (label string, err error)
 	SetLoginItem func(on bool) error
-	HideWindow   func() // hızlı kayıttan sonra: pencereyi gizle, odak önceki uygulamaya dönsün
+	HideWindow   func()                // hızlı kayıttan sonra: pencereyi gizle, odak önceki uygulamaya dönsün
+	PickFolder   func() (string, bool) // yerel klasör seçme penceresi (pencereli uygulama); false: vazgeçildi
 	// Ingest: adaptör isteği (pencereli uygulama doldurur): bölge seçimi + x-ray birleştirme + form.
 	Ingest      func(req IngestRequest, image []byte)
 	ingestToken string
@@ -134,6 +135,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /", s.auth(files))
 	mux.Handle("GET /api/projects", s.auth(http.HandlerFunc(s.projects)))
 	mux.Handle("GET /api/project", s.auth(http.HandlerFunc(s.projectInfo)))
+	mux.Handle("GET /api/project/probe", s.auth(http.HandlerFunc(s.projectProbe)))
+	mux.Handle("POST /api/project/create", s.auth(http.HandlerFunc(s.projectCreate)))
+	mux.Handle("POST /api/pick-folder", s.auth(http.HandlerFunc(s.pickFolder)))
 	mux.Handle("POST /api/project/repo", s.auth(http.HandlerFunc(s.projectRepo)))
 	mux.Handle("POST /api/project/rename", s.auth(http.HandlerFunc(s.projectRename)))
 	mux.Handle("GET /api/findings", s.auth(http.HandlerFunc(s.findings)))
