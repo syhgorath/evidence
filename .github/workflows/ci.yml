@@ -31,7 +31,7 @@ jobs:
       - name: Arayüz JS sözdizimi ve saf modül testleri
         run: |
           for f in internal/web/assets/js/*.js; do node --check "$f"; done
-          cd internal/web && node --test jstest/
+          cd internal/web && node --test jstest/*.test.mjs
       - name: Betik sözdizimi
         run: for f in scripts/*.sh; do bash -n "$f"; done
 

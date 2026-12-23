@@ -25,6 +25,7 @@ Bir sınırı gerçekten değiştirmek gerekiyorsa değer `quality_test.go`'da g
 | API oturumu | her `/api/` kaydı oturumsuz istekte 401 (`routes_test.go`) | Yeni uçta `auth` unutulamaz |
 | Sürüm | `VERSION` geçerli SemVer ve `CHANGELOG.md`'de başlığı var | Sürüm notu unutulamaz |
 | Sağlayıcı biçiminde anahtar yok | `sk_live_…`, `ghp_…`, `AKIA…`, `xoxb-…` testlerde bile yasak | GitHub gizli bilgi taraması push'u reddeder; sahte değerler `demo_…` |
+| Node testleri dosya adıyla | `node --test jstest/*.test.mjs` (klasör değil), `ci.yml` ve `check.sh`'te (`ci_test.go`) | Node 24 klasörü modül sanıp düşer; yerel (Node 26) yeşilken CI kırmızı kalır |
 
 ### Paket katmanları
 
