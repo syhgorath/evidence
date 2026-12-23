@@ -74,8 +74,10 @@ static void evWatchSetupWindow(NSWindow *w) {
 	w.hasShadow = NO;
 	w.releasedWhenClosed = NO;
 	w.sharingType = NSWindowSharingNone; // ekran görüntülerine girmesin
-	w.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorStationary |
-		NSWindowCollectionBehaviorIgnoresCycle | NSWindowCollectionBehaviorFullScreenAuxiliary;
+	// Yalnız seçimin yapıldığı masaüstünde (Space) durur: kullanıcı başka masaüstüne geçince peşinden gelmez,
+	// izlediği yerde kalır ("tüm masaüstlerinde" bayrağı her ekranda gösteriyordu). Tam ekran uygulamanın
+	// masaüstünde de görünebilir; ⌘` pencere döngüsüne girmez.
+	w.collectionBehavior = NSWindowCollectionBehaviorIgnoresCycle | NSWindowCollectionBehaviorFullScreenAuxiliary;
 }
 
 static void evWatchCreate(void) {

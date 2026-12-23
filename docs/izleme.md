@@ -28,6 +28,8 @@ sözle anlatmak zordur. İzleme modu bu süreci kaydeder ("MR"): değişiklik an
   tıklayınca izlenen uygulama öne gelir (öğenin penceresi kaldırılır) ve çerçeve üç kez yanıp söner.
 - Çerçeve iki tonlu (koyu alt çizgi + açık/kırmızı kesikler): açık ve koyu zeminde görünür. Panelin açık kenarı var.
 - Hazır bekleyen (henüz tıklanmamış) izleme 10 dakikada kendiliğinden kapanır.
+- Çerçeve ve panel yalnız seçimin yapıldığı masaüstünde (Space) durur; başka masaüstüne geçen kullanıcının peşinden
+  gelmez. Menüdeki satır izlenen uygulamaya (ve masaüstüne) götürür.
 - Birden çok çerçeve sonraya bırakıldı (tek kayıt, ortak zaman çizgisi, [A]/[B] kaynak etiketi önerisiyle).
 
 ## Aşamalar
