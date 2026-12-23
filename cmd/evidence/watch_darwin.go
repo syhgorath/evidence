@@ -98,6 +98,8 @@ static void evWatchCreate(void) {
 	bg.layer.borderColor = [[NSColor colorWithWhite:1 alpha:0.35] CGColor]; // koyu zeminde de kenarı seçilsin
 	bg.layer.borderWidth = 1;
 	bg.layer.cornerRadius = 7;
+	// Panel her sistem temasında koyu: açık temada düğme yazısı koyu çizilip koyu zeminde okunmuyordu.
+	bg.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
 	evWatchLabel = [[NSTextField labelWithString:@""] retain];
 	evWatchLabel.frame = NSMakeRect(10, 6, 236, 16);
 	evWatchLabel.lineBreakMode = NSLineBreakByTruncatingTail;
@@ -107,6 +109,9 @@ static void evWatchCreate(void) {
 	evWatchTarget = [[EvidenceWatchTarget alloc] init];
 	EvidenceFirstMouseButton *stop = [[[EvidenceFirstMouseButton alloc] initWithFrame:NSMakeRect(250, 3, 64, 22)] autorelease];
 	stop.title = @"Durdur";
+	stop.bezelStyle = NSBezelStyleRounded;
+	stop.controlSize = NSControlSizeSmall;
+	stop.font = [NSFont systemFontOfSize:11 weight:NSFontWeightSemibold];
 	stop.target = evWatchTarget;
 	stop.action = @selector(stop:);
 	stop.controlSize = NSControlSizeSmall;

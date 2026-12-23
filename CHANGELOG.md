@@ -44,6 +44,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - CSS renkleri tasarım jetonlarına taşındı.
 
 ### Düzeltildi
+- İzleme panelindeki "Durdur" açık sistem temasında okunmuyordu (koyu zeminde koyu yazı, çerçevesiz düğme); panel artık her temada koyu görünümle çizilir.
 - Proje adı alanı "Keylab" gibi büyük harfli ya da Türkçe karakterli adlarda "İstenilen biçimi kullanın" diye kaydı durduruyordu; ad artık kendiliğinden düzeltilir ("Keylab" → "keylab", "Şifre Kasası" → "sifre-kasasi"). Komut satırı da klasör adından aynı kuralla ad üretir.
 - X-ray önizlemesinde, öğe ya da yazı yokken "nullnull" metni görünüyordu.
 - `build-app.sh --install`, uygulama kapalıyken "Evidence kapanmadı" diye duruyordu: bir AI oturumunun çalıştırdığı `Evidence mcp` sürecini açık uygulama sanıyordu. Artık yalnız pencereli uygulama sayılır; eski sürümle süren AI bağlantıları ayrıca bildirilir (`/mcp` ile yeniden bağlanın).
