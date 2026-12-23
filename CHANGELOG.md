@@ -41,6 +41,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - CSS renkleri tasarım jetonlarına taşındı.
 
 ### Düzeltildi
+- Seçili proje, süzgeç, kaynak ("Sen/AI"), "Görselli" ve hızlı kaydın önerdiği son proje her açılışta sıfırlanıyordu (pencerenin portu her açılışta değişiyor, tarayıcı belleği porta bağlı). Artık depodaki `config.json`'da tutuluyor.
 - `evidence link`, git'in yok saymadığı (commit'e girebilecek) yapılandırma dosyası için de uyarır; önceden yalnız takip edilen dosyalar için uyarıyordu (ör. yeni oluşturulan `.claude/settings.local.json`).
 
 ## [0.2.0] - 22-12-2026

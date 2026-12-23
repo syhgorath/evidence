@@ -10,8 +10,10 @@ export const STATUS = {
 
 export const state = {
   projects: [],
-  project: localStorage.getItem('project') || '',
-  filter: localStorage.getItem('filter') || 'active',
+  // project, filter, source, imagesOnly, lastProject: açılışta loadPrefs() depodan (config.json) doldurur
+  project: '',
+  filter: 'active',
+  lastProject: '', // hızlı kayıt formunun önerdiği son proje
   view: 'project', // project | trash
   query: '',
   list: [],
@@ -21,8 +23,8 @@ export const state = {
   editing: false, // ayrıntıda düzenleme formu açık
   shots: [], // yeni bulgu formundaki görseller: {blob, url}
   perm: { screen: 'unknown' }, // ekran kaydı izni (/api/permission)
-  source: localStorage.getItem('source') || '', // kaynak süzgeci: '' | user | ai
-  imagesOnly: localStorage.getItem('imagesOnly') === '1',
+  source: '', // kaynak süzgeci: '' | user | ai
+  imagesOnly: false,
   quick: null, // kısayolla açılan hızlı kayıt: { returnAfter }
   xray: null, // yeni bulgu formundaki yakalamanın x-ray'i
   xrayPick: { meta: true, elements: true, text: true },
@@ -142,4 +144,20 @@ export function promptDialog({ title, placeholder = '', ok = 'Tamam' }) {
   return new Promise((resolve) => {
     dlg.addEventListener('close', () => resolve(dlg.returnValue === 'yes' && input.value.trim() ? input.value.trim() : null), { once: true });
   });
+}
+
+// loadPrefs / savePref: hatırlanan seçimler depodaki config.json'da (/api/prefs). localStorage kullanılmaz: pencerenin
+// adresi her açılışta başka porttadır, localStorage da porta bağlıdır; seçimler her açılışta sıfırlanıyordu.
+export async function loadPrefs() {
+  let p = {};
+  try { p = await api('/api/prefs'); } catch { /* varsayılanlarla aç */ }
+  state.project = p.project || '';
+  state.filter = p.filter || 'active';
+  state.source = p.source || '';
+  state.imagesOnly = p.imagesOnly === '1';
+  state.lastProject = p.lastProject || '';
+}
+
+export function savePref(key, value) {
+  postJSON('/api/prefs', { key, value: String(value) }).catch((e) => toast(e.message, true));
 }

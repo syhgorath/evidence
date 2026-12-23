@@ -37,14 +37,14 @@ Kod kuralları ve otomatik kalite kapısı: [standards.md](standards.md).
 
 Dil: arayüz Türkçe yazılır. İngilizce seçiliyse `i18n` açılışta sayfadaki metinleri ve sonradan eklenenleri
 (MutationObserver) `phrases-en.js` tablosuyla çevirir; modüller metinlerini değiştirmez. Kullanıcı verisi gösteren
-öğeler `translate="no"` taşır ve çevrilmez. Tercih `config.json`'da (`/api/lang`): pencerenin adresi her açılışta başka
-porttadır, `localStorage` kalıcı değildir.
+öğeler `translate="no"` taşır ve çevrilmez. Tercih `config.json`'da (`/api/lang`); hatırlanan seçimler (proje, süzgeçler) de orada (`/api/prefs`):
+pencerenin adresi her açılışta başka porttadır, `localStorage` kalıcı değildir (kalite kapısı yasaklar).
 
 ## Veri
 
 ```
 <kök>/store.json                     {"format": 1}
-<kök>/config.json                    {"hotkey": "ctrl+alt+e", "lang": "tr"}   (isteğe bağlı)
+<kök>/config.json                    {"hotkey": "ctrl+alt+e", "lang": "tr", "ui": {"project": …, "filter": …}}   (isteğe bağlı)
 <kök>/projects/<proje>/.lock
 <kök>/projects/<proje>/.next                       sonraki bulgu numarası (silinen numara yeniden verilmez)
 <kök>/projects/<proje>/project.json               {"repo": "/…"} bağlı klasör (isteğe bağlı)

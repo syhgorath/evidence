@@ -39,6 +39,12 @@ func setup(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return setupWithStore(t, st)
+}
+
+// setupWithStore: aynı depoyla yeni bir sunucu (yeniden açılışı taklit eder: yeni port, yeni oturum).
+func setupWithStore(t *testing.T, st *store.Store) *env {
+	t.Helper()
 	s := New(st)
 	ln, openURL, err := s.Listen()
 	if err != nil {

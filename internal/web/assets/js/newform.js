@@ -1,6 +1,6 @@
 // Yeni bulgu formu: görsel toplama (yapıştır, sürükle, pano, ekrandan), kaydetme.
 
-import { $, api, el, parseContext, state, toast } from './core.js';
+import { $, api, el, parseContext, savePref, state, toast } from './core.js';
 import { openImageEditor } from './editor.js';
 import { refresh } from './refresh.js';
 import { setXRay } from './xray.js';
@@ -16,7 +16,7 @@ export function openNew(opts = {}) {
   clearShots();
   $('#new-err').hidden = true;
   state.quick = opts.quick ? { returnAfter: !!opts.returnAfter } : null;
-  form.project.value = opts.project || (opts.quick && localStorage.getItem('lastProject')) || state.project || '';
+  form.project.value = opts.project || (opts.quick && state.lastProject) || state.project || '';
   if (opts.title) form.title.value = opts.title;
   // bağlam: ön plandaki uygulama ve adaptörün gönderdikleri (anahtar=değer satırları)
   const ctx = { ...(opts.app ? { app: opts.app } : {}), ...(opts.context || {}) };
@@ -124,11 +124,12 @@ export async function saveNew(ev) {
     $('#dlg-new').close();
     clearShots();
     toast(`${f.project} #${f.id} kaydedildi`);
-    localStorage.setItem('lastProject', f.project);
+    state.lastProject = f.project;
+    savePref('lastProject', f.project);
     state.view = 'project';
     state.project = f.project;
-    localStorage.setItem('project', f.project);
-    if (state.filter === 'fixed') state.filter = 'active';
+    savePref('project', f.project);
+    if (state.filter === 'fixed') { state.filter = 'active'; savePref('filter', 'active'); }
     state.selected = f.id;
     state.editing = false;
     await refresh(true);

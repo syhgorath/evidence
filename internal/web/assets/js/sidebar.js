@@ -1,6 +1,6 @@
 // Kenar çubuğu: projeler, çöp bağlantısı, araç çubuğu başlığı.
 
-import { $, api, el, state } from './core.js';
+import { $, api, el, savePref, state } from './core.js';
 import { renderDetail } from './detail.js';
 import { loadList, renderList } from './list.js';
 
@@ -50,7 +50,7 @@ export function selectProject(name) {
   if (state.view === 'project' && name === state.project) return;
   state.view = 'project';
   state.project = name;
-  localStorage.setItem('project', name);
+  savePref('project', name);
   state.selected = null;
   state.detail = null;
   state.editing = false;

@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -116,8 +117,9 @@ type Image struct {
 
 // Store: kök klasördeki depo.
 type Store struct {
-	Root string
-	now  func() time.Time
+	Root  string
+	now   func() time.Time
+	cfgMu sync.Mutex // config.json oku-değiştir-yaz (arayüz tercihleri art arda gelebilir)
 }
 
 // Format: bu sürümün yazdığı depo biçimi. Biçim değişirse artırılır ve Open eski biçimi taşır;

@@ -1,6 +1,6 @@
 // Proje ayarları penceresi: yeniden adlandırma, bağlı klasör (ve AI'a bağlama komutu), diskteki özet.
 
-import { $, api, confirmDialog, el, postJSON, state, toast } from './core.js';
+import { $, api, confirmDialog, el, postJSON, savePref, state, toast } from './core.js';
 import { loadList } from './list.js';
 import { loadProjects, loadTrash } from './sidebar.js';
 
@@ -82,7 +82,7 @@ async function rename(old, name) {
   let res;
   try { res = await postJSON('/api/project/rename', { project: old, name }); } catch (e) { toast(e.message, true); return; }
   state.project = res.project;
-  localStorage.setItem('project', res.project);
+  savePref('project', res.project);
   state.selected = null;
   state.detail = null;
   await loadProjects(true);

@@ -1,6 +1,6 @@
 // Giriş noktası: olay bağlantıları ve açılış.
 
-import { $, api, confirmDialog, postJSON, state, toast } from './core.js';
+import { $, api, confirmDialog, loadPrefs, postJSON, savePref, state, toast } from './core.js';
 import { renderDetail } from './detail.js';
 import { wireEditor } from './editor.js';
 import { emptyTrash, loadList, renderList, visibleList } from './list.js';
@@ -29,18 +29,18 @@ function wire() {
     const f = e.target.dataset && e.target.dataset.f;
     if (!f || f === state.filter) return;
     state.filter = f;
-    localStorage.setItem('filter', f);
+    savePref('filter', f);
     loadList();
   });
   $('#source-filter').addEventListener('click', (e) => {
     if (e.target.dataset.s === undefined) return;
     state.source = e.target.dataset.s;
-    localStorage.setItem('source', state.source);
+    savePref('source', state.source);
     renderList();
   });
   $('#img-filter').addEventListener('click', () => {
     state.imagesOnly = !state.imagesOnly;
-    localStorage.setItem('imagesOnly', state.imagesOnly ? '1' : '');
+    savePref('imagesOnly', state.imagesOnly ? '1' : '');
     renderList();
   });
   $('#btn-archive-closed').addEventListener('click', archiveClosed);
@@ -103,6 +103,7 @@ function wire() {
 }
 
 await initI18n(); // çeviri ilk çizimden önce kurulur
+await loadPrefs();
 wire();
 loadInfo();
 loadPermission();

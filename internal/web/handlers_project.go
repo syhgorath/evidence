@@ -122,3 +122,25 @@ func (s *Server) saveLang(w http.ResponseWriter, r *http.Request) {
 	}
 	s.lang(w, r)
 }
+
+// prefs: arayüzün hatırladığı seçimler (seçili proje, süzgeçler). localStorage her açılışta değişen porta bağlı olduğu
+// için kalıcı değil; bunlar config.json'da tutulur.
+func (s *Server) prefs(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, s.Store.UIPrefs())
+}
+
+func (s *Server) savePref(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Key   string `json:"key"`
+		Value string `json:"value"`
+	}
+	if err := decodeJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	if err := s.Store.SetUIPref(in.Key, in.Value); err != nil {
+		writeErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

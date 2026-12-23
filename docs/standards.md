@@ -18,7 +18,7 @@ Bir sınırı gerçekten değiştirmek gerekiyorsa değer `quality_test.go`'da g
 | Betik (`.sh`, `.swift`) | ≤ 200 satır | |
 | Paket katmanları | aşağıdaki tablo | Bağımlılık yönü tek: alt katman üst katmanı bilmez |
 | Dış bağımlılık | yalnız izin listesi (`webview_go`, yalnız `cmd/evidence`) | Yeni bağımlılık gerekçe ister |
-| Yasak JS API'leri | `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`, dizgeli `setTimeout` | XSS; metin `textContent`/`el()` ile yazılır |
+| Yasak JS API'leri | `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`, dizgeli `setTimeout`, `localStorage`/`sessionStorage` | XSS; metin `textContent`/`el()` ile yazılır. Pencerenin portu her açılışta değişir, depolama porta bağlıdır: kalıcı tercih `/api/prefs` (config.json) |
 | HTML | satır içi `style=` ve `onclick=` yok | CSP (`script-src 'self'`, `style-src 'self'`) |
 | CSS renkleri | ham renk yalnız `:root` jetonlarında, bileşenler `var(--…)` | Tema tutarlılığı (açık/koyu) |
 | Saf JS modülleri | `search.js`, `pixel.js`, `keys.js`, `xraydata.js`, `i18ndata.js`, `phrases-en.js`: içe aktarma ve DOM yok | Node ile bağımlılıksız test edilebilsin |

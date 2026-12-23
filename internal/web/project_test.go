@@ -93,3 +93,20 @@ func TestLangAPI(t *testing.T) {
 		t.Fatalf("kalıcı değil: %s", b)
 	}
 }
+
+// Tercihler sunucu yeniden açılınca (yeni port, yeni localStorage) da durmalı: depo aynı, sunucu yeni.
+func TestPrefsSurviveRestart(t *testing.T) {
+	e := setup(t)
+	if r, _ := e.do(t, "POST", "/api/prefs", []byte(`{"key":"project","value":"keylab"}`), "application/json"); r.StatusCode != 204 {
+		t.Fatalf("kaydet: %d", r.StatusCode)
+	}
+	e.do(t, "POST", "/api/prefs", []byte(`{"key":"filter","value":"archived"}`), "application/json")
+	if r, _ := e.do(t, "POST", "/api/prefs", []byte(`{"key":"filter","value":"x"}`), "application/json"); r.StatusCode != 400 {
+		t.Fatalf("geçersiz değer: %d", r.StatusCode)
+	}
+	e2 := setupWithStore(t, e.srv.Store)
+	_, b := e2.do(t, "GET", "/api/prefs", nil, "")
+	if !bytes.Contains(b, []byte(`"project":"keylab"`)) || !bytes.Contains(b, []byte(`"filter":"archived"`)) {
+		t.Fatalf("yeni sunucu tercihleri görmedi: %s", b)
+	}
+}
