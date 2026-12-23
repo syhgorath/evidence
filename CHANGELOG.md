@@ -33,6 +33,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - `AGENTS.md` / `CLAUDE.md`: bu repoda çalışan yapay zekâ ajanları için kurallar (her değişiklikte `scripts/check.sh`, sınır aşılınca bölme).
 
 ### Değişti
+- CI: macOS pencereli derleme her push'ta değil, haftada bir (pazartesi) ve elle çalışır (`macos.yml`); macOS runner kapasitesi yetmeyince iptal olan iş, koşuyu kırmızı gösteriyordu. Kapı `linux` işi; macOS denetimi her değişiklikte yerelde `scripts/check.sh`.
 - MCP ve hook, varsa kurulu `Evidence.app`'in ikilisini kullanır (tek ikili: uygulama güncellenince MCP de güncellenir). `mcp-config` de öyle.
 - `build-app.sh --install` açık Evidence'ı düzgünce kapatıp yeni sürümü açar (`--no-restart` ile kapatmaz).
 - Süzgeç mantığı (aktif / tümü / arşiv / durum) CLI, API ve MCP'de üç kopya yerine tek yerde: `store.Query`. Durumların Türkçe adları `internal/export`'ta.

@@ -57,4 +57,4 @@ Yeni paket eklenince `quality_test.go` içindeki `allowedImports`'a katmanıyla 
 scripts/check.sh      # gofmt, vet, -race testler (kalite kapısı dahil), derlemeler, node testleri, betik sözdizimi
 ```
 
-GitHub CI'da aynı denetimlerin `linux` işi kapıdır; macOS pencere derlemesi yerelde `check.sh` ile denetlenir.
+GitHub CI'da aynı denetimlerin `linux` işi kapıdır; macOS pencere derlemesi her değişiklikte yerelde `check.sh` ile, GitHub'da haftada bir (`macos.yml`) denetlenir.

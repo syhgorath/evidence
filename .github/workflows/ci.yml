@@ -34,25 +34,3 @@ jobs:
           cd internal/web && node --test jstest/*.test.mjs
       - name: Betik sözdizimi
         run: for f in scripts/*.sh; do bash -n "$f"; done
-
-  # Bilgi amaçlı: macOS'a özgü pencereli derleme (CGO + -tags webview). GitHub'ın macOS arm64 runner kapasitesi
-  # yetersiz kaldığında iş başlamadan iptal olabiliyor; bu yüzden yalnız main'e push'ta çalışır ve sonucu kapı
-  # değildir. Aynı denetim yerelde scripts/check.sh ile yapılır (scripts/release.sh --local-ci).
-  macos:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: macos-latest
-    timeout-minutes: 20
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-          cache: false
-      - name: Testler
-        run: go test -count=1 ./...
-      - name: Pencere derlemesi (-tags webview)
-        run: |
-          go mod verify
-          CGO_ENABLED=1 go vet -tags webview ./cmd/evidence
-          CGO_ENABLED=1 go build -trimpath -tags webview -o /tmp/evidence-window ./cmd/evidence && /tmp/evidence-window version

@@ -1,0 +1,30 @@
+name: macos
+# Haftalık (pazartesi 06:00 UTC) ve elle: macOS'a özgü pencereli derleme (CGO + -tags webview) ve testler.
+# Her push/PR'da çalışmaz: GitHub'ın macOS arm64 runner kapasitesi yetersiz kaldığında iş başlamadan iptal
+# oluyor ve iptal, koşuyu kırmızı gösteriyordu. Asıl kapı ci.yml'deki linux işi; aynı macOS denetimi her
+# değişiklikte yerelde scripts/check.sh ile (sürümde scripts/release.sh --local-ci) yapılır.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Testler
+        run: go test -count=1 ./...
+      - name: Pencere derlemesi (-tags webview)
+        run: |
+          go mod verify
+          CGO_ENABLED=1 go vet -tags webview ./cmd/evidence
+          CGO_ENABLED=1 go build -trimpath -tags webview -o /tmp/evidence-window ./cmd/evidence && /tmp/evidence-window version

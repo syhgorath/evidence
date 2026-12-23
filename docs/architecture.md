@@ -94,9 +94,10 @@ Uyumluluk kuralları:
 commit'lenmemiş değişiklikle derlenmişse bu da yazılır. Böylece açık uygulamanın ya da MCP ikilisinin hangi koddan
 derlendiği tek bakışta görülür.
 
-**CI:** GitHub'da `linux` işi asıl kapıdır; `macos` işi (pencereli derleme) yalnız `main`'e push'ta ve bilgi amaçlıdır,
-çünkü macOS runner kapasitesi yetersiz kaldığında iş başlamadan iptal olabiliyor. Aynı denetimlerin tamamı, macOS
-pencere derlemesi dahil, yerelde `scripts/check.sh` ile çalışır. Self-hosted runner kullanılmaz: repo public olduğu
+**CI:** GitHub'da `ci.yml` içindeki `linux` işi her push ve PR'da çalışan kapıdır. macOS pencereli derlemesi ayrı
+`macos.yml` iş akışında haftada bir (pazartesi) ve elle (`gh workflow run macos.yml`) çalışır: macOS runner kapasitesi
+yetersiz kaldığında iş başlamadan iptal oluyor ve iptal, her koşuyu kırmızı gösteriyordu. Aynı denetimlerin tamamı,
+macOS pencere derlemesi dahil, her değişiklikte yerelde `scripts/check.sh` ile çalışır. Self-hosted runner kullanılmaz: repo public olduğu
 için dışarıdan gelen bir PR geliştiricinin makinesinde kod çalıştırabilirdi.
 
 Sürüm çıkarma: `VERSION`'ı artır, `CHANGELOG.md`'de `[Unreleased]` içeriğini yeni başlığa taşı, commit → `main`'e it →
