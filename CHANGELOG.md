@@ -46,6 +46,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - CSS renkleri tasarım jetonlarına taşındı.
 
 ### Düzeltildi
+- İzlemede bölge seçilince kayıt ekranın o köşesinde o an ne varsa onu alıyordu: başka masaüstüne ya da uygulamaya geçince onlar (ve Evidence'ın kendi formu) kayda giriyordu. Bölge artık altındaki pencerenin kendi görüntüsünden kesilir; altında pencere yoksa kullanıcı başka masaüstündeyken örnek alınmaz.
 - Seçim ekranında Esc çalışmıyordu (kenarlıksız katman klavyeyi alamıyordu); ⌃⌥E ve ⌃⌥R seçiminde artık Esc ve üstteki Durdur vazgeçirir.
 - İzlemede ekranı dolduran bir pencere seçilince Durdur paneli ekranın dışına (Dock altına) düşüyordu; panel artık sığmazsa çerçevenin içinde sağ üst köşede durur ve hep görünür alanda kalır. Panel hiç gizlenmez (yalnız çerçeve, önüne pencere gelince); görünmez saydam pencereler "örtüyor" sayılmaz.
 - İzleme çerçevesi ve paneli her pencerenin üstünde duruyordu (izlenen yerin önüne Evidence ya da başka bir pencere gelince de görünüyordu). Artık izlenen pencere öndeyken görünür, önüne başka pencere gelince gizlenir; kayıt sürer.

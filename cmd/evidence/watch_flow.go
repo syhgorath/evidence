@@ -40,7 +40,10 @@ var (
 	curWatcher  *watcher // menüdeki "ona git" için
 )
 
-var errWindowGone = errors.New("izlenen pencere yok")
+var (
+	errWindowGone = errors.New("izlenen pencere yok")
+	errOtherSpace = errors.New("kullanıcı başka masaüstünde")
+)
 
 type watcher struct {
 	t         watchTarget
@@ -319,8 +322,15 @@ func (w *watcher) sample() watch.Sample {
 
 // grab: bölge modunda ekranın o dikdörtgeni; öğe/pencere modunda pencerenin kendi görüntüsünden kesit
 // (üstüne başka pencere gelse de izlenen pencere görünür).
+//
+// Bölge de, altında bir pencere varsa o pencerenin görüntüsünden kesilir: ekrandan alınsaydı kullanıcı başka
+// masaüstüne ya da uygulamaya geçince o köşede ne varsa (başka uygulamalar, Evidence'ın kendi formu) kayda
+// girerdi. Altında pencere yoksa ekrandan alınır, ama kullanıcı çerçevenin masaüstünde değilken örnek alınmaz.
 func (w *watcher) grab() ([]byte, watch.Sig, error) {
-	if w.mode == modeRegion || w.t.wid == 0 {
+	if w.t.wid == 0 {
+		if !onMain(w.dispatch, watchOnActiveSpace) {
+			return nil, watch.Sig{}, errOtherSpace
+		}
 		b, err := capture.Rect(w.rect.X, w.rect.Y, w.rect.W, w.rect.H)
 		if err != nil {
 			return nil, watch.Sig{}, err

@@ -170,6 +170,9 @@ static void evidenceWatchRaise(double cx, double cy) {
 
 static void evidenceWatchSetAnchor(unsigned int wid) { evWatchAnchor = wid; }
 
+// evidenceWatchOnActiveSpace: kullanıcı çerçevenin (seçimin yapıldığı) masaüstünde mi.
+static int evidenceWatchOnActiveSpace(void) { return (evWatchFrame != nil && evWatchFrame.isOnActiveSpace) ? 1 : 0; }
+
 // evWatchPanelIn: panelin yeri (Cocoa): çerçevenin üstü, sığmazsa altı, o da sığmazsa (ekranı dolduran pencere)
 // çerçevenin içinde sağ üst köşe. Her durumda vis'e (menü çubuğu ve Dock dışı görünür alan) sıkıştırılır; panel
 // ekran dışına düşüp Durdur kaybolmasın.
@@ -294,7 +297,6 @@ static int evidenceWatchWindowRect(unsigned int wid, double *x, double *y, doubl
 import "C"
 
 import (
-	"sync"
 	"unsafe"
 
 	"evidence/internal/store"
@@ -322,6 +324,9 @@ func watchRaise(r store.XRayRect) { C.evidenceWatchRaise(C.double(r.X+r.W/2), C.
 // watchSetAnchor: izlenen pencere (0: çerçeve her zaman görünür, ör. pencere bilinmiyor). Ana iş parçacığında.
 func watchSetAnchor(wid uint32) { C.evidenceWatchSetAnchor(C.uint(wid)) }
 
+// watchOnActiveSpace: ana iş parçacığında (onMain ile).
+func watchOnActiveSpace() bool { return C.evidenceWatchOnActiveSpace() == 1 }
+
 // watchGotoTarget: ana iş parçacığında.
 func watchGotoTarget(pid int, el unsafe.Pointer) { C.evidenceWatchGoto(C.int(pid), el) }
 func watchStartMonitor()                         { C.evidenceWatchStartMonitor() }
@@ -348,48 +353,3 @@ func windowRect(wid uint32) (store.XRayRect, bool) {
 }
 
 // Geri çağırmalar (yerel olay → izleme döngüsü). Döngü yokken yok sayılır.
-// watchSignals: izleme döngüsünün dinlediği olaylar.
-type watchSignals struct {
-	stop   chan struct{}   // Durdur: izleme biter, son hali formda açılır
-	detail chan struct{}   // Detay: o ana kadarki hal formda, izleme sürer
-	finish chan struct{}   // Detay formunda Tamam: bulgu kaydedildi, izleme sessizce biter
-	clicks chan [2]float64 // küresel tıklamalar
-}
-
-var (
-	watchCbMu sync.Mutex
-	watchSig  *watchSignals
-)
-
-func setWatchSignals(s *watchSignals) {
-	watchCbMu.Lock()
-	watchSig = s
-	watchCbMu.Unlock()
-}
-
-// sendSignal: döngü yoksa ya da meşgulse yok sayılır (ana iş parçacığı beklemesin).
-func sendSignal(pick func(*watchSignals) chan struct{}) {
-	watchCbMu.Lock()
-	defer watchCbMu.Unlock()
-	if watchSig != nil {
-		select {
-		case pick(watchSig) <- struct{}{}:
-		default:
-		}
-	}
-}
-
-func watchStopPressed()   { sendSignal(func(s *watchSignals) chan struct{} { return s.stop }) }
-func watchDetailPressed() { sendSignal(func(s *watchSignals) chan struct{} { return s.detail }) }
-func watchFinishQuiet()   { sendSignal(func(s *watchSignals) chan struct{} { return s.finish }) }
-
-func watchClicked(x, y float64) {
-	watchCbMu.Lock()
-	defer watchCbMu.Unlock()
-	if watchSig != nil {
-		select {
-		case watchSig.clicks <- [2]float64{x, y}:
-		default: // döngü yetişemiyorsa tıklama atlanır (ana iş parçacığı beklemesin)
-		}
-	}
-}

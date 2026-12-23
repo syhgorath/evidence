@@ -106,7 +106,9 @@ bellekte tutulur; özet penceresinde kaydedilmezse hiçbir şey diske yazılmaz.
   tıklanabilir küçük bir pencere. İkisi de x-ray'de ve karelerde görünmez (görüntü alınırken dışarıda bırakılır).
 - **Öğe modunda görüntü pencereden alınır** (pencere kimliğiyle): üstüne başka pencere gelse ya da kullanıcı başka
   masaüstüne geçse de izlenen pencerenin içi kaydedilir. Pencere küçültülürse kayıt "pencere gizli" olayı yazar.
-  **Bölge modunda** ekranın o dikdörtgeni o an ne gösteriyorsa o kaydedilir.
+  **Bölge modunda** da, bölgenin altında bir pencere varsa o pencerenin görüntüsünden kesilir (önce ekrandan
+  alınıyordu; kullanıcı başka masaüstüne/uygulamaya geçince onlar kayda giriyordu). Altında pencere yoksa ekrandan
+  alınır, kullanıcı çerçevenin masaüstünde değilken örnek alınmaz.
 - **Tıklama algılama:** küresel fare izleme; Erişilebilirlik izni gerekir (x-ray zaten istiyor). İzin yoksa kayıt
   ilk görünür değişiklikle başlar.
 - **Erişilebilirlik:** öğe alt ağacının (en çok ~60 öğe) durumu her örnekte okunur ve bir öncekiyle karşılaştırılır.

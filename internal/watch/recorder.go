@@ -75,9 +75,9 @@ func (r *Recorder) lastFrame() int { return len(r.frames) - 1 }
 func (r *Recorder) Add(s Sample) int {
 	if s.Hidden != r.hidden {
 		r.hidden = s.Hidden
-		msg := "izlenen pencere yeniden görünür"
+		msg := "izlenen yer yeniden görünür"
 		if s.Hidden {
-			msg = "izlenen pencere görünmüyor (küçültüldü ya da kapandı)"
+			msg = "izlenen yer görünmüyor (pencere küçültüldü, kapandı ya da başka masaüstüne geçildi)"
 		}
 		r.events = append(r.events, event{s.At, store.TLNote, msg, -1})
 	}
