@@ -41,6 +41,7 @@ durum ve yardımcılar `core`; saf hesaplar `search` (store.Match ile aynı kura
 <kök>/config.json                    {"hotkey": "ctrl+alt+e"}   (isteğe bağlı)
 <kök>/projects/<proje>/.lock
 <kök>/projects/<proje>/.next                       sonraki bulgu numarası (silinen numara yeniden verilmez)
+<kök>/projects/<proje>/project.json               {"repo": "/…"} bağlı klasör (isteğe bağlı)
 <kök>/trash/<proje>/<no>/{finding.json, shot-N, .deleted}   çöp (geri alınabilir)
 <kök>/projects/<proje>/<no>/finding.json
 <kök>/projects/<proje>/<no>/shot-N.png|jpg
@@ -49,6 +50,7 @@ durum ve yardımcılar `core`; saf hesaplar `search` (store.Match ile aynı kura
 - Kök: `$EVIDENCE_HOME`, yoksa `~/Library/Application Support/evidence`.
 - Yazmalar geçici dosya + `fsync` + `rename` ile atomik; bulgu numarası proje kilidi altında verilir.
 - Görsel adları bulgu içinde hiç yinelenmez (`next_shot`): düzenlenen ya da silinen görselin adı yeni görsele verilmez, böylece önbellekteki eski (ör. gizlenmemiş) görsel gösterilmez. Görsel düzenlenince orijinal dosya silinir.
+- Yeniden adlandırma proje ve çöp klasörlerini `rename` ile taşır, bulguların `project` alanını yeniler ve bağlı klasördeki `.evidence.json` eski adı gösteriyorsa yeni adı yazar (diğer alanlar ve dosya izni korunur). Dolu ada taşınmaz; birleştirme yok.
 - Silme bulgu klasörünü `trash/` altına taşır (aynı dosya sisteminde `rename`); AI (MCP) çöpü görmez. Kalıcı silme yalnız çöpten.
 - Dışarıdan gelen metin temizlenir (denetim karakterleri, uzunluk sınırları), görsel türü içerikten denetlenir (PNG/JPEG, ≤ 20 MiB, ≤ 10 adet).
 

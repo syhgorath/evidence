@@ -36,6 +36,10 @@ func TestLink(t *testing.T) {
 	if !strings.Contains(string(cfg), `"keylab"`) {
 		t.Fatalf(".evidence.json: %s", cfg)
 	}
+	st, _ := store.Open(os.Getenv("EVIDENCE_HOME"))
+	if m, err := st.ProjectMeta("keylab"); err != nil || m.Repo != repo {
+		t.Fatalf("link proje klasörünü kaydetmedi: %+v %v", m, err)
+	}
 	hook, _ := os.ReadFile(filepath.Join(repo, ".claude", "settings.local.json"))
 	if !strings.Contains(string(hook), "hook session-start") {
 		t.Fatalf("hook: %s", hook)

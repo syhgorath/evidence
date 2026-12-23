@@ -6,6 +6,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 ## [Unreleased]
 
 ### Eklendi
+- **Proje ayarları** (araç çubuğunda proje adının yanındaki ⚙): yeniden adlandırma (bulgular, çöpteki bulgular ve bağlı klasördeki `.evidence.json` yeni ada geçer; dolu ada birleştirme yapılmaz), proje klasörü (AI'a bağlama komutu kopyalanabilir) ve disk özeti (bulgu, görsel, boyut, çöp). `evidence link` bağladığı klasörü kendisi kaydeder.
 - **Adaptör alımı** (`POST /api/ingest`, `docs/adapters.md`): başka bir uygulama (ör. KeyLab) içeriden bağlamını (konsol hataları, başarısız istekler, ekran, sürüm) gönderir; Evidence bölge seçiciyi açar, dışarıdan x-ray ile birleştirir ve formu proje/başlık/bağlam dolu açar. Oturum çerezi değil ayrı anahtar; adres ve anahtar Evidence açıkken `api.json`'da (0600). `direct: true` doğrudan kaydeder.
 - **X-ray (dışarıdan):** yakalanan bölgenin altındaki yapı bulguya eklenir: uygulama (ad, sürüm), pencere başlığı, web içeriğinde sayfa adresi, bölgedeki arayüz öğeleri (rol, başlık, değer, geliştirici kimliği, HTML id ve sınıfları, konum, üst öğe zinciri — macOS erişilebilirlik) ve görüntüdeki yazılar (OCR, Vision; Türkçe destekli). Kaydetmeden önce önizlenir, parça parça çıkarılabilir; ayrıntıda açılır kart; MCP `evidence_get` ve Markdown okunur özetini verir.
 - **Yerel bölge seçici:** sürükleyerek bölge, tek tıklamayla pencere seçimi, Esc iptal; seçim sırasında Evidence pencereleri gizlenir. Görüntü seçilen koordinatlarla alınır (x-ray aynı koordinatları kullanır).

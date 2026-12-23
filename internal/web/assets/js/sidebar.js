@@ -42,6 +42,7 @@ export function renderToolbar() {
   const trash = state.view === 'trash';
   $('#project-title').textContent = trash ? 'Çöp' : (state.project || '—');
   $('#filters').hidden = trash;
+  $('#btn-project').hidden = trash || !state.project;
   $('#btn-empty-trash').hidden = !trash || !state.trash.length;
 }
 

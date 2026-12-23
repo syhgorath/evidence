@@ -57,6 +57,9 @@ func cmdLink(c *cmdCtx) error {
 	}
 	if len(changes) == 0 {
 		fmt.Fprintf(c.out, "%s zaten bağlı (proje: %s); değişiklik yok.\n", abs, project)
+		if !*dry {
+			_ = rememberRepo(project, abs) // önceki sürümle bağlanmış projelerin klasörü de kaydedilsin
+		}
 		return nil
 	}
 	fmt.Fprintf(c.out, "Proje: %s  ·  komut: %s\n", project, preferredBinary())
@@ -76,6 +79,9 @@ func cmdLink(c *cmdCtx) error {
 		if err := writeFileAtomic(ch.path, ch.data); err != nil {
 			return err
 		}
+	}
+	if err := rememberRepo(project, abs); err != nil {
+		fmt.Fprintf(c.errw, "uyarı: proje klasörü Evidence'a kaydedilemedi (%v); yeniden adlandırmada .evidence.json elle güncellenmeli\n", err)
 	}
 	fmt.Fprintln(c.out, "Bağlandı. Yeni bir AI oturumu açın (Claude Code: açık oturumda /mcp ile yeniden bağlanın) ve \"bulgulara bak\" deyin.")
 	fmt.Fprintf(c.out, "Codex için ~/.codex/config.toml:\n  [mcp_servers.evidence-%s]\n  command = %q\n  args = [\"mcp\", \"-repo\", %q]\n", project, preferredBinary(), abs)
@@ -237,4 +243,16 @@ func sessionSummary(project, repo string) string {
 		parts = append(parts, fmt.Sprintf("%d düzeltme kullanıcı onayı bekliyor", len(fixed)))
 	}
 	return fmt.Sprintf("evidence: %s projesinde %s. Kullanıcı \"bulgulara bak\" derse evidence_list ile başla.", proj, strings.Join(parts, ", "))
+}
+
+// rememberRepo: projenin klasörünü depoya yazar (proje ayarlarında görünür; yeniden adlandırma .evidence.json'ı günceller).
+func rememberRepo(project, abs string) error {
+	st, err := openStore()
+	if err != nil {
+		return err
+	}
+	if err := st.EnsureProject(project); err != nil {
+		return err
+	}
+	return st.SetProjectRepo(project, abs)
 }

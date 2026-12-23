@@ -34,6 +34,7 @@
     <header class="toolbar">
       <div class="title-row">
         <h1 id="project-title">—</h1>
+        <button id="btn-project" class="icon" type="button" title="Proje ayarları">⚙</button>
         <button id="btn-empty-trash" class="btn danger small" type="button" hidden>Çöpü boşalt</button>
       </div>
       <input id="search" type="search" placeholder="Ara: başlık, metin, etiket, not, #no  (⌘F)" autocomplete="off" spellcheck="false">
@@ -125,6 +126,11 @@
 <dialog id="dlg-settings" class="dlg small">
   <header class="dlg-head"><h2>Ayarlar</h2><button type="button" class="icon" data-close aria-label="Kapat">✕</button></header>
   <div class="dlg-body" id="settings-body"></div>
+</dialog>
+
+<dialog id="dlg-project" class="dlg small">
+  <header class="dlg-head"><h2>Proje: <span id="project-dlg-title"></span></h2><button type="button" class="icon" data-close aria-label="Kapat">✕</button></header>
+  <div class="dlg-body" id="project-body"></div>
 </dialog>
 
 <dialog id="dlg-prompt" class="dlg small">

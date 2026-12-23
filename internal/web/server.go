@@ -124,6 +124,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /open", s.open)
 	mux.Handle("GET /", s.auth(files))
 	mux.Handle("GET /api/projects", s.auth(http.HandlerFunc(s.projects)))
+	mux.Handle("GET /api/project", s.auth(http.HandlerFunc(s.projectInfo)))
+	mux.Handle("POST /api/project/repo", s.auth(http.HandlerFunc(s.projectRepo)))
+	mux.Handle("POST /api/project/rename", s.auth(http.HandlerFunc(s.projectRename)))
 	mux.Handle("GET /api/findings", s.auth(http.HandlerFunc(s.findings)))
 	mux.Handle("GET /api/finding", s.auth(http.HandlerFunc(s.finding)))
 	mux.Handle("GET /api/image", s.auth(http.HandlerFunc(s.image)))
@@ -215,11 +218,11 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 func writeErr(w http.ResponseWriter, err error) {
 	code := http.StatusInternalServerError
 	switch {
-	case errors.Is(err, store.ErrNotFound):
+	case errors.Is(err, store.ErrNotFound), errors.Is(err, store.ErrNoProject):
 		code = http.StatusNotFound
 	case errors.Is(err, store.ErrBadInput), errors.Is(err, store.ErrBadProject):
 		code = http.StatusBadRequest
-	case errors.Is(err, capture.ErrCancelled):
+	case errors.Is(err, capture.ErrCancelled), errors.Is(err, store.ErrProjectExists):
 		code = http.StatusConflict
 	}
 	writeJSON(w, code, map[string]string{"error": err.Error()})

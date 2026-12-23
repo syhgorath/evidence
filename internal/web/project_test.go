@@ -1,0 +1,79 @@
+package web
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"evidence/internal/store"
+)
+
+func TestProjectSettingsAPI(t *testing.T) {
+	e := setup(t)
+	e.srv.Store.Create("app", store.New{Title: "bir"})
+	repo := filepath.Join(t.TempDir(), "My App")
+	os.MkdirAll(repo, 0o755)
+	os.WriteFile(filepath.Join(repo, store.ConfigFile), []byte(`{"project":"app"}`), 0o644)
+
+	r, b := e.do(t, "GET", "/api/project?project=app", nil, "")
+	if r.StatusCode != 200 || !bytes.Contains(b, []byte(`"findings":1`)) || !bytes.Contains(b, []byte(`"repo":""`)) {
+		t.Fatalf("bilgi: %d %s", r.StatusCode, b)
+	}
+	if r, _ = e.do(t, "GET", "/api/project?project=yok", nil, ""); r.StatusCode != 200 {
+		// olmayan proje: boş özet (kenar çubuğunda görünmeyen ad yine de hata vermesin)
+		t.Fatalf("olmayan proje: %d", r.StatusCode)
+	}
+
+	if r, _ = e.do(t, "POST", "/api/project/repo", jsonBody(t, map[string]string{"project": "app", "repo": "göreli"}), "application/json"); r.StatusCode != 400 {
+		t.Fatalf("göreli yol: %d", r.StatusCode)
+	}
+	r, b = e.do(t, "POST", "/api/project/repo", jsonBody(t, map[string]string{"project": "app", "repo": repo}), "application/json")
+	var info projectSettings
+	json.Unmarshal(b, &info)
+	if r.StatusCode != 200 || info.Repo != repo || !strings.Contains(info.Link, " link -repo '"+repo+"'") {
+		t.Fatalf("klasör bağla: %d %s", r.StatusCode, b)
+	}
+
+	if r, _ = e.do(t, "POST", "/api/project/rename", jsonBody(t, map[string]string{"project": "app", "name": "Kötü"}), "application/json"); r.StatusCode != 400 {
+		t.Fatalf("geçersiz ad: %d", r.StatusCode)
+	}
+	e.srv.Store.Create("dolu", store.New{Title: "x"})
+	if r, _ = e.do(t, "POST", "/api/project/rename", jsonBody(t, map[string]string{"project": "app", "name": "dolu"}), "application/json"); r.StatusCode != 409 {
+		t.Fatalf("dolu ad: %d", r.StatusCode)
+	}
+	if r, _ = e.do(t, "POST", "/api/project/rename", jsonBody(t, map[string]string{"project": "yok", "name": "z"}), "application/json"); r.StatusCode != 404 {
+		t.Fatalf("olmayan proje: %d", r.StatusCode)
+	}
+	r, b = e.do(t, "POST", "/api/project/rename", jsonBody(t, map[string]string{"project": "app", "name": " yeni "}), "application/json")
+	if r.StatusCode != 200 || !bytes.Contains(b, []byte(`"project":"yeni"`)) || !bytes.Contains(b, []byte(store.ConfigFile)) {
+		t.Fatalf("yeniden adlandır: %d %s", r.StatusCode, b)
+	}
+	if cfg, _ := os.ReadFile(filepath.Join(repo, store.ConfigFile)); !bytes.Contains(cfg, []byte(`"yeni"`)) {
+		t.Fatalf(".evidence.json: %s", cfg)
+	}
+}
+
+func jsonBody(t *testing.T, v any) []byte {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func TestShellQuote(t *testing.T) {
+	for in, want := range map[string]string{
+		"/usr/bin/evidence": "/usr/bin/evidence",
+		"/a b/c":            "'/a b/c'",
+		"/it's":             `'/it'\''s'`,
+		"":                  "''",
+	} {
+		if got := shellQuote(in); got != want {
+			t.Errorf("shellQuote(%q) = %s, beklenen %s", in, got, want)
+		}
+	}
+}

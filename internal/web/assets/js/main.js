@@ -9,12 +9,14 @@ import { addShot, grab, onNewClosed, openNew, saveNew } from './newform.js';
 import { refresh } from './refresh.js';
 import { addImagesTo } from './shots.js';
 import { openSettings } from './settings.js';
+import { openProject } from './project.js';
 import { openTrash } from './sidebar.js';
 import { loadInfo, loadPermission } from './system.js';
 
 function wire() {
   $('#btn-new').addEventListener('click', () => openNew());
   $('#btn-settings').addEventListener('click', openSettings);
+  $('#btn-project').addEventListener('click', openProject);
   $('#mcp-warn').addEventListener('click', openSettings);
   $('#dlg-new').addEventListener('close', onNewClosed);
   $('#btn-trash').addEventListener('click', openTrash);

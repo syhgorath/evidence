@@ -31,7 +31,7 @@ Bitti: arka plandaki başka bir uygulamadayken kısayol → bölge → başlık 
 - [x] Bulgu düzenleme (metinler, bağlam, görsel ekle/çıkar/düzenle) ve **silme** (Çöp, geri alma, onaylı kalıcı silme), **arşiv**.
 - [x] Öncelik (yüksek/normal/düşük) ve etiket; MCP listesi önceliğe göre sıralanır.
 - [x] Markdown dışa aktarma (tek bulgu ya da görünen liste) — issue'ya yapıştırmak için.
-- [ ] Proje ayarları: yeniden adlandırma, proje klasörünü bağlama (repo yolu), görsel sayısı/boyut özeti.
+- [x] Proje ayarları: yeniden adlandırma, proje klasörünü bağlama (repo yolu), görsel sayısı/boyut özeti.
 - [ ] İngilizce arayüz (TR/EN düğmesi, KeyLab'daki ifade tablosu yaklaşımı).
 
 ## 3. AI döngüsü

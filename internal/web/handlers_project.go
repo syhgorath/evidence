@@ -1,0 +1,104 @@
+package web
+
+// Proje ayarları: bağlı klasör, diskteki özet, yeniden adlandırma.
+
+import (
+	"net/http"
+	"os"
+	"strings"
+
+	"evidence/internal/store"
+)
+
+type projectSettings struct {
+	Name  string             `json:"name"`
+	Repo  string             `json:"repo"`
+	Stats store.ProjectStats `json:"stats"`
+	Link  string             `json:"link"` // projeyi AI'a bağlayan komut (bağlı klasör varsa)
+}
+
+func (s *Server) projectInfo(w http.ResponseWriter, r *http.Request) {
+	name := r.URL.Query().Get("project")
+	meta, err := s.Store.ProjectMeta(name)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	st, err := s.Store.ProjectStats(name)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	out := projectSettings{Name: name, Repo: meta.Repo, Stats: st}
+	if meta.Repo != "" {
+		out.Link = linkCommand(meta.Repo)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) projectRepo(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Project string `json:"project"`
+		Repo    string `json:"repo"`
+	}
+	if err := decodeJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	if err := s.Store.SetProjectRepo(in.Project, expandHome(strings.TrimSpace(in.Repo))); err != nil {
+		writeErr(w, err)
+		return
+	}
+	s.projectInfo(w, withQuery(r, "project", in.Project))
+}
+
+func (s *Server) projectRename(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Project string `json:"project"`
+		Name    string `json:"name"`
+	}
+	if err := decodeJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	res, err := s.Store.RenameProject(in.Project, strings.TrimSpace(in.Name))
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+// linkCommand: bu ikiliyle "evidence link" komutu (kabukta yapıştırılabilir).
+func linkCommand(repo string) string {
+	bin, err := os.Executable()
+	if err != nil {
+		bin = "evidence"
+	}
+	return shellQuote(bin) + " link -repo " + shellQuote(repo)
+}
+
+func shellQuote(s string) string {
+	if s != "" && strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._-~") == "" {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// expandHome: "~/x" → ev klasörü/x (arayüzde yol yazmayı kolaylaştırır).
+func expandHome(p string) string {
+	if p == "~" || strings.HasPrefix(p, "~/") {
+		if h, err := os.UserHomeDir(); err == nil {
+			return h + p[1:]
+		}
+	}
+	return p
+}
+
+func withQuery(r *http.Request, k, v string) *http.Request {
+	r2 := r.Clone(r.Context())
+	q := r2.URL.Query()
+	q.Set(k, v)
+	r2.URL.RawQuery = q.Encode()
+	return r2
+}

@@ -101,6 +101,9 @@ kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--line); border-
 .set-row h3 { font-size: 13px; margin: 0 0 6px; }
 .set-row p { margin: 4px 0; }
 .set-actions { display: flex; gap: 8px; margin: 8px 0; }
+.set-field { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+.set-field input { flex: 1; min-width: 0; }
+.cmd { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 11px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; user-select: all; }
 input[type=checkbox] { width: auto; margin: 0; }
 .check { flex-direction: row; align-items: center; gap: 6px; font-weight: normal; font-size: 13px; }
 .subfilters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
