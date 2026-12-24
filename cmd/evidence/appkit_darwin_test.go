@@ -15,7 +15,11 @@ import (
 
 func init() { runtime.LockOSThread() }
 
-var mainThread = make(chan func())
+// mainThread: ana iş parçacığının kuyruğu (sıralı; uygulamadaki webview Dispatch gibi beklemeden ekler).
+var mainThread = make(chan func(), 256)
+
+// mainDispatch: uygulamadaki dispatch'in test karşılığı.
+func mainDispatch(f func()) { mainThread <- f }
 
 func TestMain(m *testing.M) {
 	done := make(chan int)

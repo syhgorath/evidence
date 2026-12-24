@@ -116,7 +116,12 @@ bellekte tutulur; özet penceresinde kaydedilmezse hiçbir şey diske yazılmaz.
 - **Erişilebilirlik:** öğe alt ağacının (en çok ~60 öğe) durumu her örnekte okunur ve bir öncekiyle karşılaştırılır.
 - **Güvenlik sınırları:** en çok 5 dakika (sonra kendiliğinden durur ve özeti açar), en çok 60 kare bellekte.
 - **Test:** fark algılama, olay üretimi (öğe ağacı karşılaştırması), zaman çizgisi metni ve kare seçimi saf Go/JS
-  modülleri olarak birim testli; çerçeve/panel/izin akışı elle denenir.
+  modülleri olarak birim testli. Seçimden sonraki akış (`runWatch`) uçtan uca testli
+  (`cmd/evidence/watch_e2e_darwin_test.go`, `check.sh`'ta her seferinde): clang ile derlenen ayrı bir hedef
+  uygulamanın penceresinde gerçek çerçeve, panel, yakalama ve gözlemciyle; tıklama, Detay, Durdur ve Kaydet
+  uygulamadaki giriş noktalarından verilir, her adımda çerçeve/panelin durumu ve forma giden sonuç denetlenir.
+  Ekran kaydı izni yoksa atlanır. Elle denenenler: kısayol ve seçim ekranı, masaüstleri arası geçiş, gerçek fare,
+  izinler.
 
 ## Süreç, ağ, günlük (aşama 2; kullanıcı kararları 2026-12-24)
 

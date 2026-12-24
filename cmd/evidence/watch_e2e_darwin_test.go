@@ -1,0 +1,262 @@
+//go:build webview && darwin
+
+package main
+
+// İzleme akışının uçtan uca testi: seçimden sonrası (runWatch) gerçek bir hedef pencerede, gerçek çerçeve,
+// panel, yakalama ve gözlemciyle koşar; tıklamalar ve düğmeler (Durdur, Detay, Kaydet) uygulamadaki giriş
+// noktalarından verilir. Hedef, clang ile derlenen ayrı bir uygulama: içi düzenli renk değiştiren küçük bir
+// pencere. Form açılırken uygulama pencereleri öne getirilir (front → showWindow); test de out'ta bunu yapar.
+// Kapsam dışı: kısayol, seçim ekranı, masaüstleri arası geçiş, gerçek fare. Ekran kaydı izni yoksa atlanır.
+
+import (
+	"bufio"
+	"os"
+	"os/exec"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"evidence/internal/capture"
+	"evidence/internal/store"
+)
+
+const e2eTargetSrc = `#import <Cocoa/Cocoa.h>
+int main(void) { @autoreleasepool {
+	[NSApplication sharedApplication];
+	[NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+	NSWindow *w = [[NSWindow alloc] initWithContentRect:NSMakeRect(40, 80, 260, 160)
+		styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+	w.title = @"evidence-e2e";
+	[w orderFrontRegardless];
+	printf("%ld\n", (long)w.windowNumber);
+	fflush(stdout);
+	__block int n = 0;
+	[NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *t) {
+		n++;
+		w.backgroundColor = (n % 2) ? [NSColor systemRedColor] : [NSColor systemBlueColor];
+	}];
+	[NSApp run];
+} }
+`
+
+// e2eWait: form ve kapanış için üst sınır (normalde bir iki örnek aralığı sürer).
+const e2eWait = 30 * time.Second
+
+type e2eTarget struct {
+	pid  int
+	wid  uint32
+	rect store.XRayRect
+}
+
+// startE2ETarget: hedef uygulamayı derleyip başlatır; penceresi ekranda ve yakalanabilir olunca döner.
+func startE2ETarget(t *testing.T) e2eTarget {
+	t.Helper()
+	if _, err := exec.LookPath("clang"); err != nil {
+		t.Skip("clang yok")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(dir+"/target.m", []byte(e2eTargetSrc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("clang", "-fobjc-arc", "-framework", "Cocoa", "-o", dir+"/target", dir+"/target.m").CombinedOutput(); err != nil {
+		t.Fatalf("hedef derlenmedi: %v\n%s", err, out)
+	}
+	cmd := exec.Command(dir + "/target")
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
+	line := make(chan string, 1)
+	go func() {
+		l, _ := bufio.NewReader(stdout).ReadString('\n')
+		line <- strings.TrimSpace(l)
+	}()
+	var wid uint64
+	select {
+	case l := <-line:
+		if wid, err = strconv.ParseUint(l, 10, 32); err != nil {
+			t.Fatalf("pencere numarası okunamadı: %q", l)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("hedef pencere açılmadı")
+	}
+	tg := e2eTarget{pid: cmd.Process.Pid, wid: uint32(wid)}
+	waitFor(t, "hedef pencere ekranda", func() bool {
+		r, ok := windowRect(tg.wid)
+		tg.rect = r
+		return ok && r.W > 0
+	})
+	png, err := capture.Window(tg.wid)
+	if err != nil {
+		t.Skipf("ekran kaydı izni yok (%v); uçtan uca izleme testi atlandı", err)
+	}
+	ocrLines(png) // Vision ilk çağrıda modelini yükler (soğukta saniyeler): Detay'ın süresine karışmasın
+	return tg
+}
+
+type e2eOut struct {
+	x     *store.XRay
+	shots int
+	live  bool
+}
+
+type e2eWatch struct {
+	outs     chan e2eOut
+	gaveBack chan struct{}
+	done     chan struct{}
+}
+
+// startE2EWatch: hedefi izlemeye başlar; çerçeve ya da panel ekrana gelince döner.
+func startE2EWatch(t *testing.T, tg e2eTarget) *e2eWatch {
+	t.Helper()
+	if watchListening() || frameVisible() {
+		t.Fatal("önceki izleme kapanmamış (sinyaller ya da çerçeve duruyor)")
+	}
+	w := &e2eWatch{outs: make(chan e2eOut, 4), gaveBack: make(chan struct{}), done: make(chan struct{})}
+	out := func(shots [][]byte, x *store.XRay, live bool) {
+		mainDispatch(orderFrontWindows) // formu açan front() gibi
+		w.outs <- e2eOut{x: x, shots: len(shots), live: live}
+	}
+	go func() {
+		defer close(w.done)
+		runWatch(watchTarget{rect: tg.rect, pid: tg.pid, wid: tg.wid}, mainDispatch, out, func() { close(w.gaveBack) })
+	}()
+	t.Cleanup(func() {
+		watchStopPressed()
+		select {
+		case <-w.done:
+		case <-time.After(e2eWait):
+			t.Error("izleme kapanmadı")
+		}
+	})
+	// hazır: döngü sinyalleri dinliyor ve çerçeve ekranda (yalnız görünürlük yetmez: önceki izlemeden kalmış olabilir)
+	waitFor(t, "izleme hazır", func() bool { return watchListening() && frameVisible() })
+	return w
+}
+
+func (w *e2eWatch) next(t *testing.T, what string) e2eOut {
+	t.Helper()
+	select {
+	case o := <-w.outs:
+		return o
+	case <-time.After(e2eWait):
+		t.Fatalf("form açılmadı: %s", what)
+		return e2eOut{}
+	}
+}
+
+func (w *e2eWatch) ended(t *testing.T) {
+	t.Helper()
+	select {
+	case <-w.done:
+	case <-time.After(e2eWait):
+		t.Fatal("izleme bitmedi")
+	}
+}
+
+// frameVisible: çerçeve ya da panel ekranda mı (ana iş parçacığının kuyruğunda, önceki işlerden sonra).
+func frameVisible() bool {
+	var v bool
+	onMainThread(func() { v = watchVisible() })
+	return v
+}
+
+func watchListening() bool {
+	watchCbMu.Lock()
+	defer watchCbMu.Unlock()
+	return watchSig != nil
+}
+
+func waitFor(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		if ok() {
+			return
+		}
+	}
+	t.Fatalf("beklenen olmadı: %s", what)
+}
+
+func clickIn(r store.XRayRect) { watchClicked(float64(r.X+r.W/2), float64(r.Y+r.H/2)) }
+
+func countKind(x *store.XRay, kind string) int {
+	n := 0
+	for _, e := range x.Timeline {
+		if e.Kind == kind {
+			n++
+		}
+	}
+	return n
+}
+
+// Tıklanmadan Durdur: kayıt yok, form açılmaz, uygulama eski haline döner, çerçeve kalmaz.
+func TestWatchE2EStopBeforeClick(t *testing.T) {
+	tg := startE2ETarget(t)
+	w := startE2EWatch(t, tg)
+	watchClicked(float64(tg.rect.X-40), float64(tg.rect.Y-40)) // çerçeve dışı: kayıt başlamaz
+	time.Sleep(2 * watchTick)
+	watchStopPressed()
+	w.ended(t)
+	select {
+	case <-w.gaveBack:
+	default:
+		t.Error("kayıt yokken uygulama eski haline dönmedi")
+	}
+	if len(w.outs) > 0 {
+		t.Error("kayıt yokken form açıldı")
+	}
+	if frameVisible() {
+		t.Error("Durdur'dan sonra çerçeve/panel ekranda kaldı")
+	}
+}
+
+// Detay → form (izleme sürer, çerçeve kalır) → Durdur → son hal formda, çerçeve ve panel kalmaz. Gerçek
+// denemede bulunan hata: form açılırken pencereler öne getirilince gizlenen çerçeve geri geliyordu.
+func TestWatchE2EDetailThenStop(t *testing.T) {
+	tg := startE2ETarget(t)
+	w := startE2EWatch(t, tg)
+	clickIn(tg.rect)
+	time.Sleep(4 * watchTick)
+	watchDetailPressed()
+	d := w.next(t, "Detay")
+	if !d.live || d.shots == 0 || countKind(d.x, store.TLClick) != 1 {
+		t.Fatalf("Detay: live=%v kare=%d tıklama=%d; beklenen live, kare>0, 1 tıklama", d.live, d.shots, countKind(d.x, store.TLClick))
+	}
+	if !frameVisible() {
+		t.Error("Detay'dan sonra izleme sürmeli, çerçeve/panel kaybolmamalı")
+	}
+	clickIn(tg.rect)
+	time.Sleep(3 * watchTick)
+	watchStopPressed()
+	f := w.next(t, "Durdur")
+	if f.live || countKind(f.x, store.TLClick) != 2 || f.x.Source != "macos-izleme" {
+		t.Fatalf("Durdur: live=%v tıklama=%d kaynak=%q; beklenen son hal, 2 tıklama", f.live, countKind(f.x, store.TLClick), f.x.Source)
+	}
+	w.ended(t)
+	if frameVisible() {
+		t.Error("Durdur'dan sonra form açılınca çerçeve/panel yeniden göründü")
+	}
+}
+
+// Detay formunda Kaydet: izleme sessizce biter (ikinci form yok), çerçeve kalmaz.
+func TestWatchE2EDetailThenSave(t *testing.T) {
+	tg := startE2ETarget(t)
+	w := startE2EWatch(t, tg)
+	clickIn(tg.rect)
+	time.Sleep(3 * watchTick)
+	watchDetailPressed()
+	w.next(t, "Detay")
+	watchFinishQuiet()
+	w.ended(t)
+	if len(w.outs) > 0 {
+		t.Error("Kaydet'ten sonra ikinci form açıldı")
+	}
+	if frameVisible() {
+		t.Error("Kaydet'ten sonra çerçeve/panel ekranda kaldı")
+	}
+}

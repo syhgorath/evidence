@@ -97,11 +97,25 @@ func watchFlow(srv *web.Server, front func(js string), dispatch func(func())) {
 		return
 	}
 	defer releaseElem(t.elem)
-	w := newWatcher(t, dispatch)
-	w.onDetail = func(shots [][]byte, x *store.XRay) {
+	runWatch(t, dispatch, func(shots [][]byte, x *store.XRay, live bool) {
 		id := srv.AddPendingShots(shots, x)
-		front(quickCaptureJS(id, map[string]any{"app": app, "returnAfter": !visible, "watch": true, "live": true}))
-	}
+		opts := map[string]any{"app": app, "returnAfter": !visible, "watch": true}
+		if live {
+			opts["live"] = true
+		}
+		front(quickCaptureJS(id, opts))
+	}, giveBack)
+}
+
+// watchOutput: izlemenin sonucu forma gider; live: Detay'dan (izleme sürüyor).
+type watchOutput func(shots [][]byte, x *store.XRay, live bool)
+
+// runWatch: seçilmiş hedefi izler ve sonucu out'a verir: Detay'da o ana kadarkini (live), Durdur'da son hali.
+// Detay formunda Kaydet'le bittiyse ya da kayıt hiç başlamadıysa form açılmaz (boşsa giveBack). Uçtan uca
+// test (watch_e2e_darwin_test.go) seçimden sonrasını bununla sürer.
+func runWatch(t watchTarget, dispatch func(func()), out watchOutput, giveBack func()) {
+	w := newWatcher(t, dispatch)
+	w.onDetail = func(shots [][]byte, x *store.XRay) { out(shots, x, true) }
 	w.run()
 	if w.quiet {
 		return // Detay formunda kaydedildi; formu arayüz kapattı
@@ -111,8 +125,7 @@ func watchFlow(srv *web.Server, front func(js string), dispatch func(func())) {
 		return
 	}
 	shots, x := w.result()
-	id := srv.AddPendingShots(shots, x)
-	front(quickCaptureJS(id, map[string]any{"app": app, "returnAfter": !visible, "watch": true}))
+	out(shots, x, false)
 }
 
 func newWatcher(t watchTarget, dispatch func(func())) *watcher {
