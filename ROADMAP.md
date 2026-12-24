@@ -61,9 +61,21 @@ Bitti: yeni bir repoda `evidence link` → yeni Claude oturumu → "bulgulara ba
 - [x] Aşama 1, dışarıdan izleme: ⌃⌥R / menü "İzle…" → öğe ya da bölge → silik çerçeve; çerçeve içindeki ilk
   tıklamayla kayıt, kenardaki Durdur; değişiklik kareleri, öğe durumu (devre dışı/yazı/yeni öğe), OCR farkı →
   zaman çizgisi; özet formunda kare ve satır çıkarma; MCP/Markdown özeti.
-- [ ] Aşama 2, içeriden kayıt (önce GitArc): izleme başlarken uygulamaya "kaydet", Durdur'da "ver"; arka uç olayları
-  (istekler, `git`/`gh` komutları, günlük satırları, kod konumu) aynı zaman çizgisine. Paket mi protokol mü burada
-  karara bağlanır.
+- [x] Aşama 2, dışarıdan arka uç (ilk hedef GitArc): izlenen uygulamanın süreçleri (alt süreçler, komut satırı,
+  çıkış kodu), TCP bağlantıları ve sistem günlüğü aynı zaman çizgisinde, tıklamalara bağlı; düzenli işler "arka plan"
+  satırında. Ayrı "derin izleme" modu yok (kullanıcı kararı). Root/izin gerekmez.
+- [x] Uçtan uca izleme testi (`watch_e2e_darwin_test.go`): ayrı bir hedef uygulamada tıklama, Detay, Durdur, Kaydet;
+  `check.sh`'ta her seferinde. Kısayol, seçim ekranı, masaüstleri ve izinler elle denenir.
+- [ ] Aşama 3, içeriden kayıt: izleme başlarken uygulamaya "kaydet", Durdur'da "ver"; dışarıdan görülemeyenler
+  (isteklerin içeriği, kod konumu, alt süreç çıktısı). Paket mi protokol mü burada karara bağlanır.
+- [ ] Tarayıcı eklentisi (Chrome, sonra; kullanıcı kararı 2026-12-24): izlenen sekmenin istekleri (yöntem, yol,
+  durum, yanıt) ve konsol hataları, tıklanan öğenin tam kimliği; aynı zaman çizgisine `İSTEK`/`KONSOL` olarak.
+  Evidence'la Chrome'un yerel mesajlaşmasıyla (açık port yok). Açık karar: `chrome.debugger` (tam yanıt gövdesi,
+  izleme süresince sekmede sarı şerit) mı, sayfaya `fetch`/`XHR` sarmalayıcısı mı (şeritsiz, bazı istekleri
+  kaçırabilir). Masaüstü (Tauri/WebView) uygulamalarında işe yaramaz; orası aşama 3.
+- [ ] GitArc'ın kendi mesajlarını sistem günlüğüne yazması (GitArc reposunda): günlük katmanı orada şimdilik yalnız
+  sistemin yazdıklarını görüyor.
+- [ ] Birden çok çerçeve (tek kayıt, ortak zaman çizgisi, [A]/[B] kaynak etiketi önerisi).
 - [ ] İzleme kısayolunu ayarlardan değiştirme.
 
 ## 4. Adaptörler (uygulamanın içinden kayıt + otomatik bağlam)

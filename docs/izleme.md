@@ -40,6 +40,9 @@ sözle anlatmak zordur. İzleme modu bu süreci kaydeder ("MR"): değişiklik an
   kayıt sürer. (macOS başka uygulamanın penceresinin hemen üstüne dizmeye izin vermiyor: denendi, en öne çıkıyor.)
 - Çerçeve ve panel yalnız seçimin yapıldığı masaüstünde (Space) durur; başka masaüstüne geçen kullanıcının peşinden
   gelmez. Menüdeki satır izlenen uygulamaya (ve masaüstüne) götürür.
+- Form açılırken (Detay, Durdur sonrası özet) yalnız Evidence'ın asıl pencereleri öne gelir; çerçeve ve panel kendi
+  akışlarında kalır. (İlk gerçek GitArc denemesinde hepsi öne geliyordu: Detay'da çerçeve bulunulan masaüstüne
+  taşınıyor, Durdur ve Kaydet'ten sonra "Kaydediliyor 0:17" diye donmuş kalıyordu; uçtan uca test bunu denetler.)
 - Birden çok çerçeve sonraya bırakıldı (tek kayıt, ortak zaman çizgisi, [A]/[B] kaynak etiketi önerisiyle).
 
 ## Aşamalar
@@ -52,6 +55,10 @@ sözle anlatmak zordur. İzleme modu bu süreci kaydeder ("MR"): değişiklik an
    sürecin çıktısı) için. İzleme başlarken Evidence uygulamaya "kaydet", Durdur'da "ver" der; uygulama yalnız
    o aralıkta kayıt tutar, öncesinde hiçbir şey yapmaz. Paket mi protokol mü sorusu, aşama 1'de Evidence'ın neye
    ihtiyaç duyduğu netleşince yanıtlanacak.
+
+Tarayıcı eklentisi (sonra, kullanıcı kararı 2026-12-24): tarayıcıda çalışan arayüzler için uygulamaya dokunmadan
+"içeriden" kayıt: izlenen sekmenin istekleri ve yanıtları, konsol hataları, tıklanan öğenin tam kimliği. Ayrı mod
+değil, aynı zaman çizgisine yeni türler. Açık karar ve ayrıntılar: ROADMAP 3.6.
 
 ## Aşama 1 akışı
 
