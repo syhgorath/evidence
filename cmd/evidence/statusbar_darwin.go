@@ -19,13 +19,23 @@ extern void evidenceMenuWatch(void);
 extern void evidenceMenuWatchGoto(void);
 extern void evidenceMenuWatchStop(void);
 
-static void evidenceShowWindow(void) {
-	[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
-	[NSApp unhide:nil];
+// evidenceOrderFrontWindows: uygulamanın asıl pencerelerini (başlık çubuklu, panel olmayan) öne getirir.
+// Çerçevesiz yardımcı pencereler (izleme çerçevesi, menü çubuğu, seçim katmanı) ve paneller (izleme paneli)
+// kendi akışlarına aittir: hepsi öne getirilseydi gizlenmiş izleme çerçevesi form her açıldığında (Detay,
+// Durdur sonrası özet) bulunulan masaüstünde yeniden belirirdi. canBecomeMainWindow kullanılmaz: gizli
+// pencerede NO döner, gizlenmiş ana pencere geri gelmezdi.
+static void evidenceOrderFrontWindows(void) {
 	for (NSWindow *w in [NSApp windows]) {
+		if (!(w.styleMask & NSWindowStyleMaskTitled) || [w isKindOfClass:[NSPanel class]]) continue;
 		if ([w isMiniaturized]) [w deminiaturize:nil];
 		[w makeKeyAndOrderFront:nil];
 	}
+}
+
+static void evidenceShowWindow(void) {
+	[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+	[NSApp unhide:nil];
+	evidenceOrderFrontWindows();
 	[NSApp activateIgnoringOtherApps:YES];
 }
 
@@ -268,6 +278,9 @@ func setWatchMenu(title string) {
 
 // showWindow: ana iş parçacığında; uygulamayı Dock'a geri getirip öne alır.
 func showWindow() { C.evidenceShowWindow() }
+
+// orderFrontWindows: ana iş parçacığında; showWindow'un pencere kısmı (uygulamayı etkinleştirmez).
+func orderFrontWindows() { C.evidenceOrderFrontWindows() }
 
 // screenPermission: bu süreç ekranı kaydedebilir mi (istem göstermez). macOS izni yeniden başlatmada uygular.
 func screenPermission() string {

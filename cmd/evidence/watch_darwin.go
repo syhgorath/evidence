@@ -89,6 +89,7 @@ static void evWatchSetupWindow(NSWindow *w) {
 }
 
 static void evWatchCreate(void) {
+	[NSApplication sharedApplication]; // uygulamada zaten var; testte NSApp'i kurar (pencereler [NSApp windows]'a girsin)
 	evWatchFrame = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 10, 10) styleMask:NSWindowStyleMaskBorderless
 		backing:NSBackingStoreBuffered defer:NO];
 	evWatchSetupWindow(evWatchFrame);
@@ -235,6 +236,8 @@ static void evidenceWatchGoto(int pid, void *el) {
 	}
 }
 
+static int evidenceWatchVisible(void) { return (evWatchFrame.isVisible || evWatchPanel.isVisible) ? 1 : 0; }
+
 static void evidenceWatchHide(void) {
 	evWatchAnchor = 0;
 	evWatchShown = 0;
@@ -317,6 +320,9 @@ func watchSetState(recording bool, text string) {
 }
 
 func watchHide() { C.evidenceWatchHide() }
+
+// watchVisible: çerçeve ya da panel ekranda mı. Ana iş parçacığında.
+func watchVisible() bool { return C.evidenceWatchVisible() == 1 }
 
 // watchRaise: izlenen yerin önünde başka pencere varsa çerçeveyi gizler, yoksa gösterir. Ana iş parçacığında.
 func watchRaise(r store.XRayRect) { C.evidenceWatchRaise(C.double(r.X+r.W/2), C.double(r.Y+r.H/2)) }
