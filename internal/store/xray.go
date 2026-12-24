@@ -76,11 +76,17 @@ var (
 	tokenLike = regexp.MustCompile(`\beyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+|\b(?:[A-Za-z0-9]{2,12}_)*[A-Za-z0-9]{20,}\b`)
 	// secretPair: "password=…", "token: …", "Authorization: …" gibi anahtar-değer çiftlerinde değer gizlenir.
 	secretPair = regexp.MustCompile(`(?i)\b(pass(word)?|passwd|parola|şifre|secret|token|api[_-]?key|authorization|cookie|session)(\s*[:=]\s*)((?:bearer|basic)\s+)?(\S+)`)
+	// secretFlag: komut satırında boşlukla verilen değer ("--token X", "-password X"); izleme modunun süreç satırları.
+	secretFlag = regexp.MustCompile(`(?i)(\s--?(?:[a-z]+-)?(?:pass(?:word)?|passwd|secret|token|api-?key|auth)\s+)(\S+)`)
+	// urlCreds: adresteki kullanıcı şifresi ("https://ali:şifre@sunucu").
+	urlCreds = regexp.MustCompile(`(://[^/\s:@]+:)[^@\s/]+@`)
 )
 
 // MaskSecrets: metindeki gizli görünen değerleri "•••" ile değiştirir.
 func MaskSecrets(s string) string {
 	s = secretPair.ReplaceAllString(s, "$1$3•••")
+	s = secretFlag.ReplaceAllString(s, "$1•••")
+	s = urlCreds.ReplaceAllString(s, "$1•••@")
 	return tokenLike.ReplaceAllStringFunc(s, func(m string) string {
 		if strings.HasPrefix(m, "eyJ") && strings.Contains(m, ".") {
 			return "•••" // JWT

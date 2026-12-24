@@ -29,12 +29,19 @@ type frame struct {
 	png []byte
 }
 
-// event: zaman çizgisi olayı; frame, karelerin sırası (-1: kare yok).
+// event: zaman çizgisi olayı; frame, karelerin sırası (-1: kare yok); depth, süreç ağacındaki girinti;
+// pid, olayı üreten süreç (süreç, bağlantı ve günlük olaylarında; yoksa 0).
 type event struct {
 	at    time.Duration
 	kind  string
 	text  string
 	frame int
+	depth int
+	pid   int
+}
+
+func ev(at time.Duration, kind, text string, frame int) event {
+	return event{at: at, kind: kind, text: text, frame: frame}
 }
 
 // Recorder: bir izleme kaydı. Eşzamanlı kullanım için değil (izleyicinin tek döngüsü kullanır).
@@ -51,6 +58,7 @@ type Recorder struct {
 	textInit  bool
 	hidden    bool
 	overflown bool
+	activity  *activity // süreç, bağlantı ve günlük (procs.go); nil: hiç gelmedi
 }
 
 // New: boş kayıt.
@@ -61,12 +69,12 @@ func (r *Recorder) Click(at time.Duration, desc string) {
 	if desc == "" {
 		desc = "tıklama"
 	}
-	r.events = append(r.events, event{at, store.TLClick, desc, r.lastFrame()})
+	r.events = append(r.events, ev(at, store.TLClick, desc, r.lastFrame()))
 }
 
 // Note: izleyicinin kendi notu (ör. süre doldu).
 func (r *Recorder) Note(at time.Duration, text string) {
-	r.events = append(r.events, event{at, store.TLNote, text, -1})
+	r.events = append(r.events, ev(at, store.TLNote, text, -1))
 }
 
 func (r *Recorder) lastFrame() int { return len(r.frames) - 1 }
@@ -79,7 +87,7 @@ func (r *Recorder) Add(s Sample) int {
 		if s.Hidden {
 			msg = "izlenen yer görünmüyor (pencere küçültüldü, kapandı ya da başka masaüstüne geçildi)"
 		}
-		r.events = append(r.events, event{s.At, store.TLNote, msg, -1})
+		r.events = append(r.events, ev(s.At, store.TLNote, msg, -1))
 	}
 	if s.Hidden {
 		return -1
@@ -119,7 +127,7 @@ func (r *Recorder) addFrame(s Sample) int {
 			}
 		}
 	} else {
-		r.events = append(r.events, event{s.At, store.TLFrame, "görünür değişiklik", idx})
+		r.events = append(r.events, ev(s.At, store.TLFrame, "görünür değişiklik", idx))
 	}
 	return idx
 }
@@ -133,7 +141,7 @@ func (r *Recorder) addElems(s Sample) {
 	var msgs []string
 	msgs, r.elems = diffElems(r.elems, r.roles, s.Elems)
 	for _, m := range msgs {
-		r.events = append(r.events, event{s.At, store.TLUI, m, -1})
+		r.events = append(r.events, ev(s.At, store.TLUI, m, -1))
 	}
 }
 
@@ -184,10 +192,10 @@ func (r *Recorder) Text(idx int, lines []string) {
 func (r *Recorder) textEvents(at time.Duration, idx int, sign string, lines []string) {
 	for i, l := range lines {
 		if i == maxTextEvents {
-			r.events = append(r.events, event{at, store.TLText, fmt.Sprintf("%s… ve %d satır daha", sign, len(lines)-i), idx})
+			r.events = append(r.events, ev(at, store.TLText, fmt.Sprintf("%s… ve %d satır daha", sign, len(lines)-i), idx))
 			return
 		}
-		r.events = append(r.events, event{at, store.TLText, sign + fmt.Sprintf("%q", l), idx})
+		r.events = append(r.events, ev(at, store.TLText, sign+fmt.Sprintf("%q", l), idx))
 	}
 }
 

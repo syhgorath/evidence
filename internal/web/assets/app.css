@@ -104,6 +104,11 @@ kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--line); border-
 .tl-ui { color: var(--prog); }
 .tl-text { color: var(--ver); }
 .tl-note { color: var(--err); }
+.tl-proc { color: var(--accent); }
+.tl-net { color: var(--prog); }
+.tl-log { color: var(--err); }
+.tl-d1 { padding-left: 10px; } .tl-d2 { padding-left: 22px; } .tl-d3 { padding-left: 34px; }
+.tl-tree { color: var(--muted); }
 .tl-x { flex: 1; overflow-wrap: anywhere; }
 .tl-shot { color: var(--muted); white-space: nowrap; }
 .tl-rm { font-size: 11px; padding: 0 4px; }

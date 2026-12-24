@@ -60,6 +60,7 @@ type watcher struct {
 	quiet     bool                                // Detay formunda Tamam: bulgu kaydedildi, form açılmaz
 	onDetail  func(shots [][]byte, x *store.XRay) // Detay: o ana kadarki hali forma gönderir
 	title     string                              // menü ve panelde: "Google Chrome › Button "Merge""
+	probe     *procProbe                          // süreç, bağlantı ve günlük gözlemcisi (probe_flow.go); nil olabilir
 }
 
 // watchFlow: tek izleme. İzleme sürerken yeniden çağrılırsa (⌃⌥R'ye ikinci basış) seçim ekranındaysa vazgeçer,
@@ -176,6 +177,8 @@ func (w *watcher) run() {
 		curMu.Unlock()
 	}()
 	w.armedAt = time.Now()
+	w.probe = startProbe(probeTarget(w.t.pid, xrayRegionOf(w.rect, w.t.pid)))
+	defer w.probe.stop()
 	r, wid := w.rect, w.t.wid
 	w.dispatch(func() {
 		watchSetAnchor(wid) // önüne başka pencere gelince çerçeve gizlenir
@@ -199,6 +202,8 @@ func (w *watcher) run() {
 			}
 		case c := <-sig.clicks:
 			w.onClick(c)
+		case e := <-w.probe.ch():
+			w.onProbe(e)
 		case <-tick.C:
 			if !w.onTick() {
 				return
@@ -251,6 +256,7 @@ func (w *watcher) onClick(c [2]float64) {
 	}
 	if !w.recording {
 		w.recording, w.start = true, time.Now()
+		w.probeStart()
 		if w.armed != nil && len(w.armed.PNG) > 0 {
 			before := *w.armed
 			before.At = 0

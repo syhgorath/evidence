@@ -28,3 +28,5 @@ jobs:
           go mod verify
           CGO_ENABLED=1 go vet -tags webview ./cmd/evidence
           CGO_ENABLED=1 go build -trimpath -tags webview -o /tmp/evidence-window ./cmd/evidence && /tmp/evidence-window version
+      - name: Yerel testler (-tags webview; izleme modunun süreç gözlemcisi gerçek süreçlerle)
+        run: CGO_ENABLED=1 go test -count=1 -tags webview ./cmd/evidence

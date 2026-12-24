@@ -2,6 +2,7 @@ package watch
 
 import (
 	"bytes"
+	"fmt"
 	"sort"
 
 	"evidence/internal/store"
@@ -12,8 +13,9 @@ import (
 // Seçilmeyen kareye işaret eden olay görselsiz kalır; başka olayla aynı karedeki "görünür değişiklik" satırı atılır.
 // Kaydı değiştirmez: izleme sürerken "Detay" ile tekrar tekrar alınabilir, kayıt kaldığı yerden sürer.
 func (r *Recorder) Result(max int) ([][]byte, []store.TimelineEvent) {
-	c := *r // son kare kopyaya eklenir; asıl kayıt değişmez
+	c := *r // son kare ve süreç olayları kopyaya eklenir; asıl kayıt değişmez
 	c.frames = append([]frame(nil), r.frames...)
+	c.events = append(append([]event(nil), r.events...), r.activityEvents()...)
 	c.closeLastFrame()
 	if len(c.frames) == 0 || max <= 0 {
 		return nil, c.timeline(map[int]int{})
@@ -107,7 +109,18 @@ func (r *Recorder) timeline(shot map[int]int) []store.TimelineEvent {
 		if e.kind == store.TLFrame && (busy[e.frame] || s == 0) {
 			continue
 		}
-		out = append(out, store.TimelineEvent{T: int(e.at.Milliseconds()), Kind: e.kind, Text: e.text, Shot: s})
+		out = append(out, store.TimelineEvent{T: int(e.at.Milliseconds()), Kind: e.kind, Text: e.text, Shot: s, Depth: e.depth})
 	}
-	return out
+	return capTimeline(out)
+}
+
+// capTimeline: bulgunun kabul ettiği olay sayısını aşan sonu tek bir notla kısaltır.
+func capTimeline(out []store.TimelineEvent) []store.TimelineEvent {
+	if len(out) <= store.MaxTimeline {
+		return out
+	}
+	keep := out[:store.MaxTimeline-1]
+	note := store.TimelineEvent{T: keep[len(keep)-1].T, Kind: store.TLNote,
+		Text: fmt.Sprintf("… zaman çizgisi kısaltıldı: %d olay daha yazılmadı", len(out)-len(keep))}
+	return append(keep, note)
 }

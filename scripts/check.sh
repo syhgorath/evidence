@@ -42,6 +42,10 @@ if [ "$(uname -s)" = "Darwin" ]; then
     CGO_ENABLED=1 go build -trimpath -tags webview -o "$TMP/evidence-window" ./cmd/evidence 2>"$TMP/wv.log" \
         || { cat "$TMP/wv.log"; die "webview derlemesi"; }
     "$TMP/evidence-window" version | sed 's/^/  /'
+    # yerel parçaların testleri (gerçek süreçlerle: izleme modunun süreç gözlemcisi)
+    CGO_ENABLED=1 go test -count=1 -tags webview ./cmd/evidence >"$TMP/wvt.log" 2>&1 \
+        || { cat "$TMP/wvt.log"; die "webview testleri"; }
+    echo "  yerel testler geçti"
 else
     echo "▸ pencere derlemesi atlandı (macOS değil)"
 fi

@@ -46,8 +46,10 @@ sözle anlatmak zordur. İzleme modu bu süreci kaydeder ("MR"): değişiklik an
 
 1. **Dışarıdan izleme (bu taslak).** Her uygulamada çalışır, uygulamaya hiçbir şey eklenmez. Görüntü, erişilebilirlik
    (öğelerin durumu) ve OCR ile **arayüz** zincirini görür: tıklandı → düğme kilitlendi → yazı değişti → hata kartı çıktı.
-2. **İçeriden kayıt (sonra, önce GitArc).** Dışarıdan görülemeyen **arka uç** (istekler, `git`/`gh` komutları, günlük
-   satırları, kod konumu) için. İzleme başlarken Evidence uygulamaya "kaydet", Durdur'da "ver" der; uygulama yalnız
+2. **Dışarıdan arka uç (yapıldı, 2026-12-24, ilk hedef GitArc):** süreç, ağ ve günlük katmanları; aşağıda
+   "Süreç, ağ, günlük". Uygulamaya yine hiçbir şey eklenmez.
+3. **İçeriden kayıt (sonra).** Dışarıdan görülemeyen **arka uç** (isteklerin içeriği, fonksiyon/kod konumu, alt
+   sürecin çıktısı) için. İzleme başlarken Evidence uygulamaya "kaydet", Durdur'da "ver" der; uygulama yalnız
    o aralıkta kayıt tutar, öncesinde hiçbir şey yapmaz. Paket mi protokol mü sorusu, aşama 1'de Evidence'ın neye
    ihtiyaç duyduğu netleşince yanıtlanacak.
 
@@ -115,6 +117,34 @@ bellekte tutulur; özet penceresinde kaydedilmezse hiçbir şey diske yazılmaz.
 - **Güvenlik sınırları:** en çok 5 dakika (sonra kendiliğinden durur ve özeti açar), en çok 60 kare bellekte.
 - **Test:** fark algılama, olay üretimi (öğe ağacı karşılaştırması), zaman çizgisi metni ve kare seçimi saf Go/JS
   modülleri olarak birim testli; çerçeve/panel/izin akışı elle denenir.
+
+## Süreç, ağ, günlük (aşama 2; kullanıcı kararları 2026-12-24)
+
+Kararlar: ilk hedef GitArc; katmanlar süreç, ağ, günlük; **ayrı bir "derin izleme" modu yok**: aynı izleme modu bu
+katmanlarla derinleşir, kayıt, çerçeve, özet ve MCP ortak kalır (birini geliştirmek hepsini geliştirir).
+
+Kök süreç: izlenen pencerenin uygulaması; tarayıcıda yerel bir adres açıksa (`http://127.0.0.1:PORT`, x-ray'in
+`AXURL`'si) o portu dinleyen süreç (terminalden çalışan GitArc, KeyLab, Evidence). Yalnız kök ve onun alt süreçleri
+izlenir; sistemin geri kalanı değil. Root, yeni izin ya da imza yetkisi gerekmez (kullanıcının kendi süreçleri).
+
+| Katman | Nasıl (`cmd/evidence/probe_*.go`) | Zaman çizgisinde |
+|---|---|---|
+| Süreç | kqueue `EVFILT_PROC` (alt süreç, exec, çıkış kodu; torunlar dahil, birkaç ms'lik `git` de), `KERN_PROCARGS2` | `SÜREÇ  git push … → çıkış 1 (1.2 sn)`; alt süreç girintili |
+| Ağ | 100 ms'de bir `proc_pidfdinfo` TCP soketleri; gelen bağlantılar (arayüzün yardımcıya istekleri) atlanır | `AĞ  └ bağlantı: 140.82.121.4:443 (git-remote-https)` |
+| Günlük | `log stream --style ndjson`: kök ve o an çalışan alt süreçlerin hata/ciddi hata kayıtları ve uygulamanın paket kimliğiyle başlayan alt sisteminin kayıtları | `GÜNLÜK  gitarc: hata: push reddedildi` |
+
+Tıklamaya bağlama (`internal/watch/procs*.go`): tıklamadan sonraki 10 sn içinde başlayan süreç o tıklamaya bağlanır;
+tıklamaya bağlı sürecin alt süreci, pencere dışında başlasa da ona bağlıdır. Hiçbir tıklamaya bağlanamayan süreç ve
+bağlantılar (uygulamanın düzenli işleri, ör. "git status") tek satırda özetlenir: `arka plan (tıklamaya bağlı değil):
+git status ×12, git fetch ×2 (1 hatalı)`. Kayıtta hiç tıklama yoksa özetlenmez. Günlük satırları her zaman yazılır.
+Sınırlar: 80 süreç, 40 bağlantı, 40 günlük satırı; zaman çizgisi en çok 200 olay (aşan son kısaltılır, not düşülür).
+
+Gizlilik: komut satırı ve günlükte token, `Authorization`, `--token X`, `https://kullanıcı:şifre@` maskelenir.
+
+Görülemeyenler (aşama 3'e kalır): isteklerin içeriği (HTTPS), alt sürecin çıktısı (stdout/stderr başlatana gider),
+fonksiyon ve kod konumu, tarayıcıdaki sitenin istekleri (tarayıcının sürecinden geçer), 100 ms'den kısa bağlantılar
+(süreç biterken son kez okunur, yine de kaçabilir). GitArc kendi mesajlarını sistem günlüğüne yazmıyor (yardımcının
+çıktısı Tauri'nin stderr'ine gider); günlük katmanı GitArc'ta şimdilik yalnız sistemin yazdıklarını görür.
 
 ## Açık sorular
 

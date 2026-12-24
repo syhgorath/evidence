@@ -46,3 +46,10 @@ test('tlTime ve suggestTitle', () => {
   assert.equal(suggestTitle([]), '');
   assert.equal(suggestTitle(undefined), '');
 });
+
+test('remapTimeline süreç ağacının girintisini korur', () => {
+  const tl = [{ t: 0, kind: 'proc', text: 'git push', shot: 2 }, { t: 5, kind: 'net', text: 'bağlantı', depth: 1 }];
+  const out = remapTimeline(tl, [2]);
+  assert.equal(out[0].shot, 1);
+  assert.equal(out[1].depth, 1);
+});

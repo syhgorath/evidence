@@ -24,7 +24,8 @@ function timelineList(x, shotNo, onRemove) {
     return el('li', {},
       el('span', { class: 'tl-t' }, tlTime(e.t)),
       el('span', { class: 'tl-k tl-' + e.kind }, TL_KINDS[e.kind] || e.kind),
-      el('span', { class: 'tl-x', translate: 'no' }, e.text || ''),
+      el('span', { class: 'tl-x' + (e.depth ? ' tl-d' + e.depth : ''), translate: 'no' },
+        e.depth ? el('span', { class: 'tl-tree' }, '└ ') : null, e.text || ''),
       n ? el('span', { class: 'tl-shot', title: 'Görsel' }, '🖼 ' + n) : null,
       onRemove ? el('button', { type: 'button', class: 'icon tl-rm', title: 'Satırı çıkar', onclick: () => onRemove(i) }, '✕') : null);
   }));
