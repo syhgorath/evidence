@@ -45,25 +45,6 @@ static int evidenceWatchWindowRect(unsigned int wid, double *x, double *y, doubl
 	CFRelease(list);
 	return ok;
 }
-// Seçim ağacı (watch.Picker için): öğe tutamakları AXUIElementRef; dönenler çağıranındır (evidenceWatchRelease).
-static void *evidenceAXAt(int pid, double x, double y) {
-	if (pid <= 0 || !AXIsProcessTrusted()) return NULL;
-	AXUIElementRef app = AXUIElementCreateApplication(pid);
-	AXUIElementSetMessagingTimeout(app, 0.5);
-	AXUIElementRef el = NULL;
-	if (AXUIElementCopyElementAtPosition(app, x, y, &el) != kAXErrorSuccess) el = NULL;
-	CFRelease(app);
-	return (void *)el;
-}
-
-static void *evidenceAXParent(void *el) {
-	CFTypeRef p = NULL;
-	if (AXUIElementCopyAttributeValue((AXUIElementRef)el, kAXParentAttribute, &p) != kAXErrorSuccess) return NULL;
-	return (void *)p;
-}
-
-static int evidenceAXSame(void *a, void *b) { return CFEqual((CFTypeRef)a, (CFTypeRef)b) ? 1 : 0; }
-static void *evidenceAXRetain(void *el) { CFRetain((CFTypeRef)el); return el; }
 */
 import "C"
 
@@ -85,15 +66,18 @@ func elemRect(el unsafe.Pointer) (store.XRayRect, bool) {
 	return store.XRayRect{X: int(x), Y: int(y), W: int(w), H: int(h)}, true
 }
 
-// elemsRect: izlenen öğelerin hepsini kapsayan güncel dikdörtgen (kaybolanlar yok sayılır); hiçbiri yoksa false.
-func elemsRect(els []unsafe.Pointer) (store.XRayRect, bool) {
-	var u store.XRayRect
+// elemsRect: izlenen öğelerin hepsini kapsayan güncel dikdörtgen (kaybolanlar yok sayılır); any: biri bulundu,
+// all: hepsi bulundu.
+func elemsRect(els []unsafe.Pointer) (u store.XRayRect, any, all bool) {
+	all = len(els) > 0
 	for _, el := range els {
 		if r, ok := elemRect(el); ok {
 			u = watch.Union(u, r)
+		} else {
+			all = false
 		}
 	}
-	return u, u.W > 0 && u.H > 0
+	return u, u.W > 0 && u.H > 0, all
 }
 
 // windowRect: pencerenin güncel dikdörtgeni; pencere kapandıysa false.
@@ -104,21 +88,3 @@ func windowRect(wid uint32) (store.XRayRect, bool) {
 	}
 	return store.XRayRect{X: int(x), Y: int(y), W: int(w), H: int(h)}, true
 }
-
-// axTree: bir uygulamanın erişilebilirlik ağacı (watch.Tree). Ana iş parçacığında ya da arka planda kullanılabilir.
-type axTree struct{ pid int }
-
-func (t axTree) At(x, y int) (unsafe.Pointer, bool) {
-	el := C.evidenceAXAt(C.int(t.pid), C.double(x), C.double(y))
-	return el, el != nil
-}
-
-func (axTree) Parent(h unsafe.Pointer) (unsafe.Pointer, bool) {
-	p := C.evidenceAXParent(h)
-	return p, p != nil
-}
-
-func (axTree) Rect(h unsafe.Pointer) (store.XRayRect, bool) { return elemRect(h) }
-func (axTree) Same(a, b unsafe.Pointer) bool                { return C.evidenceAXSame(a, b) == 1 }
-func (axTree) Retain(h unsafe.Pointer) unsafe.Pointer       { return C.evidenceAXRetain(h) }
-func (axTree) Release(h unsafe.Pointer)                     { releaseElem(h) }

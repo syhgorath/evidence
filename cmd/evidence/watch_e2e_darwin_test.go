@@ -25,7 +25,9 @@ import (
 
 // e2eTargetSrc: hedef uygulama: içi renk değiştiren pencere, içinde bir kart (NSBox) ve iki düğme. stdin
 // komutları: "cover" (önüne opak yeşil pencere), "ghost" (önüne neredeyse saydam pencere), "uncover" (önündekini
-// kaldır), "shift" (kartı 10 nokta sağa kaydır), "where" (kart ve düğmelerin ekran yeri, Quartz: "ad x y w h").
+// kaldır), "shift" (kartı 10 nokta sağa kaydır), "rebuild" (kartı ve düğmelerini kaldırıp aynı başlıkla başka yerde
+// yeniden kur: eski erişilebilirlik öğeleri geçersizleşir, web arayüzünün yeniden çizilmesi gibi), "where" (kart ve
+// düğmelerin ekran yeri, Quartz: "ad x y w h").
 const e2eTargetSrc = `#import <Cocoa/Cocoa.h>
 static NSWindow *cover = nil;
 static NSBox *card = nil;
@@ -35,7 +37,22 @@ static void where(NSString *name, NSView *v) {
 	CGFloat H = [[NSScreen screens][0] frame].size.height;
 	printf("%s %.0f %.0f %.0f %.0f\n", name.UTF8String, r.origin.x, H - r.origin.y - r.size.height, r.size.width, r.size.height);
 }
+static void buildCard(NSWindow *w, NSPoint at) {
+	[card removeFromSuperview];
+	card = [[NSBox alloc] initWithFrame:NSMakeRect(at.x, at.y, 210, 110)];
+	card.title = @"PR #387";
+	createB = [[NSButton alloc] initWithFrame:NSMakeRect(8, 10, 90, 28)];
+	createB.title = @"Create PR";
+	createB.bezelStyle = NSBezelStyleRounded;
+	mergeB = [[NSButton alloc] initWithFrame:NSMakeRect(104, 10, 90, 28)];
+	mergeB.title = @"Merge";
+	mergeB.bezelStyle = NSBezelStyleRounded;
+	[card.contentView addSubview:createB];
+	[card.contentView addSubview:mergeB];
+	[w.contentView addSubview:card];
+}
 static void command(NSString *c, NSWindow *w) {
+	if ([c isEqualToString:@"rebuild"]) { buildCard(w, NSMakePoint(40, 10)); return; }
 	if ([c isEqualToString:@"uncover"]) { [cover orderOut:nil]; return; }
 	if ([c isEqualToString:@"shift"]) { [card setFrameOrigin:NSMakePoint(card.frame.origin.x + 10, card.frame.origin.y)]; return; }
 	if ([c isEqualToString:@"where"]) { where(@"card", card); where(@"create", createB); where(@"merge", mergeB); fflush(stdout); return; }
@@ -54,17 +71,7 @@ int main(void) { @autoreleasepool {
 	NSWindow *w = [[NSWindow alloc] initWithContentRect:NSMakeRect(40, 80, 260, 160)
 		styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
 	w.title = @"evidence-e2e";
-	card = [[NSBox alloc] initWithFrame:NSMakeRect(20, 20, 210, 110)];
-	card.title = @"PR #387";
-	createB = [[NSButton alloc] initWithFrame:NSMakeRect(8, 10, 90, 28)];
-	createB.title = @"Create PR";
-	createB.bezelStyle = NSBezelStyleRounded;
-	mergeB = [[NSButton alloc] initWithFrame:NSMakeRect(104, 10, 90, 28)];
-	mergeB.title = @"Merge";
-	mergeB.bezelStyle = NSBezelStyleRounded;
-	[card.contentView addSubview:createB];
-	[card.contentView addSubview:mergeB];
-	[w.contentView addSubview:card];
+	buildCard(w, NSMakePoint(20, 20));
 	[w orderFrontRegardless];
 	printf("%ld\n", (long)w.windowNumber);
 	fflush(stdout);

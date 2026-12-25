@@ -58,6 +58,9 @@ type watcher struct {
 	armedAt   time.Time
 	armed     *watch.Sample // hazır beklerken son örnek: tıklamadan önceki durum
 	elemLost  bool
+	ident     watch.Ident // takip kimliği (seçilen öğelerden; "PR #387"); hasIdent yoksa boş
+	hasIdent  bool
+	refindAt  time.Time                           // son yeniden arama
 	marks     []store.XRayRect                    // çoklu seçimde çerçevede işaretli öğe yerleri
 	quiet     bool                                // Detay formunda Tamam: bulgu kaydedildi, form açılmaz
 	onDetail  func(shots [][]byte, x *store.XRay) // Detay: o ana kadarki hali forma gönderir
@@ -98,7 +101,6 @@ func watchFlow(srv *web.Server, front func(js string), dispatch func(func())) {
 		giveBack()
 		return
 	}
-	defer releaseAll(t.elems)
 	runWatch(t, dispatch, func(shots [][]byte, x *store.XRay, live bool) {
 		id := srv.AddPendingShots(shots, x)
 		opts := map[string]any{"app": app, "returnAfter": !visible, "watch": true}
@@ -112,11 +114,12 @@ func watchFlow(srv *web.Server, front func(js string), dispatch func(func())) {
 // watchOutput: izlemenin sonucu forma gider; live: Detay'dan (izleme sürüyor).
 type watchOutput func(shots [][]byte, x *store.XRay, live bool)
 
-// runWatch: seçilmiş hedefi izler ve sonucu out'a verir: Detay'da o ana kadarkini (live), Durdur'da son hali.
+// runWatch: seçilmiş hedefi izler ve sonucu out'a verir (hedefin öğeleri runWatch'ındır, sonunda bırakılır): Detay'da o ana kadarkini (live), Durdur'da son hali.
 // Detay formunda Kaydet'le bittiyse ya da kayıt hiç başlamadıysa form açılmaz (boşsa giveBack). Uçtan uca
 // test (watch_e2e_darwin_test.go) seçimden sonrasını bununla sürer.
 func runWatch(t watchTarget, dispatch func(func()), out watchOutput, giveBack func()) {
 	w := newWatcher(t, dispatch)
+	defer func() { releaseAll(w.t.elems) }() // öğeler izleyicinindir (yeniden bulmada değişir)
 	w.onDetail = func(shots [][]byte, x *store.XRay) { out(shots, x, true) }
 	w.run()
 	if w.quiet {
@@ -236,6 +239,9 @@ func (w *watcher) begin() {
 	}
 	w.recording, w.start = true, time.Now()
 	w.probeStart()
+	if w.hasIdent {
+		w.rec.Note(0, "takip edilen: "+w.ident.Key)
+	}
 	if w.armed != nil && len(w.armed.PNG) > 0 {
 		before := *w.armed
 		before.At = 0
@@ -266,7 +272,11 @@ func (w *watcher) follow() {
 	var ok bool
 	switch w.mode {
 	case modeElem:
-		if r, ok = elemsRect(w.t.elems); !ok && !w.elemLost {
+		var all bool
+		if r, ok, all = elemsRect(w.t.elems); !all && w.refind() {
+			r, ok, _ = elemsRect(w.t.elems)
+		}
+		if !ok && !w.elemLost {
 			w.elemLost = true
 			if w.recording {
 				w.rec.Note(time.Since(w.start), "izlenen öğe kayboldu; aynı yer izleniyor")

@@ -287,14 +287,14 @@ expect: --- FAIL: TestPickerMultiSelect
 
 === secim-kapsayici-okunmuyor
 bug: seçim ekranında ↑ kapsayıcıya çıkmıyordu (erişilebilirlikte üst öğe okunmuyor) (takip adım 1)
-file: cmd/evidence/axgeom_darwin.go
+file: cmd/evidence/xray_darwin.go
 goos: darwin
 run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestPickHierarchyAX$' ./cmd/evidence
 expect: --- FAIL: TestPickHierarchyAX
 --- old
-	if (AXUIElementCopyAttributeValue((AXUIElementRef)el, kAXParentAttribute, &p) != kAXErrorSuccess) return NULL;
+static void *evidenceAXParentOf(void *el) { return (void *)evidenceAXParent((AXUIElementRef)el); }
 --- new
-	return NULL;
+static void *evidenceAXParentOf(void *el) { return NULL; }
 
 === coklu-secim-ilk-oge
 bug: birden çok öğe izlenirken çerçeve yalnız ilk öğeyi kapsıyor ve izliyordu (takip adım 1)
@@ -317,3 +317,92 @@ expect: --- FAIL: TestWatchE2EMultiElementFollow
 	if len(w.t.elems) < 2 {
 --- new
 	if true {
+
+=== kimlik-numara-siniri
+bug: "PR #387" kimliği "#3871" numaralı başka kartta da bulunuyordu (takip adım 2)
+file: internal/watch/ident.go
+run: go test -count=1 -run '^(TestFindKey|TestAnchorFindsCardKey|TestAnchorWithoutKey|TestRefindAfterRebuild|TestRefindScopeItself|TestRefindStructureChanged)$' ./internal/watch
+expect: --- FAIL: TestRefindAfterRebuild
+--- old
+		re = regexp.MustCompile(regexp.QuoteMeta(num) + `(?:\D|$)`)
+--- new
+		re = regexp.MustCompile(regexp.QuoteMeta(num))
+
+=== kimlik-en-kucuk-kapsam
+bug: kimlik, onu taşıyan en küçük kapsayıcı (kart) yerine pencere düzeyinde aranıyordu (takip adım 2)
+file: internal/watch/ident.go
+run: go test -count=1 -run '^(TestFindKey|TestAnchorFindsCardKey|TestAnchorWithoutKey|TestRefindAfterRebuild|TestRefindScopeItself|TestRefindStructureChanged)$' ./internal/watch
+expect: --- FAIL: TestAnchorFindsCardKey
+--- old
+	for _, a := range chain {
+		key := FindKey(
+--- new
+	for _, a := range chain[len(chain)-1:] {
+		key := FindKey(
+
+=== kimlik-baslik-grubu
+bug: kartın kendisi seçildiyse yeniden bulmada kart yerine başlık grubu seçiliyordu (takip adım 2)
+file: internal/watch/ident.go
+run: go test -count=1 -run '^(TestFindKey|TestAnchorFindsCardKey|TestAnchorWithoutKey|TestRefindAfterRebuild|TestRefindScopeItself|TestRefindStructureChanged)$' ./internal/watch
+expect: --- FAIL: TestRefindScopeItself
+--- old
+		if d := id.KeyDepth; d < len(chain) && t.Info(chain[d]).Role == id.Scope {
+--- new
+		if d := id.KeyDepth; false && d < len(chain) && t.Info(chain[d]).Role == id.Scope {
+
+=== kimlik-yapi-degisince
+bug: arayüzün yapısı değişince (kimliğin derinliği tutmayınca) kart bulunamıyordu (takip adım 2)
+file: internal/watch/ident.go
+run: go test -count=1 -run '^(TestFindKey|TestAnchorFindsCardKey|TestAnchorWithoutKey|TestRefindAfterRebuild|TestRefindScopeItself|TestRefindStructureChanged)$' ./internal/watch
+expect: --- FAIL: TestRefindStructureChanged
+--- old
+		for _, a := range chain {
+			if t.Info(a).Role != id.Scope {
+--- new
+		for _, a := range chain[:0] {
+			if t.Info(a).Role != id.Scope {
+
+=== kimlik-gezinti-sizintisi
+bug: yeniden bulma erken durunca kuyruktaki öğeler bırakılmıyordu (erişilebilirlik tutamağı sızıntısı) (takip adım 2)
+file: internal/watch/ident.go
+run: go test -count=1 -run '^(TestFindKey|TestAnchorFindsCardKey|TestAnchorWithoutKey|TestRefindAfterRebuild|TestRefindScopeItself|TestRefindStructureChanged)$' ./internal/watch
+expect: --- FAIL: TestRefindAfterRebuild
+--- old
+			for _, q := range queue {
+				t.Release(q)
+			}
+--- new
+			_ = queue
+
+=== takip-yeniden-bulmuyor
+bug: arayüz yeniden çizilince (kart yeni öğelerle kurulunca) izlenen öğe kayboluyor, eski yer izleniyordu (takip adım 2)
+file: cmd/evidence/watch_flow.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchE2EIdentityRefind$' ./cmd/evidence
+expect: --- FAIL: TestWatchE2EIdentityRefind
+--- old
+		if r, ok, all = elemsRect(w.t.elems); !all && w.refind() {
+--- new
+		if r, ok, all = elemsRect(w.t.elems); false && !all && w.refind() {
+
+=== takip-kimlik-cikmiyor
+bug: seçilen öğeden takip kimliği (PR #387) çıkarılmıyordu (takip adım 2)
+file: cmd/evidence/watch_target.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchE2EIdentityRefind$' ./cmd/evidence
+expect: --- FAIL: TestWatchE2EIdentityRefind
+--- old
+	if w.mode == modeElem && w.trusted {
+--- new
+	if false {
+
+=== takip-basliklar-okunmuyor
+bug: öğelerin başlıkları (kartın "PR #387" başlığı) okunmuyor, kimlik bulunamıyordu (takip adım 2)
+file: cmd/evidence/xray_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchE2EIdentityRefind$' ./cmd/evidence
+expect: --- FAIL: TestWatchE2EIdentityRefind
+--- old
+	if ((v = evidenceAXString(e, kAXTitleAttribute))) [parts addObject:v];
+--- new
+

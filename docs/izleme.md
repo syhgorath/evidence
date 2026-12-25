@@ -180,8 +180,14 @@ Adımlar (her biri ayrı commit, sırayla):
    (kapsayan dikdörtgen) öğeler taşındıkça onları izler, seçilen öğeler içinde turuncu işaretli. Mantık
    `internal/watch/pick.go` (sahte ağaçla testli), erişilebilirlik bağdaştırıcısı `axgeom_darwin.go`; gerçek ağaçla
    uçtan uca test `watch_select_darwin_test.go`. Seçim katmanının tuş/fare yapıştırıcısı elle denenir.
-2. **Kimlik:** Başla'da seçilen öğelerden takip kimliği çıkarılır (`PR #387`, dal adı; erişilebilirlik yazısı, yoksa
-   OCR). Öğe kaybolunca (kart başka sütuna/görünüme geçti) kimlik pencerede yeniden aranır, çerçeve oraya atlar.
+2. **Kimlik** (yapıldı): seçilen öğeden yukarı doğru, yazısında (kendisi ve içindekiler) `PR #387` / `#387` ya da
+   dal adı (`feat/…`) geçen en küçük kapsayıcı kapsamdır (kart); kimlik, kapsamın rolü, kimliğin kapsamdaki derinliği
+   ve seçilen öğelerin rolü ve yazısı saklanır. Öğelerden biri kaybolunca (arayüz yeniden çizildi, kart başka yere
+   geçti) saniyede en çok bir kez pencerenin ağacında kimliği taşıyan yazı aranır; oradan yukarı, kapsamın rolündeki
+   ve seçilen öğelerin hepsini içeren ilk kapsayıcı kart sayılır (başlık grubu değil), öğeler onun içinde rol ve
+   yazılarıyla bulunur; çerçeve oraya geçer, kayda "PR #387 yeni yerinde bulundu" notu düşer. Panelde hedef adı
+   kimliktir ("Google Chrome › PR #387"). Erişilebilirlik yoksa kimlik çıkmaz (OCR ile kimlik sonraya). Mantık
+   `internal/watch/ident.go` (sahte ağaçla testli; `#3871` `#387` sayılmaz), uçtan uca test kartı yeniden kurar.
 3. **Durum:** kimliğin yanındaki durum yazısı (ekran) ve `gh pr view N --json state,mergeStateStatus,
    statusCheckRollup,reviewDecision,mergedAt` (GitHub; deponun klasörü Evidence projesinin bağlı klasörü) ortak
    durumlara çevrilir: açık, CI sürüyor, CI düştü, CI iptal, inceleme bekliyor, değişiklik istendi, kuyrukta,

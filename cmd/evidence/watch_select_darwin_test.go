@@ -5,6 +5,7 @@ package main
 // Takip adım 1 (docs/izleme.md "Takip"): Başla düğmesi ve çoklu seçim; hedef uygulama watch_e2e_darwin_test.go'da.
 
 import (
+	"strings"
 	"testing"
 	"time"
 	"unsafe"
@@ -102,7 +103,6 @@ func TestWatchE2EMultiElementFollow(t *testing.T) {
 		union, ok = pickFinish()
 		els = takePicked()
 	})
-	t.Cleanup(func() { releaseAll(els) })
 	if !ok || len(els) != 2 || !near(union, watch.Union(g["create"], g["merge"])) {
 		t.Fatalf("seçim: ok=%v öğe=%d kapsayan=%v", ok, len(els), union)
 	}
@@ -131,4 +131,45 @@ func hoverOn(t *testing.T, tg e2eTarget, r store.XRayRect) {
 		onMainThread(func() { pickMove(tg.pid, x, y); h, _ = pickHover() })
 		return near(h, r)
 	})
+}
+
+// Takip kimliği: "Merge" seçilince kimlik kartın başlığından çıkar ("PR #387"); arayüz yeniden çizilip kart başka
+// yerde yeni öğelerle kurulunca düğme kimlik ve yazısıyla yeniden bulunur (ikinci düğme: yazı okunmazsa ilk düğme
+// "Create PR" yanlışlıkla seçilir), çerçeve oraya geçer, kayda not düşülür.
+func TestWatchE2EIdentityRefind(t *testing.T) {
+	requireAX(t)
+	tg := startE2ETarget(t)
+	g := tg.where(t)
+	hoverOn(t, tg, g["merge"])
+	var els []unsafe.Pointer
+	var ok bool
+	onMainThread(func() { _, ok = pickFinish(); els = takePicked() })
+	if !ok || len(els) != 1 {
+		t.Fatalf("seçim: %v %d", ok, len(els))
+	}
+	w := startE2EWatchOn(t, watchTarget{rect: g["merge"], pid: tg.pid, wid: tg.wid, elems: els})
+	watchStartPressed()
+	time.Sleep(2 * watchTick)
+	tg.say(t, "rebuild")
+	g2 := tg.where(t)
+	if near(g2["merge"], g["merge"]) {
+		t.Fatal("test hazırlığı: kart yer değiştirmedi")
+	}
+	time.Sleep(refindEvery + 4*watchTick)
+	watchStopPressed()
+	f := w.next(t, "Durdur")
+	if f.x.Region == nil || !near(*f.x.Region, g2["merge"]) {
+		t.Fatalf("yeniden kurulan kartta düğme bulunmadı: bölge %v, beklenen %v", f.x.Region, g2["merge"])
+	}
+	var notes []string
+	for _, e := range f.x.Timeline {
+		if e.Kind == store.TLNote {
+			notes = append(notes, e.Text)
+		}
+	}
+	joined := strings.Join(notes, " | ")
+	if !strings.Contains(joined, "takip edilen: PR #387") || !strings.Contains(joined, "PR #387 yeni yerinde bulundu") {
+		t.Fatalf("notlar: %s", joined)
+	}
+	w.ended(t)
 }

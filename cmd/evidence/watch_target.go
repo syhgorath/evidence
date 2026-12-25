@@ -6,6 +6,8 @@ package main
 
 import (
 	"fmt"
+	"time"
+	"unsafe"
 
 	"evidence/internal/store"
 	"evidence/internal/watch"
@@ -19,6 +21,9 @@ func newWatcher(t watchTarget, dispatch func(func())) *watcher {
 	case t.wid != 0 && sameRect(t.rect, t.wid):
 		w.mode = modeWindow
 	}
+	if w.mode == modeElem && w.trusted {
+		w.ident, w.hasIdent = watch.Anchor[unsafe.Pointer](axTree{t.pid}, t.elems)
+	}
 	w.title = w.describeTarget()
 	return w
 }
@@ -31,6 +36,8 @@ func (w *watcher) describeTarget() string {
 		app = xr.App.Name
 	}
 	switch {
+	case w.hasIdent:
+		target = w.ident.Key
 	case w.mode == modeElem:
 		target = w.clickDesc(w.rect.X+w.rect.W/2, w.rect.Y+w.rect.H/2)
 	case w.mode == modeWindow && xr != nil && xr.Window != "":
@@ -56,4 +63,36 @@ func sameRect(r store.XRayRect, wid uint32) bool {
 	win, ok := windowRect(wid)
 	near := func(a, b int) bool { return a-b <= 2 && b-a <= 2 }
 	return ok && near(r.X, win.X) && near(r.Y, win.Y) && near(r.W, win.W) && near(r.H, win.H)
+}
+
+// refindEvery: kaybolan öğe en çok bu sıklıkla yeniden aranır (pencerenin ağacını gezmek pahalı).
+const refindEvery = time.Second
+
+// refind: izlenen öğelerden biri kaybolduysa (arayüz yeniden çizildi, kart başka yere geçti) takip kimliğiyle
+// pencerede yeniden arar; bulursa öğeleri değiştirir ve kayda not düşer.
+func (w *watcher) refind() bool {
+	if !w.hasIdent || time.Since(w.refindAt) < refindEvery {
+		return false
+	}
+	w.refindAt = time.Now()
+	win, ok := windowRect(w.t.wid)
+	if !ok {
+		return false
+	}
+	tree := axTree{w.t.pid}
+	root, ok := tree.window(win)
+	if !ok {
+		return false
+	}
+	defer tree.Release(root)
+	els, ok := watch.Refind[unsafe.Pointer](tree, root, w.ident)
+	if !ok {
+		return false
+	}
+	releaseAll(w.t.elems)
+	w.t.elems, w.elemLost, w.marks = els, false, nil
+	if w.recording {
+		w.rec.Note(time.Since(w.start), w.ident.Key+" yeni yerinde bulundu")
+	}
+	return true
 }

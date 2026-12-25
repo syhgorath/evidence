@@ -171,14 +171,82 @@ static char *evidenceXRayJSON(double x, double y, double w, double h, int onlyPi
 		return s;
 	}
 }
+// Erişilebilirlik ağacı (axTree: watch.Picker ve takip kimliği için). Öğe tutamakları AXUIElementRef; dönenler
+// çağıranındır (CFRelease).
+static void *evidenceAXAt(int pid, double x, double y) {
+	if (pid <= 0 || !AXIsProcessTrusted()) return NULL;
+	AXUIElementRef app = AXUIElementCreateApplication(pid);
+	AXUIElementSetMessagingTimeout(app, 0.5);
+	AXUIElementRef el = NULL;
+	if (AXUIElementCopyElementAtPosition(app, x, y, &el) != kAXErrorSuccess) el = NULL;
+	CFRelease(app);
+	return (void *)el;
+}
+
+static void *evidenceAXParentOf(void *el) { return (void *)evidenceAXParent((AXUIElementRef)el); }
+static int evidenceAXSame(void *a, void *b) { return CFEqual((CFTypeRef)a, (CFTypeRef)b) ? 1 : 0; }
+static void *evidenceAXRetain(void *el) { CFRetain((CFTypeRef)el); return el; }
+
+// evidenceAXInfo: "rol\x1fbaşlık etiket değer" (malloc; çağıran free).
+static char *evidenceAXInfo(void *el) {
+	AXUIElementRef e = (AXUIElementRef)el;
+	NSString *role = evidenceAXString(e, kAXRoleAttribute);
+	NSMutableArray *parts = [NSMutableArray array];
+	NSString *v;
+	if ((v = evidenceAXString(e, kAXTitleAttribute))) [parts addObject:v];
+	if ((v = evidenceAXString(e, kAXDescriptionAttribute))) [parts addObject:v];
+	if ((v = evidenceAXString(e, kAXValueAttribute))) [parts addObject:v];
+	NSString *s = [NSString stringWithFormat:@"%@\x1f%@", role ?: @"", [parts componentsJoinedByString:@" "]];
+	return strdup(s.UTF8String);
+}
+
+// evidenceAXChildren: en çok max çocuk out'a (her biri çağıranın); sayı.
+static int evidenceAXChildren(void *el, void **out, int max) {
+	CFTypeRef v = NULL;
+	if (AXUIElementCopyAttributeValue((AXUIElementRef)el, kAXChildrenAttribute, &v) != kAXErrorSuccess || v == NULL) return 0;
+	int n = 0;
+	if (CFGetTypeID(v) == CFArrayGetTypeID()) {
+		for (id c in (NSArray *)v) {
+			if (n >= max) break;
+			out[n++] = (void *)CFRetain((CFTypeRef)c);
+		}
+	}
+	CFRelease(v);
+	return n;
+}
+
+// evidenceAXWindowFor: uygulamanın, çerçevesi (Quartz) verilene eşit penceresi (yeniden bulmanın kökü); önü
+// başka uygulamayla örtülü olsa da bulunur.
+static void *evidenceAXWindowFor(int pid, double x, double y, double w, double h) {
+	if (pid <= 0 || !AXIsProcessTrusted()) return NULL;
+	AXUIElementRef app = AXUIElementCreateApplication(pid);
+	AXUIElementSetMessagingTimeout(app, 0.5);
+	CFTypeRef ws = NULL;
+	void *found = NULL;
+	if (AXUIElementCopyAttributeValue(app, kAXWindowsAttribute, &ws) == kAXErrorSuccess && ws != NULL) {
+		for (id win in (NSArray *)ws) {
+			NSDictionary *f = evidenceAXFrame((AXUIElementRef)win);
+			if (f && fabs([f[@"x"] doubleValue] - x) <= 2 && fabs([f[@"y"] doubleValue] - y) <= 2 &&
+			    fabs([f[@"w"] doubleValue] - w) <= 2 && fabs([f[@"h"] doubleValue] - h) <= 2) {
+				found = (void *)CFRetain((CFTypeRef)win);
+				break;
+			}
+		}
+		CFRelease(ws);
+	}
+	CFRelease(app);
+	return found;
+}
 */
 import "C"
 
 import (
 	"encoding/json"
+	"strings"
 	"unsafe"
 
 	"evidence/internal/store"
+	"evidence/internal/watch"
 )
 
 // accessibilityPermission: "granted" | "denied". prompt: ilk seferde sistem istemini gösterir.
@@ -208,4 +276,51 @@ func xrayRegionOf(r store.XRayRect, pid int) *store.XRay {
 		return nil
 	}
 	return &x
+}
+
+// axTree: bir uygulamanın erişilebilirlik ağacı (watch.Tree, watch.TextTree). Arka planda da kullanılabilir.
+type axTree struct{ pid int }
+
+// maxAXChildren: bir öğenin en çok bu kadar çocuğu okunur (uzun listeler).
+const maxAXChildren = 256
+
+func (t axTree) At(x, y int) (unsafe.Pointer, bool) {
+	el := C.evidenceAXAt(C.int(t.pid), C.double(x), C.double(y))
+	return el, el != nil
+}
+
+func (axTree) Parent(h unsafe.Pointer) (unsafe.Pointer, bool) {
+	p := C.evidenceAXParentOf(h)
+	return p, p != nil
+}
+
+func (axTree) Rect(h unsafe.Pointer) (store.XRayRect, bool) { return elemRect(h) }
+func (axTree) Same(a, b unsafe.Pointer) bool                { return C.evidenceAXSame(a, b) == 1 }
+func (axTree) Retain(h unsafe.Pointer) unsafe.Pointer       { return C.evidenceAXRetain(h) }
+func (axTree) Release(h unsafe.Pointer)                     { releaseElem(h) }
+
+func (axTree) Children(h unsafe.Pointer) []unsafe.Pointer {
+	buf := (*[maxAXChildren]unsafe.Pointer)(C.malloc(C.size_t(maxAXChildren) * C.size_t(unsafe.Sizeof(uintptr(0)))))
+	defer C.free(unsafe.Pointer(buf))
+	n := int(C.evidenceAXChildren(h, &buf[0], maxAXChildren))
+	return append([]unsafe.Pointer(nil), buf[:n]...)
+}
+
+// maxAXText: öğe yazısının en çok bu kadarı (metin alanlarının tamamı gerekmez).
+const maxAXText = 500
+
+func (axTree) Info(h unsafe.Pointer) watch.NodeInfo {
+	cs := C.evidenceAXInfo(h)
+	defer C.free(unsafe.Pointer(cs))
+	role, text, _ := strings.Cut(C.GoString(cs), "\x1f")
+	if len(text) > maxAXText {
+		text = text[:maxAXText]
+	}
+	return watch.NodeInfo{Role: role, Text: text}
+}
+
+// window: uygulamanın r çerçeveli penceresi (sahiplik çağıranın); yoksa false.
+func (t axTree) window(r store.XRayRect) (unsafe.Pointer, bool) {
+	w := C.evidenceAXWindowFor(C.int(t.pid), C.double(r.X), C.double(r.Y), C.double(r.W), C.double(r.H))
+	return w, w != nil
 }
