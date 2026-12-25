@@ -621,3 +621,14 @@ expect: --- FAIL: TestDrainClicksBeforeStop
 --- new
 		case <-clicks:
 		default:
+
+=== web-ilk-dokunus-oge-yok
+bug: web içerikli uygulamada (WKWebView: KeyLab, Tauri) seçicinin ilk dokunuşu öğe bulamıyordu; WebKit ağacı ilk sorguda kurar, tek tıklama pencereyi seçiyordu (gerçek kullanım, 2026-12-25)
+file: cmd/evidence/pick_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestPickWebFirstTouch$' ./cmd/evidence
+expect: --- FAIL: TestPickWebFirstTouch
+--- old
+		wakeAX(pid, x, y)
+--- new
+		_ = pid

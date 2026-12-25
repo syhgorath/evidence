@@ -51,6 +51,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - CSS renkleri tasarım jetonlarına taşındı.
 
 ### Düzeltildi
+- İzleme seçiminde web içerikli uygulamalarda (KeyLab, Tauri gibi WebKit görünümlü uygulamalar) öğeye tıklayınca öğe yerine bütün pencere seçiliyordu: WebKit erişilebilirlik ağacını ilk sorguda kuruyor. Seçici artık uygulamaya ilk dokunuşta ağaç hazır olana kadar kısa süre bekliyor.
 - İzlemede Durdur'dan hemen önce yapılan tıklama, döngü o an meşgulse kayıttan düşebiliyordu.
 - Uzun kayıtta uygulamanın arka plandaki düzenli bağlantıları bağlantı sınırını doldurup tıklamaya bağlı bağlantıları düşürebiliyordu; tıklamasız kayıtta arka plan işleri özetlenmiyordu.
 - İzleme çerçevesi ve paneli, form açılınca (Detay, Durdur sonrası özet) bulunulan masaüstüne geliyor ve Durdur ya da Kaydet'ten sonra da ekranda donmuş halde ("Kaydediliyor 0:17") kalıyordu: pencereyi öne getirme, Evidence'ın bütün pencerelerini (çerçeve ve panel dahil) öne alıyordu; artık yalnız asıl pencereleri getirir.

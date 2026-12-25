@@ -12,6 +12,7 @@ package main
 import "C"
 
 import (
+	"time"
 	"unsafe"
 
 	"evidence/internal/store"
@@ -38,9 +39,24 @@ func pickMove(pid, x, y int) {
 		if pid <= 0 {
 			return
 		}
+		wakeAX(pid, x, y)
 		selPicker, selPickerPid = watch.NewPicker[unsafe.Pointer](axTree{pid}), pid
 	}
 	selPicker.Move(x, y)
+}
+
+// wakeAX: web içerikli uygulamalar (WKWebView) erişilebilirlik ağacını ilk sorguda kurar ve o sorgu boş döner;
+// uygulamaya ilk dokunuşta ağaç kurulana kadar kısa aralıklarla yeniden sorulur (en çok ~0,5 sn, uygulama başına
+// bir kez; ağacı hiç olmayan uygulamada da bu kadar bekler).
+func wakeAX(pid, x, y int) {
+	t := axTree{pid}
+	for i := 0; i < 10; i++ {
+		if el, ok := t.At(x, y); ok {
+			t.Release(el)
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 func pickLevel(up bool) bool {
