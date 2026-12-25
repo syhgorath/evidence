@@ -1,0 +1,211 @@
+# Gerileme mutantları: her blok bir düzeltilmiş hata. Test, mutant (hatayı geri getiren değişiklik) uygulanınca
+# DÜŞMELİ. Çalıştırıcı ve kurallar: mutants_test.go, docs/standards.md. Yeni hata düzeltmesi = test + buraya blok.
+#
+# === kimlik
+# bug: hata ne idi (commit)
+# file: değiştirilecek dosya (repo köküne göre)
+# goos: darwin            (isteğe bağlı: yalnız bu sistemde)
+# run: repo kökünde çalışacak komut (bash)
+# expect: çıktıda bulunması gereken düşüş satırı (birden çok olabilir; hepsi aranır)
+# --- old
+# dosyada TAM BİR KEZ geçen metin (satır(lar), olduğu gibi)
+# --- new
+# yerine (boş: silinir)
+
+=== showwindow-tum-pencereler
+bug: form açılınca (Detay, Durdur sonrası özet) Evidence'ın bütün pencereleri öne geliyordu; gizlenen izleme çerçevesi ve paneli geri gelip donmuş kalıyordu (6d5f254)
+file: cmd/evidence/statusbar_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^(TestShowWindowKeepsWatchFrameHidden|TestWatchE2EDetailThenStop)$' ./cmd/evidence
+expect: --- FAIL: TestShowWindowKeepsWatchFrameHidden
+expect: --- FAIL: TestWatchE2EDetailThenStop
+--- old
+		if (!(w.styleMask & NSWindowStyleMaskTitled) || [w isKindOfClass:[NSPanel class]]) continue;
+--- new
+
+=== alt-surec-tiklama-mirasi
+bug: tıklamanın başlattığı sürecin 10 sn'den sonra başlayan alt süreci tıklamaya bağlanmıyor, arka plana düşüyordu (838da8a)
+file: internal/watch/procs.go
+run: go test -count=1 -run '^TestActivityChildInheritsClick$' ./internal/watch
+expect: --- FAIL: TestActivityChildInheritsClick
+--- old
+		click = parent.click // tıklamanın başlattığı sürecin alt süreci, pencere dışında başlasa da ona bağlı
+--- new
+		_ = parent.click
+
+=== arka-plan-ozeti
+bug: tıklamaya bağlı olmayan düzenli işler (git status ×12) zaman çizgisini dolduruyordu; tek satırda özetlenmeli (838da8a)
+file: internal/watch/procs_result.go
+run: go test -count=1 -run '^TestActivityStory$' ./internal/watch
+expect: --- FAIL: TestActivityStory
+--- old
+	fold := r.hasClicks()
+--- new
+	fold := false
+
+=== gizli-bayrak-maskesi
+bug: komut satırında boşlukla verilen gizli değerler (--token X, -password X) maskelenmiyordu (838da8a)
+file: internal/store/xray.go
+run: go test -count=1 -run '^TestMaskSecrets$' ./internal/store
+expect: --- FAIL: TestMaskSecrets
+--- old
+	secretFlag = regexp.MustCompile(`(?i)(\s--?(?:[a-z]+-)?(?:pass(?:word)?|passwd|secret|token|api-?key|auth)\s+)(\S+)`)
+--- new
+	secretFlag = regexp.MustCompile(`(\x00)(\x00)`)
+
+=== adres-icinde-sifre
+bug: adresteki kullanıcı şifresi (https://ali:şifre@sunucu) maskelenmiyordu (838da8a)
+file: internal/store/xray.go
+run: go test -count=1 -run '^TestMaskSecrets$' ./internal/store
+expect: --- FAIL: TestMaskSecrets
+--- old
+	urlCreds = regexp.MustCompile(`(://[^/\s:@]+:)[^@\s/]+@`)
+--- new
+	urlCreds = regexp.MustCompile(`(\x00)\x00`)
+
+=== gunluk-sorgu-enjeksiyonu
+bug: log stream sorgusuna uygulamanın paket kimliği denetlenmeden giriyordu (sorgu enjeksiyonu) (838da8a)
+file: internal/watch/logs.go
+run: go test -count=1 -run '^TestLogPredicate$' ./internal/watch
+expect: --- FAIL: TestLogPredicate
+--- old
+var subsystemOK = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`)
+--- new
+var subsystemOK = regexp.MustCompile(`.*`)
+
+=== zaman-cizgisi-turleri-js
+bug: Go'ya eklenen zaman çizgisi türü arayüzün TL_KINDS'ında yoktu; satır türsüz görünürdü (838da8a)
+file: internal/web/assets/js/xraydata.js
+run: go test -count=1 -run '^TestTimelineKindsMatchJS$' ./internal/store
+expect: --- FAIL: TestTimelineKindsMatchJS
+--- old
+note: 'NOT', proc: 'SÜREÇ', net:
+--- new
+note: 'NOT', net:
+
+=== detay-kaydi-bozuyordu
+bug: Detay sonucu alırken kaydın kendisini değiştiriyordu; her Detay kayda gereksiz kare ekliyordu (03fcd3d)
+file: internal/watch/result.go
+run: go test -count=1 -run '^(TestResultDoesNotDisturbRecording|TestActivityResultDoesNotDisturb)$' ./internal/watch
+expect: --- FAIL: TestResultDoesNotDisturbRecording
+--- old
+	c := *r // son kare ve süreç olayları kopyaya eklenir; asıl kayıt değişmez
+--- new
+	c := r
+
+=== zaman-cizgisi-siniri
+bug: çok olaylı kayıtta zaman çizgisi sınırı (200) aşılınca kayıt reddediliyordu; kısaltılıp not düşülmeli (838da8a)
+file: internal/watch/result.go
+run: go test -count=1 -run '^TestCapTimeline$' ./internal/watch
+expect: --- FAIL: TestCapTimeline
+--- old
+	if len(out) <= store.MaxTimeline {
+--- new
+	if true {
+
+=== baslik-onerisi-ozet-satiri
+bug: izleme özetinde başlık önerisi kaydın kendi özet satırını ("… ve 16 satır daha") başlık yapıyordu (2c8f58c)
+file: internal/web/assets/js/xraydata.js
+run: cd internal/web && node --test --test-reporter=tap jstest/xraydata.test.mjs
+expect: not ok
+expect: tlTime ve suggestTitle
+--- old
+ && !e.text.startsWith('+ …'));
+--- new
+);
+
+=== girinti-forma-tasinmiyordu
+bug: kare çıkarılınca zaman çizgisinin süreç ağacı girintisi (depth) kayboluyordu (838da8a)
+file: internal/web/assets/js/xraydata.js
+run: cd internal/web && node --test --test-reporter=tap jstest/xraydata.test.mjs
+expect: not ok
+expect: remapTimeline süreç ağacının girintisini korur
+--- old
+    const out = { ...e };
+--- new
+    const out = { t: e.t, kind: e.kind, text: e.text, shot: e.shot };
+
+=== cerceve-ortulunce-kaliyordu
+bug: çerçeve önüne gelen pencerelerin (Evidence dahil) üstünde kalıyordu (84535f2)
+file: cmd/evidence/watch_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchE2ECoverHidesFrameKeepsPanel$' ./cmd/evidence
+expect: --- FAIL: TestWatchE2ECoverHidesFrameKeepsPanel
+--- old
+	BOOL covered = evWatchAnchor != 0 && evidenceWatchTopAt(CGPointMake(cx, cy)) != evWatchAnchor;
+--- new
+	BOOL covered = NO;
+
+=== panel-ortulunce-gizleniyordu
+bug: izlenen yer örtülünce panel de gizleniyor, Durdur'a ulaşılamıyordu (ebb660c)
+file: cmd/evidence/watch_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchE2ECoverHidesFrameKeepsPanel$' ./cmd/evidence
+expect: --- FAIL: TestWatchE2ECoverHidesFrameKeepsPanel
+--- old
+	if (covered) [evWatchFrame orderOut:nil];
+--- new
+	if (covered) { [evWatchFrame orderOut:nil]; [evWatchPanel orderOut:nil]; }
+
+=== saydam-pencere-ortuyordu
+bug: görünmez (saydam) pencereler izlenen yeri örtmüş sayılıyor, çerçeve sebepsiz kayboluyordu (ebb660c)
+file: cmd/evidence/watch_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchE2ECoverHidesFrameKeepsPanel$' ./cmd/evidence
+expect: --- FAIL: TestWatchE2ECoverHidesFrameKeepsPanel
+--- old
+		if ([w[(id)kCGWindowAlpha] doubleValue] < 0.1) continue; // görünmez (saydam) pencereler örtmez
+--- new
+
+=== cerceve-tum-masaustlerinde
+bug: çerçeve tüm masaüstlerinde görünüp kullanıcının peşinden geliyordu (7cf2b19)
+file: cmd/evidence/watch_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchWindowSettings$' ./cmd/evidence
+expect: --- FAIL: TestWatchWindowSettings
+--- old
+	w.collectionBehavior = NSWindowCollectionBehaviorIgnoresCycle | NSWindowCollectionBehaviorFullScreenAuxiliary;
+--- new
+	w.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary;
+
+=== durdur-acik-temada-okunmuyordu
+bug: Durdur düğmesi açık temada koyu zeminde okunmuyordu (68199b3)
+file: cmd/evidence/watch_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchWindowSettings$' ./cmd/evidence
+expect: --- FAIL: TestWatchWindowSettings
+--- old
+	bg.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+--- new
+
+=== panel-ekran-disina-dusuyordu
+bug: tam pencere seçilince panel ekran dışına düşüyor, Durdur kayboluyordu (ebb660c)
+file: cmd/evidence/watch_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchPanelPosition$' ./cmd/evidence
+expect: --- FAIL: TestWatchPanelPosition
+--- old
+	if (NSMinY(pr) < NSMinY(vis) + gap) { // içeride, sağ üst köşe
+--- new
+	if (0) {
+
+=== panel-yatayda-tasiyordu
+bug: sağ kenara yakın seçimde panel ekranın sağından taşıyordu (ebb660c)
+file: cmd/evidence/watch_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchPanelPosition$' ./cmd/evidence
+expect: --- FAIL: TestWatchPanelPosition
+--- old
+	pr.origin.x = MAX(NSMinX(vis) + gap, MIN(pr.origin.x, NSMaxX(vis) - W - gap));
+--- new
+
+=== bolge-ekrandan-aliniyordu
+bug: bölge izlemesi ekrandan alınıyor, öne gelen başka uygulama/masaüstü kayda giriyordu (08c6098)
+file: cmd/evidence/watch_flow.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchGrabRegionUsesWindowImage$' ./cmd/evidence
+expect: --- FAIL: TestWatchGrabRegionUsesWindowImage
+--- old
+	if w.t.wid == 0 {
+--- new
+	if true {

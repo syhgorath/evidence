@@ -59,3 +59,45 @@ func TestShowWindowKeepsWatchFrameHidden(t *testing.T) {
 		t.Fatal("gizlenmiş izleme çerçevesi/paneli, pencereler öne getirilince yeniden göründü")
 	}
 }
+
+// Çerçeve yalnız seçimin yapıldığı masaüstünde durur (eski hata 7cf2b19: tüm masaüstlerinde görünüp kullanıcının
+// peşinden geliyordu); panel her temada koyu (68199b3: açık temada Durdur okunmuyordu).
+func TestWatchWindowSettings(t *testing.T) {
+	var u watchUI
+	onMainThread(func() {
+		watchShow(store.XRayRect{X: 0, Y: 0, W: 8, H: 8})
+		u = watchInspect()
+		watchHide()
+	})
+	if u.allSpaces {
+		t.Error("çerçeve tüm masaüstlerinde: kullanıcı başka masaüstüne geçince peşinden gelir")
+	}
+	if !u.dark {
+		t.Error("panel koyu görünümde değil: açık temada Durdur okunmaz")
+	}
+}
+
+// Panel çerçevenin üstünde, sığmazsa altında, o da sığmazsa (ekranı dolduran pencere) içinde sağ üstte; her
+// durumda görünür alanda. Eski hata (ebb660c): tam pencere seçilince panel ekran dışına düşüyordu.
+func TestWatchPanelPosition(t *testing.T) {
+	vis := [4]float64{0, 50, 1440, 825} // Cocoa: Dock üstü, menü çubuğu altı (üst kenar 875)
+	cases := []struct {
+		name   string
+		r      [4]float64
+		wx, wy float64
+	}{
+		{"üstte", [4]float64{400, 300, 300, 200}, 310, 504},
+		{"altta (üstü sığmaz)", [4]float64{400, 300, 300, 575}, 310, 268},
+		{"içeride sağ üst (ekranı dolduran)", [4]float64{0, 50, 1440, 825}, 1040, 837},
+		{"sağdan taşan", [4]float64{1300, 300, 400, 200}, 1046, 504},
+	}
+	for _, c := range cases {
+		x, y := watchPanelIn(c.r, vis)
+		if x != c.wx || y != c.wy {
+			t.Errorf("%s: panel (%v, %v), beklenen (%v, %v)", c.name, x, y, c.wx, c.wy)
+		}
+		if x < vis[0] || y < vis[1] || x+390 > vis[0]+vis[2] || y+28 > vis[1]+vis[3] {
+			t.Errorf("%s: panel görünür alanın dışında (%v, %v)", c.name, x, y)
+		}
+	}
+}

@@ -49,6 +49,14 @@ Yeni paket eklenince `quality_test.go` içindeki `allowedImports`'a katmanıyla 
 - **Arayüz:** çerçeve yok (düz HTML/CSS/JS, ES modülleri); WKWebView'de `confirm()`/`alert()` çalışmaz, kendi
   pencerelerimiz kullanılır; arka plan yenilemesi yalnız veri değişince yeniden çizer ve açık formu ezmez.
 - **Test:** her yeni davranış testle gelir; bir düzeltme, düzeltme kapalıyken düşen bir testle kanıtlanır.
+- **Gerileme mutantları** (`testdata/mutants.txt`, çalıştırıcı `mutants_test.go`): düzeltilen her hata, testiyle
+  birlikte listeye bir blokla girer: hatayı geri getiren küçük değişiklik (eski/yeni metin), çalışacak test komutu ve
+  beklenen düşüş satırı. `check.sh` her mutantı reponun geçici kopyasında uygular; test düşmezse (mutant yaşarsa)
+  CI kırılır. Böylece "bu hata bir daha çıkmasın" kalıcı ve denetlenir olur; kod değişip eski metin bulunamazsa
+  `TestMutantsWellFormed` her `go test`'te söyler, mutant yeni koda göre güncellenir. Düşüş, test adıyla
+  doğrulanır: derleme hatası "yakaladı" sayılmaz.
+- **Uçtan uca izleme testi** (`cmd/evidence/watch_e2e_darwin_test.go`): izleme akışındaki her hata önce bu testte
+  (ayrı hedef uygulama, gerçek çerçeve/panel/yakalama) üretilir, sonra düzeltilir.
 - **Belgeler:** kullanıcıya görünen değişiklik `CHANGELOG.md` `[Unreleased]` altına; mimari değişiklik
   `docs/architecture.md`'ye yazılır.
 

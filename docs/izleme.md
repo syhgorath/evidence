@@ -158,6 +158,43 @@ fonksiyon ve kod konumu, tarayıcıdaki sitenin istekleri (tarayıcının sürec
 (süreç biterken son kez okunur, yine de kaçabilir). GitArc kendi mesajlarını sistem günlüğüne yazmıyor (yardımcının
 çıktısı Tauri'nin stderr'ine gider); günlük katmanı GitArc'ta şimdilik yalnız sistemin yazdıklarını görür.
 
+## Takip: bir işi son haline kadar izlemek (plan; kullanıcı kararları 2026-12-25)
+
+İstek: GitArc'ta bir kartta "Create PR" → o öğe ve sonra gittiği yer, PR birleşene kadar adım adım izlensin;
+kullanıcı hareketleri (tıkladı, bekledi) ve geri dönüşler ("CI sürüyor"dan çıkıp yeniden ona dönmek) yakalansın.
+
+Kararlar: doğruluğun kaynağı **hem ekran hem GitHub** (`gh`, salt okuma); takip **birkaç saat** sürebilir; önce
+**GitArc**; her adım uçtan uca testle, bulunan her hata kalıcı testle ve o testin hatayı yakaladığını gösteren
+**gerileme mutantıyla** gelir. Ayrı mod yok: izleme modu "takip edilen iş" ve "uzun süre" yeteneği kazanır.
+
+Adımlar (her biri ayrı commit, sırayla):
+
+0. **Gerileme mutantları** (yapıldı; çalıştırıcı `mutants_test.go`, liste `testdata/mutants.txt`): her satır bir hata: dosya, hatayı
+   geri getiren değişiklik, onu yakalaması gereken test. Betik uygular, testin düştüğünü doğrular, geri alır. İlk
+   satırlar bugüne kadarki düzeltmeler (pencereleri öne getirme filtresi, alt süreç tıklama mirası, arka plan özeti,
+   gizli bilgi maskeleri, Durdur/Detay akışı). `check.sh`'a girer; kural `docs/standards.md` ve `AGENTS.md`'ye.
+   Hazır mutasyon araçları (gremlins vb.) yeni dış araç: kullanıcıya sorulur.
+1. **Seçim:** çerçeve panelinde **Başla** (içine tıklamak da başlatır). Seçim ekranında ↑ kapsayıcıya çıkar, ↓ alt
+   öğeye iner, ⌥ tıklama öğeyi seçime ekler; çoklu seçimde tek çerçeve (kapsayan dikdörtgen), seçilen öğeler içinde
+   işaretli.
+2. **Kimlik:** Başla'da seçilen öğelerden takip kimliği çıkarılır (`PR #387`, dal adı; erişilebilirlik yazısı, yoksa
+   OCR). Öğe kaybolunca (kart başka sütuna/görünüme geçti) kimlik pencerede yeniden aranır, çerçeve oraya atlar.
+3. **Durum:** kimliğin yanındaki durum yazısı (ekran) ve `gh pr view N --json state,mergeStateStatus,
+   statusCheckRollup,reviewDecision,mergedAt` (GitHub; deponun klasörü Evidence projesinin bağlı klasörü) ortak
+   durumlara çevrilir: açık, CI sürüyor, CI düştü, CI iptal, inceleme bekliyor, değişiklik istendi, kuyrukta,
+   güncelleniyor, birleşti, kapandı. Zaman çizgisinde `DURUM` satırları; geri dönüş işaretlenir ("⟲ CI sürüyor,
+   2. kez"), beklemeler yazılır ("18 dk bekledi"), ekran ile GitHub ayrışırsa o da yazılır. Tıklamalar, süreçler,
+   bağlantılar ve günlük bugünkü gibi.
+4. **Uzun süre:** kimlik takip edilirken kayıt kontrol noktalarına geçer: kare yalnız durum değişince ya da
+   tıklamada; `gh` 30 sn'de bir; en çok 6 saat. Biter: birleşti/kapandı, Durdur, süre sınırı ya da 1 saat hiçbir şey
+   değişmezse (sorarak). Menü çubuğunda "PR #387 · CI sürüyor · 0:42".
+5. **Uçtan uca test:** hedef uygulama bir kartın yaşamını oynar (kart yer değiştirir, durum yazısı değişir, geri
+   döner) ve sahte `gh` (PATH'te betik, sırayla yanıtlar) GitHub'ı oynar; test durum zincirini, geri dönüşü,
+   ayrışmayı ve "birleşti"de bitişi denetler.
+
+Gizlilik: Evidence ağa yalnız takip sırasında ve yalnız kullanıcının `gh` girişiyle, salt okuma komutlarla çıkar;
+yazma komutu (`gh pr merge`, `edit`…) hiç çalıştırılmaz (testle denetlenir).
+
 ## Açık sorular
 
 1. İzleme kısayolu: ⌃⌥R uygun mu?

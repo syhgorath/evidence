@@ -50,6 +50,10 @@ else
     echo "▸ pencere derlemesi atlandı (macOS değil)"
 fi
 
+step "gerileme mutantları (testdata/mutants.txt: her düzeltilmiş hata geri gelince testi düşmeli)"
+EVIDENCE_MUTANTS=1 go test -count=1 -v -run '^TestRegressionMutants$' . >"$TMP/mut.log" 2>&1 || { cat "$TMP/mut.log"; die "mutant yaşadı ya da çalışmadı"; }
+echo "  $(grep -c -- '--- PASS: TestRegressionMutants/' "$TMP/mut.log") yakalandı, $(grep -c -- '--- SKIP: TestRegressionMutants/' "$TMP/mut.log") atlandı"
+
 step "arayüz: JS sözdizimi ve saf modül testleri (node --test)"
 if command -v node >/dev/null; then
     for f in internal/web/assets/js/*.js; do node --check "$f"; done

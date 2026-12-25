@@ -236,7 +236,20 @@ static void evidenceWatchGoto(int pid, void *el) {
 	}
 }
 
-static int evidenceWatchVisible(void) { return (evWatchFrame.isVisible || evWatchPanel.isVisible) ? 1 : 0; }
+// evidenceWatchInspect: çerçeve ve panelin durumu (testler; bit 1: çerçeve görünür, 2: panel görünür,
+// 4: çerçeve tüm masaüstlerinde, 8: panel koyu görünümde).
+static int evidenceWatchInspect(void) {
+	int s = (evWatchFrame.isVisible ? 1 : 0) | (evWatchPanel.isVisible ? 2 : 0);
+	if (evWatchFrame.collectionBehavior & NSWindowCollectionBehaviorCanJoinAllSpaces) s |= 4;
+	if ([evWatchPanel.contentView.appearance.name isEqualToString:NSAppearanceNameDarkAqua]) s |= 8;
+	return s;
+}
+
+static void evidenceWatchPanelFor(double x, double y, double w, double h, double vx, double vy, double vw, double vh, double *ox, double *oy) {
+	NSRect pr = evWatchPanelIn(NSMakeRect(x, y, w, h), NSMakeRect(vx, vy, vw, vh));
+	*ox = pr.origin.x;
+	*oy = pr.origin.y;
+}
 
 static void evidenceWatchHide(void) {
 	evWatchAnchor = 0;
@@ -321,8 +334,24 @@ func watchSetState(recording bool, text string) {
 
 func watchHide() { C.evidenceWatchHide() }
 
+// watchUI: çerçeve ve panelin ekrandaki durumu (testler denetler). Ana iş parçacığında.
+type watchUI struct{ frame, panel, allSpaces, dark bool }
+
+func watchInspect() watchUI {
+	s := C.evidenceWatchInspect()
+	return watchUI{frame: s&1 != 0, panel: s&2 != 0, allSpaces: s&4 != 0, dark: s&8 != 0}
+}
+
 // watchVisible: çerçeve ya da panel ekranda mı. Ana iş parçacığında.
-func watchVisible() bool { return C.evidenceWatchVisible() == 1 }
+func watchVisible() bool { u := watchInspect(); return u.frame || u.panel }
+
+// watchPanelIn: r çerçevesi (Cocoa: sol alt köşe) ve vis görünür alanı için panelin sol alt köşesi.
+func watchPanelIn(r, vis [4]float64) (x, y float64) {
+	var ox, oy C.double
+	C.evidenceWatchPanelFor(C.double(r[0]), C.double(r[1]), C.double(r[2]), C.double(r[3]),
+		C.double(vis[0]), C.double(vis[1]), C.double(vis[2]), C.double(vis[3]), &ox, &oy)
+	return float64(ox), float64(oy)
+}
 
 // watchRaise: izlenen yerin önünde başka pencere varsa çerçeveyi gizler, yoksa gösterir. Ana iş parçacığında.
 func watchRaise(r store.XRayRect) { C.evidenceWatchRaise(C.double(r.X+r.W/2), C.double(r.Y+r.H/2)) }

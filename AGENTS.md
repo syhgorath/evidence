@@ -11,6 +11,8 @@ Bu repoda değişiklik yapan her ajan (Claude Code, Codex, Cursor…) bu kuralla
 4. Yeni `/api/` ucu → `s.auth(...)` arkasında, durum değiştiriyorsa `POST`; `routes_test.go` bunu denetler.
 5. Arayüz metni `el()`/`textContent` ile; `innerHTML` yok. Saf hesap gerekiyorsa DOM'suz bir modüle koyup
    `internal/web/jstest/` altında `node --test` ile test edin.
-6. Davranış değişikliği testle gelir; düzeltmeyi, düzeltme kapalıyken düşen bir testle kanıtlayın.
+6. Davranış değişikliği testle gelir; düzeltmeyi, düzeltme kapalıyken düşen bir testle kanıtlayın. Her hata
+   düzeltmesi `testdata/mutants.txt`'e bir **gerileme mutantı** ekler (hatayı geri getiren değişiklik + onu yakalayan
+   test); `check.sh` mutantın yakalandığını denetler. Biçim ve gerekçe: [docs/standards.md](docs/standards.md).
 7. Kullanıcıya görünen değişiklik `CHANGELOG.md` `[Unreleased]` altına yazılır.
 8. Mimari: [docs/architecture.md](docs/architecture.md). Yol haritası: [ROADMAP.md](ROADMAP.md).

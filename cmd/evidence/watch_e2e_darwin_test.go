@@ -10,6 +10,7 @@ package main
 
 import (
 	"bufio"
+	"io"
 	"os"
 	"os/exec"
 	"strconv"
@@ -21,7 +22,21 @@ import (
 	"evidence/internal/store"
 )
 
+// e2eTargetSrc: hedef uygulama. stdin komutları: "cover" (önüne opak yeşil pencere), "ghost" (önüne neredeyse
+// saydam pencere), "uncover" (önündekini kaldır).
 const e2eTargetSrc = `#import <Cocoa/Cocoa.h>
+static NSWindow *cover = nil;
+static void command(NSString *c, NSWindow *w) {
+	if ([c isEqualToString:@"uncover"]) { [cover orderOut:nil]; return; }
+	BOOL ghost = [c isEqualToString:@"ghost"];
+	if (!ghost && ![c isEqualToString:@"cover"]) return;
+	if (cover == nil) cover = [[NSWindow alloc] initWithContentRect:w.frame styleMask:NSWindowStyleMaskBorderless
+		backing:NSBackingStoreBuffered defer:NO];
+	[cover setFrame:w.frame display:YES];
+	cover.backgroundColor = [NSColor colorWithSRGBRed:0 green:1 blue:0 alpha:1];
+	cover.alphaValue = ghost ? 0.05 : 1;
+	[cover orderFrontRegardless];
+}
 int main(void) { @autoreleasepool {
 	[NSApplication sharedApplication];
 	[NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
@@ -36,6 +51,14 @@ int main(void) { @autoreleasepool {
 		n++;
 		w.backgroundColor = (n % 2) ? [NSColor systemRedColor] : [NSColor systemBlueColor];
 	}];
+	dispatch_async(dispatch_get_global_queue(0, 0), ^{
+		char line[64];
+		while (fgets(line, sizeof line, stdin)) {
+			NSString *c = [[NSString stringWithUTF8String:line] stringByTrimmingCharactersInSet:
+				[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+			dispatch_async(dispatch_get_main_queue(), ^{ command(c, w); });
+		}
+	});
 	[NSApp run];
 } }
 `
@@ -47,6 +70,15 @@ type e2eTarget struct {
 	pid  int
 	wid  uint32
 	rect store.XRayRect
+	in   io.Writer // hedefin stdin'i (komutlar)
+}
+
+// say: hedefe komut ("cover", "ghost", "uncover").
+func (tg e2eTarget) say(t *testing.T, cmd string) {
+	t.Helper()
+	if _, err := io.WriteString(tg.in, cmd+"\n"); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // startE2ETarget: hedef uygulamayı derleyip başlatır; penceresi ekranda ve yakalanabilir olunca döner.
@@ -64,6 +96,10 @@ func startE2ETarget(t *testing.T) e2eTarget {
 	}
 	cmd := exec.Command(dir + "/target")
 	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,15 +121,21 @@ func startE2ETarget(t *testing.T) e2eTarget {
 	case <-time.After(10 * time.Second):
 		t.Fatal("hedef pencere açılmadı")
 	}
-	tg := e2eTarget{pid: cmd.Process.Pid, wid: uint32(wid)}
+	tg := e2eTarget{pid: cmd.Process.Pid, wid: uint32(wid), in: stdin}
 	waitFor(t, "hedef pencere ekranda", func() bool {
 		r, ok := windowRect(tg.wid)
 		tg.rect = r
 		return ok && r.W > 0
 	})
-	png, err := capture.Window(tg.wid)
-	if err != nil {
-		t.Skipf("ekran kaydı izni yok (%v); uçtan uca izleme testi atlandı", err)
+	// pencere numarası ilk çizimden önce gelir; yüklü makinede ilk yakalama "could not create image" verebilir
+	var png []byte
+	for end := time.Now().Add(5 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		if png, err = capture.Window(tg.wid); err == nil {
+			break
+		}
+		if time.Now().After(end) {
+			t.Skipf("ekran kaydı izni yok (%v); uçtan uca izleme testi atlandı", err)
+		}
 	}
 	ocrLines(png) // Vision ilk çağrıda modelini yükler (soğukta saniyeler): Detay'ın süresine karışmasın
 	return tg

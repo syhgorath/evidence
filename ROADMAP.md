@@ -66,6 +66,9 @@ Bitti: yeni bir repoda `evidence link` → yeni Claude oturumu → "bulgulara ba
   satırında. Ayrı "derin izleme" modu yok (kullanıcı kararı). Root/izin gerekmez.
 - [x] Uçtan uca izleme testi (`watch_e2e_darwin_test.go`): ayrı bir hedef uygulamada tıklama, Detay, Durdur, Kaydet;
   `check.sh`'ta her seferinde. Kısayol, seçim ekranı, masaüstleri ve izinler elle denenir.
+- [ ] **Takip** (sıradaki; plan `docs/izleme.md` "Takip"): seçilen işi (GitArc'ta PR) son haline kadar izlemek:
+  Başla düğmesi ve çoklu seçim, kimlikle yeniden bulma, ekran + `gh` (salt okuma) durumları, geri dönüşler ve
+  beklemeler, birkaç saatlik kontrol noktalı kayıt. Adım 0 (gerileme mutantları) yapıldı.
 - [ ] Aşama 3, içeriden kayıt: izleme başlarken uygulamaya "kaydet", Durdur'da "ver"; dışarıdan görülemeyenler
   (isteklerin içeriği, kod konumu, alt süreç çıktısı). Paket mi protokol mü burada karara bağlanır.
 - [ ] Tarayıcı eklentisi (Chrome, sonra; kullanıcı kararı 2026-12-24): izlenen sekmenin istekleri (yöntem, yol,
