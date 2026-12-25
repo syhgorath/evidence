@@ -11,6 +11,7 @@ import "sync"
 type watchSignals struct {
 	stop   chan struct{}   // Durdur: izleme biter, son hali formda açılır
 	detail chan struct{}   // Detay: o ana kadarki hal formda, izleme sürer
+	start  chan struct{}   // Başla: çerçeveye tıklamadan kaydı başlatır
 	finish chan struct{}   // Detay formunda Tamam: bulgu kaydedildi, izleme sessizce biter
 	clicks chan [2]float64 // küresel tıklamalar
 }
@@ -41,6 +42,7 @@ func sendSignal(pick func(*watchSignals) chan struct{}) {
 func watchStopPressed()   { sendSignal(func(s *watchSignals) chan struct{} { return s.stop }) }
 func watchDetailPressed() { sendSignal(func(s *watchSignals) chan struct{} { return s.detail }) }
 func watchFinishQuiet()   { sendSignal(func(s *watchSignals) chan struct{} { return s.finish }) }
+func watchStartPressed()  { sendSignal(func(s *watchSignals) chan struct{} { return s.start }) }
 
 func watchClicked(x, y float64) {
 	watchCbMu.Lock()

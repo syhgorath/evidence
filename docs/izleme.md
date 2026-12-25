@@ -65,7 +65,7 @@ değil, aynı zaman çizgisine yeni türler. Açık karar ve ayrıntılar: ROADM
 ```
 İzle kısayolu (öneri ⌃⌥R) ya da menü çubuğu › "İzle…"
   → seçici: fare bir öğenin üstündeyken öğe vurgulanır (tıkla = öğe), sürükle = bölge, Esc = vazgeç
-  → silik çerçeve + kenarında küçük panel:  ● Hazır — işlemi başlatın   [Durdur]
+  → silik çerçeve + kenarında küçük panel:  ● Hazır — Başla ya da içine tıklayın   [Başla] [Durdur]
   → çerçeve içinde ilk tıklama:              ● Kaydediliyor 0:07         [Durdur]
   → Durdur → özet penceresi → Kaydet → bulgu
 ```
@@ -174,9 +174,12 @@ Adımlar (her biri ayrı commit, sırayla):
    satırlar bugüne kadarki düzeltmeler (pencereleri öne getirme filtresi, alt süreç tıklama mirası, arka plan özeti,
    gizli bilgi maskeleri, Durdur/Detay akışı). `check.sh`'a girer; kural `docs/standards.md` ve `AGENTS.md`'ye.
    Hazır mutasyon araçları (gremlins vb.) yeni dış araç: kullanıcıya sorulur.
-1. **Seçim:** çerçeve panelinde **Başla** (içine tıklamak da başlatır). Seçim ekranında ↑ kapsayıcıya çıkar, ↓ alt
-   öğeye iner, ⌥ tıklama öğeyi seçime ekler; çoklu seçimde tek çerçeve (kapsayan dikdörtgen), seçilen öğeler içinde
-   işaretli.
+1. **Seçim** (yapıldı): çerçeve panelinde **Başla** (içine tıklamak da başlatır; kayıt başlayınca yerini Detay
+   alır). Seçim ekranında ↑ kapsayıcıya çıkar (aynı dikdörtgenli sarmalayıcılar atlanır), ↓ geri iner, ⌥ tıklama
+   öğeyi seçime ekler/çıkarır, tıklama ya da Enter bitirir; öğeler tek uygulamadan. Çoklu seçimde tek çerçeve
+   (kapsayan dikdörtgen) öğeler taşındıkça onları izler, seçilen öğeler içinde turuncu işaretli. Mantık
+   `internal/watch/pick.go` (sahte ağaçla testli), erişilebilirlik bağdaştırıcısı `axgeom_darwin.go`; gerçek ağaçla
+   uçtan uca test `watch_select_darwin_test.go`. Seçim katmanının tuş/fare yapıştırıcısı elle denenir.
 2. **Kimlik:** Başla'da seçilen öğelerden takip kimliği çıkarılır (`PR #387`, dal adı; erişilebilirlik yazısı, yoksa
    OCR). Öğe kaybolunca (kart başka sütuna/görünüme geçti) kimlik pencerede yeniden aranır, çerçeve oraya atlar.
 3. **Durum:** kimliğin yanındaki durum yazısı (ekran) ve `gh pr view N --json state,mergeStateStatus,

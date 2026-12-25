@@ -10,6 +10,7 @@ package main
 
 import (
 	"bufio"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -22,12 +23,22 @@ import (
 	"evidence/internal/store"
 )
 
-// e2eTargetSrc: hedef uygulama. stdin komutları: "cover" (önüne opak yeşil pencere), "ghost" (önüne neredeyse
-// saydam pencere), "uncover" (önündekini kaldır).
+// e2eTargetSrc: hedef uygulama: içi renk değiştiren pencere, içinde bir kart (NSBox) ve iki düğme. stdin
+// komutları: "cover" (önüne opak yeşil pencere), "ghost" (önüne neredeyse saydam pencere), "uncover" (önündekini
+// kaldır), "shift" (kartı 10 nokta sağa kaydır), "where" (kart ve düğmelerin ekran yeri, Quartz: "ad x y w h").
 const e2eTargetSrc = `#import <Cocoa/Cocoa.h>
 static NSWindow *cover = nil;
+static NSBox *card = nil;
+static NSButton *createB = nil, *mergeB = nil;
+static void where(NSString *name, NSView *v) {
+	NSRect r = [v.window convertRectToScreen:[v convertRect:v.bounds toView:nil]];
+	CGFloat H = [[NSScreen screens][0] frame].size.height;
+	printf("%s %.0f %.0f %.0f %.0f\n", name.UTF8String, r.origin.x, H - r.origin.y - r.size.height, r.size.width, r.size.height);
+}
 static void command(NSString *c, NSWindow *w) {
 	if ([c isEqualToString:@"uncover"]) { [cover orderOut:nil]; return; }
+	if ([c isEqualToString:@"shift"]) { [card setFrameOrigin:NSMakePoint(card.frame.origin.x + 10, card.frame.origin.y)]; return; }
+	if ([c isEqualToString:@"where"]) { where(@"card", card); where(@"create", createB); where(@"merge", mergeB); fflush(stdout); return; }
 	BOOL ghost = [c isEqualToString:@"ghost"];
 	if (!ghost && ![c isEqualToString:@"cover"]) return;
 	if (cover == nil) cover = [[NSWindow alloc] initWithContentRect:w.frame styleMask:NSWindowStyleMaskBorderless
@@ -43,6 +54,17 @@ int main(void) { @autoreleasepool {
 	NSWindow *w = [[NSWindow alloc] initWithContentRect:NSMakeRect(40, 80, 260, 160)
 		styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
 	w.title = @"evidence-e2e";
+	card = [[NSBox alloc] initWithFrame:NSMakeRect(20, 20, 210, 110)];
+	card.title = @"PR #387";
+	createB = [[NSButton alloc] initWithFrame:NSMakeRect(8, 10, 90, 28)];
+	createB.title = @"Create PR";
+	createB.bezelStyle = NSBezelStyleRounded;
+	mergeB = [[NSButton alloc] initWithFrame:NSMakeRect(104, 10, 90, 28)];
+	mergeB.title = @"Merge";
+	mergeB.bezelStyle = NSBezelStyleRounded;
+	[card.contentView addSubview:createB];
+	[card.contentView addSubview:mergeB];
+	[w.contentView addSubview:card];
 	[w orderFrontRegardless];
 	printf("%ld\n", (long)w.windowNumber);
 	fflush(stdout);
@@ -50,6 +72,9 @@ int main(void) { @autoreleasepool {
 	[NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *t) {
 		n++;
 		w.backgroundColor = (n % 2) ? [NSColor systemRedColor] : [NSColor systemBlueColor];
+		// test, kullanıcının o sırada kullandığı uygulamaların (öne gelen pencerelerinin) arkasında kalmasın
+		[w orderFrontRegardless];
+		if (cover.isVisible) [cover orderFrontRegardless];
 	}];
 	dispatch_async(dispatch_get_global_queue(0, 0), ^{
 		char line[64];
@@ -70,7 +95,29 @@ type e2eTarget struct {
 	pid  int
 	wid  uint32
 	rect store.XRayRect
-	in   io.Writer // hedefin stdin'i (komutlar)
+	in   io.Writer   // hedefin stdin'i (komutlar)
+	out  chan string // hedefin stdout satırları
+}
+
+// where: kart ve düğmelerin ekran yeri (Quartz).
+func (tg e2eTarget) where(t *testing.T) map[string]store.XRayRect {
+	t.Helper()
+	tg.say(t, "where")
+	out := map[string]store.XRayRect{}
+	for len(out) < 3 {
+		select {
+		case l := <-tg.out:
+			var name string
+			var r store.XRayRect
+			if _, err := fmt.Sscanf(l, "%s %d %d %d %d", &name, &r.X, &r.Y, &r.W, &r.H); err != nil {
+				t.Fatalf("where: %q: %v", l, err)
+			}
+			out[name] = r
+		case <-time.After(5 * time.Second):
+			t.Fatal("hedef yerleri yazmadı")
+		}
+	}
+	return out
 }
 
 // say: hedefe komut ("cover", "ghost", "uncover").
@@ -107,21 +154,23 @@ func startE2ETarget(t *testing.T) e2eTarget {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
-	line := make(chan string, 1)
+	lines := make(chan string, 16)
 	go func() {
-		l, _ := bufio.NewReader(stdout).ReadString('\n')
-		line <- strings.TrimSpace(l)
+		sc := bufio.NewScanner(stdout)
+		for sc.Scan() {
+			lines <- strings.TrimSpace(sc.Text())
+		}
 	}()
 	var wid uint64
 	select {
-	case l := <-line:
+	case l := <-lines:
 		if wid, err = strconv.ParseUint(l, 10, 32); err != nil {
 			t.Fatalf("pencere numarası okunamadı: %q", l)
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("hedef pencere açılmadı")
 	}
-	tg := e2eTarget{pid: cmd.Process.Pid, wid: uint32(wid), in: stdin}
+	tg := e2eTarget{pid: cmd.Process.Pid, wid: uint32(wid), in: stdin, out: lines}
 	waitFor(t, "hedef pencere ekranda", func() bool {
 		r, ok := windowRect(tg.wid)
 		tg.rect = r
@@ -153,8 +202,14 @@ type e2eWatch struct {
 	done     chan struct{}
 }
 
-// startE2EWatch: hedefi izlemeye başlar; çerçeve ya da panel ekrana gelince döner.
+// startE2EWatch: hedef pencereyi izlemeye başlar; çerçeve ya da panel ekrana gelince döner.
 func startE2EWatch(t *testing.T, tg e2eTarget) *e2eWatch {
+	t.Helper()
+	return startE2EWatchOn(t, watchTarget{rect: tg.rect, pid: tg.pid, wid: tg.wid})
+}
+
+// startE2EWatchOn: verilen hedefi (öğeler dahil) izlemeye başlar.
+func startE2EWatchOn(t *testing.T, target watchTarget) *e2eWatch {
 	t.Helper()
 	if watchListening() || frameVisible() {
 		t.Fatal("önceki izleme kapanmamış (sinyaller ya da çerçeve duruyor)")
@@ -166,7 +221,7 @@ func startE2EWatch(t *testing.T, tg e2eTarget) *e2eWatch {
 	}
 	go func() {
 		defer close(w.done)
-		runWatch(watchTarget{rect: tg.rect, pid: tg.pid, wid: tg.wid}, mainDispatch, out, func() { close(w.gaveBack) })
+		runWatch(target, mainDispatch, out, func() { close(w.gaveBack) })
 	}()
 	t.Cleanup(func() {
 		watchStopPressed()
@@ -216,12 +271,18 @@ func watchListening() bool {
 
 func waitFor(t *testing.T, what string, ok func() bool) {
 	t.Helper()
+	waitForDiag(t, what, ok, func() string { return "" })
+}
+
+// waitForDiag: waitFor; olmazsa diag'ın o anki açıklamasıyla düşer.
+func waitForDiag(t *testing.T, what string, ok func() bool, diag func() string) {
+	t.Helper()
 	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
 		if ok() {
 			return
 		}
 	}
-	t.Fatalf("beklenen olmadı: %s", what)
+	t.Fatalf("beklenen olmadı: %s %s", what, diag())
 }
 
 func clickIn(r store.XRayRect) { watchClicked(float64(r.X+r.W/2), float64(r.Y+r.H/2)) }

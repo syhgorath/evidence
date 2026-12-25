@@ -9,6 +9,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -57,6 +58,7 @@ type watcher struct {
 	armedAt   time.Time
 	armed     *watch.Sample // hazır beklerken son örnek: tıklamadan önceki durum
 	elemLost  bool
+	marks     []store.XRayRect                    // çoklu seçimde çerçevede işaretli öğe yerleri
 	quiet     bool                                // Detay formunda Tamam: bulgu kaydedildi, form açılmaz
 	onDetail  func(shots [][]byte, x *store.XRay) // Detay: o ana kadarki hali forma gönderir
 	title     string                              // menü ve panelde: "Google Chrome › Button "Merge""
@@ -96,7 +98,7 @@ func watchFlow(srv *web.Server, front func(js string), dispatch func(func())) {
 		giveBack()
 		return
 	}
-	defer releaseElem(t.elem)
+	defer releaseAll(t.elems)
 	runWatch(t, dispatch, func(shots [][]byte, x *store.XRay, live bool) {
 		id := srv.AddPendingShots(shots, x)
 		opts := map[string]any{"app": app, "returnAfter": !visible, "watch": true}
@@ -128,56 +130,9 @@ func runWatch(t watchTarget, dispatch func(func()), out watchOutput, giveBack fu
 	out(shots, x, false)
 }
 
-func newWatcher(t watchTarget, dispatch func(func())) *watcher {
-	w := &watcher{t: t, rect: t.rect, dispatch: dispatch, rec: watch.New(), trusted: accessibilityPermission(false) == "granted"}
-	switch {
-	case t.elem != nil:
-		w.mode = modeElem
-	case t.wid != 0 && sameRect(t.rect, t.wid):
-		w.mode = modeWindow
-	}
-	w.title = w.describeTarget()
-	return w
-}
-
-// describeTarget: "Uygulama › hedef" (öğe: rolü ve yazısı; pencere: başlığı; bölge: boyutu).
-func (w *watcher) describeTarget() string {
-	app, target := "", fmt.Sprintf("bölge %d×%d", w.rect.W, w.rect.H)
-	xr := xrayRegionOf(w.rect, w.t.pid)
-	if xr != nil && xr.App != nil {
-		app = xr.App.Name
-	}
-	switch {
-	case w.mode == modeElem:
-		target = w.clickDesc(w.rect.X+w.rect.W/2, w.rect.Y+w.rect.H/2)
-	case w.mode == modeWindow && xr != nil && xr.Window != "":
-		target = xr.Window
-	}
-	if app == "" {
-		return target
-	}
-	return app + " › " + target
-}
-
-// watchGoto: menüdeki izleme satırı: izlenen uygulamayı öne getirir, çerçeveyi gösterir (ana iş parçacığında).
-func watchGoto() {
-	curMu.Lock()
-	w := curWatcher
-	curMu.Unlock()
-	if w != nil {
-		watchGotoTarget(w.t.pid, w.t.elem)
-	}
-}
-
-func sameRect(r store.XRayRect, wid uint32) bool {
-	win, ok := windowRect(wid)
-	near := func(a, b int) bool { return a-b <= 2 && b-a <= 2 }
-	return ok && near(r.X, win.X) && near(r.Y, win.Y) && near(r.W, win.W) && near(r.H, win.H)
-}
-
 // run: Durdur'a, süre sınırına ya da pencere kaybolana kadar örnek alır.
 func (w *watcher) run() {
-	sig := &watchSignals{stop: make(chan struct{}, 1), detail: make(chan struct{}, 1), finish: make(chan struct{}, 1),
+	sig := &watchSignals{stop: make(chan struct{}, 1), detail: make(chan struct{}, 1), finish: make(chan struct{}, 1), start: make(chan struct{}, 1),
 		clicks: make(chan [2]float64, 32)}
 	setWatchSignals(sig)
 	curMu.Lock()
@@ -213,6 +168,8 @@ func (w *watcher) run() {
 			if w.recording && !w.rec.Empty() && w.onDetail != nil {
 				w.onDetail(w.result())
 			}
+		case <-sig.start:
+			w.begin()
 		case c := <-sig.clicks:
 			w.onClick(c)
 		case e := <-w.probe.ch():
@@ -246,7 +203,7 @@ func (w *watcher) onTick() bool {
 // showState: panel ve menü çubuğu satırı. Metin döngünün goroutine'inde hazırlanır, ana iş parçacığına yalnız
 // sonuç geçer (kayıt durumu orada okunmaz).
 func (w *watcher) showState() {
-	rec, state, short := w.recording, "● Hazır — işlemi başlatın", "Hazır"
+	rec, state, short := w.recording, "● Hazır — Başla ya da içine tıklayın", "Hazır"
 	if rec {
 		el := time.Since(w.start)
 		clock := fmt.Sprintf("%d:%02d", int(el.Minutes()), int(el.Seconds())%60)
@@ -267,18 +224,24 @@ func (w *watcher) onClick(c [2]float64) {
 	if x < r.X || y < r.Y || x >= r.X+r.W || y >= r.Y+r.H {
 		return
 	}
-	if !w.recording {
-		w.recording, w.start = true, time.Now()
-		w.probeStart()
-		if w.armed != nil && len(w.armed.PNG) > 0 {
-			before := *w.armed
-			before.At = 0
-			w.add(before)
-		}
-		w.showState()
-	}
+	w.begin()
 	w.rec.Click(time.Since(w.start), w.clickDesc(x, y))
 	w.add(w.sample())
+}
+
+// begin: kaydı başlatır (Başla ya da çerçevenin içindeki ilk tıklama); hazır beklerkenki son örnek "önce" karesi.
+func (w *watcher) begin() {
+	if w.recording {
+		return
+	}
+	w.recording, w.start = true, time.Now()
+	w.probeStart()
+	if w.armed != nil && len(w.armed.PNG) > 0 {
+		before := *w.armed
+		before.At = 0
+		w.add(before)
+	}
+	w.showState()
 }
 
 func (w *watcher) clickDesc(x, y int) string {
@@ -297,13 +260,13 @@ func (w *watcher) add(s watch.Sample) {
 	}
 }
 
-// follow: öğe ya da pencere taşındıysa çerçeveyi de taşır.
+// follow: öğe(ler) ya da pencere taşındıysa çerçeveyi de taşır; çoklu seçimde öğelerin yerini çerçevede işaretler.
 func (w *watcher) follow() {
 	var r store.XRayRect
 	var ok bool
 	switch w.mode {
 	case modeElem:
-		if r, ok = elemRect(w.t.elem); !ok && !w.elemLost {
+		if r, ok = elemsRect(w.t.elems); !ok && !w.elemLost {
 			w.elemLost = true
 			if w.recording {
 				w.rec.Note(time.Since(w.start), "izlenen öğe kayboldu; aynı yer izleniyor")
@@ -316,6 +279,26 @@ func (w *watcher) follow() {
 		w.rect = r
 		w.dispatch(func() { watchShow(r) })
 	}
+	w.markElems()
+}
+
+// markElems: birden çok öğe izlenirken her birinin güncel yeri çerçevenin içinde işaretlenir (değiştiyse).
+func (w *watcher) markElems() {
+	if len(w.t.elems) < 2 {
+		return
+	}
+	var marks []store.XRayRect
+	for _, el := range w.t.elems {
+		if m, ok := elemRect(el); ok {
+			marks = append(marks, m)
+		}
+	}
+	if slices.Equal(marks, w.marks) {
+		return
+	}
+	w.marks = marks
+	r := w.rect
+	w.dispatch(func() { watchSetMarks(r, marks) })
 }
 
 // sample: hedefin görüntüsü ve (izin varsa) öğeleri. Pencere kapandıysa Hidden.

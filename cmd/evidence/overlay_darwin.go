@@ -17,13 +17,20 @@ package main
 #include <unistd.h>
 
 extern void evidenceSelectionDone(int ok, double x, double y, double w, double h);
+// Öğe seçimi (pick_darwin.go; mantık watch.Picker): ↑ kapsayıcı, ↓ geri, ⌥ tıklama ekle/çıkar.
+extern void evidencePickMove(int pid, double x, double y);
+extern int evidencePickLevel(int up);
+extern int evidencePickToggle(void);
+extern int evidencePickHover(double *x, double *y, double *w, double *h);
+extern int evidencePickRect(int i, double *x, double *y, double *w, double *h);
+extern int evidencePickFinish(double *x, double *y, double *w, double *h);
+extern void evidencePickClose(void);
 
 static NSMutableArray *evidenceOverlays = nil;
 static NSMutableArray *evidenceHiddenWindows = nil;
 
-// İzleme modu: seçilen hedef (öğe, sahibi süreç ve pencere).
+// İzleme modu: seçilen hedefin sahibi süreç ve penceresi (öğeler pick_darwin.go'da).
 static int evidenceSelWatch = 0;
-static AXUIElementRef evidenceSelElem = NULL;
 static pid_t evidenceSelPid = 0;
 static CGWindowID evidenceSelWid = 0;
 
@@ -56,33 +63,8 @@ static NSRect evidenceWindowAt(NSPoint q) {
 	return found;
 }
 
-// evidenceElemAt: pencerenin sahibi uygulamada noktadaki öğe (seçim katmanının altını görür). Bırakılmalı.
-static AXUIElementRef evidenceElemAt(pid_t pid, NSPoint q) {
-	if (pid == 0 || !AXIsProcessTrusted()) return NULL;
-	AXUIElementRef app = AXUIElementCreateApplication(pid);
-	AXUIElementSetMessagingTimeout(app, 0.5);
-	AXUIElementRef el = NULL;
-	if (AXUIElementCopyElementAtPosition(app, q.x, q.y, &el) != kAXErrorSuccess) el = NULL;
-	CFRelease(app);
-	return el;
-}
-
-// evidenceElemRect: öğenin Quartz dikdörtgeni (okunamazsa boş).
-static NSRect evidenceElemRect(AXUIElementRef el) {
-	CFTypeRef pv = NULL, sv = NULL;
-	CGPoint p; CGSize s;
-	NSRect r = NSZeroRect;
-	if (AXUIElementCopyAttributeValue(el, kAXPositionAttribute, &pv) == kAXErrorSuccess &&
-	    AXUIElementCopyAttributeValue(el, kAXSizeAttribute, &sv) == kAXErrorSuccess &&
-	    AXValueGetValue(pv, kAXValueCGPointType, &p) && AXValueGetValue(sv, kAXValueCGSizeType, &s)) {
-		r = NSMakeRect(p.x, p.y, s.width, s.height);
-	}
-	if (pv) CFRelease(pv);
-	if (sv) CFRelease(sv);
-	return r;
-}
-
 static void evidenceFinishSelection(int ok, NSRect quartz) {
+	evidencePickClose(); // bitmemiş öğe seçimi bırakılır (bitmişin öğeleri pick_darwin.go'da saklı)
 	for (NSWindow *w in evidenceOverlays) [w orderOut:nil];
 	[evidenceOverlays removeAllObjects];
 	evidenceSelectionDone(ok, quartz.origin.x, quartz.origin.y, quartz.size.width, quartz.size.height);
@@ -111,8 +93,9 @@ static EvidenceCancelTarget *evidenceCancelTarget = nil;
 
 // evidenceAddHint: ana ekranın katmanında üstte ortada ipucu şeridi ve Durdur düğmesi.
 static void evidenceAddHint(NSView *v, int watch) {
-	NSString *text = watch ? @"Öğeye tıklayın ya da bölge sürükleyin · Esc" : @"Bölge sürükleyin ya da pencereye tıklayın · Esc";
-	CGFloat W = 470, H = 34;
+	NSString *text = watch ? @"Öğeye tıklayın · ↑ kapsayıcı ↓ geri · ⌥ tıklama ekler · bölge sürükleyin · Esc"
+		: @"Bölge sürükleyin ya da pencereye tıklayın · Esc";
+	CGFloat W = watch ? 620 : 470, H = 34;
 	NSView *bar = [[NSView alloc] initWithFrame:NSMakeRect((v.bounds.size.width - W) / 2, v.bounds.size.height - H - 60, W, H)];
 	bar.wantsLayer = YES;
 	bar.layer.backgroundColor = [[NSColor colorWithWhite:0.08 alpha:0.92] CGColor];
@@ -158,18 +141,35 @@ static void evidenceAddHint(NSView *v, int watch) {
 	NSRect cocoa = NSMakeRect(q.origin.x, h - q.origin.y - q.size.height, q.size.width, q.size.height);
 	return [self convertRect:[self.window convertRectFromScreen:cocoa] fromView:nil];
 }
+- (void)pickAt:(NSPoint)viewPoint {
+	NSPoint q = evidenceToQuartz([self.window convertPointToScreen:viewPoint]);
+	evidenceWindowAt(q);
+	evidencePickMove(evidenceSelPid, q.x, q.y);
+	[self refreshHover];
+}
+- (void)refreshHover {
+	double x, y, w, h;
+	self.hover = evidencePickHover(&x, &y, &w, &h) ? NSMakeRect(x, y, w, h) : NSZeroRect;
+	[self setNeedsDisplay:YES];
+}
 - (void)mouseMoved:(NSEvent *)e {
 	if (!evidenceSelWatch || self.dragging) return;
-	NSPoint q = evidenceToQuartz([self.window convertPointToScreen:[self convertPoint:e.locationInWindow fromView:nil]]);
-	evidenceWindowAt(q);
-	AXUIElementRef el = evidenceElemAt(evidenceSelPid, q);
-	self.hover = el ? evidenceElemRect(el) : NSZeroRect;
-	if (el) CFRelease(el);
-	[self setNeedsDisplay:YES];
+	[self pickAt:[self convertPoint:e.locationInWindow fromView:nil]];
+}
+- (void)drawPicked {
+	double x, y, w, h;
+	for (int i = 0; evidencePickRect(i, &x, &y, &w, &h); i++) {
+		NSRect v = [self viewRectFromQuartz:NSMakeRect(x, y, w, h)];
+		[[NSColor clearColor] set];
+		NSRectFillUsingOperation(v, NSCompositingOperationClear);
+		[[NSColor systemOrangeColor] set];
+		NSFrameRectWithWidth(v, 3);
+	}
 }
 - (void)drawRect:(NSRect)dirty {
 	[[NSColor colorWithWhite:0 alpha:0.28] set];
 	NSRectFill(self.bounds);
+	if (evidenceSelWatch && !self.dragging) [self drawPicked];
 	if (evidenceSelWatch && !self.dragging && self.hover.size.width > 0) {
 		NSRect v = [self viewRectFromQuartz:self.hover];
 		[[NSColor clearColor] set];
@@ -205,13 +205,12 @@ static void evidenceAddHint(NSView *v, int watch) {
 	if (s.size.width < 4 || s.size.height < 4) {
 		// tek tıklama: tıklanan pencere (izleme modunda: tıklanan öğe, okunamazsa pencere)
 		NSPoint q = evidenceToQuartz([self.window convertPointToScreen:self.current]);
-		NSRect win = evidenceWindowAt(q);
 		if (evidenceSelWatch) {
-			AXUIElementRef el = evidenceElemAt(evidenceSelPid, q);
-			NSRect r = el ? evidenceElemRect(el) : NSZeroRect;
-			if (r.size.width >= 4 && r.size.height >= 4) { evidenceSelElem = el; evidenceFinishSelection(1, r); return; }
-			if (el) CFRelease(el);
+			[self pickAt:self.current]; // aynı öğedeyse ↑ ile seçilen seviye korunur
+			if (e.modifierFlags & NSEventModifierFlagOption) { evidencePickToggle(); [self setNeedsDisplay:YES]; return; }
+			if ([self finishPick]) return;
 		}
+		NSRect win = evidenceWindowAt(q);
 		evidenceFinishSelection(win.size.width > 0, win);
 		return;
 	}
@@ -220,8 +219,20 @@ static void evidenceAddHint(NSView *v, int watch) {
 	evidenceWindowAt(NSMakePoint(NSMidX(region), NSMidY(region))); // izleme: bölgenin sahibi (bilgi ve öğeler için)
 	evidenceFinishSelection(1, region);
 }
+// finishPick: öğe seçimini bitirir (⌥ ile seçilenler, yoksa vurgulanan); öğe yoksa NO.
+- (BOOL)finishPick {
+	double x, y, w, h;
+	if (!evidencePickFinish(&x, &y, &w, &h)) return NO;
+	evidenceFinishSelection(1, NSMakeRect(x, y, w, h));
+	return YES;
+}
 - (void)keyDown:(NSEvent *)e {
-	if (e.keyCode == 53) evidenceFinishSelection(0, NSZeroRect); // Esc
+	switch (e.keyCode) {
+	case 53: evidenceFinishSelection(0, NSZeroRect); return; // Esc
+	case 126: if (evidenceSelWatch && evidencePickLevel(1)) [self refreshHover]; return; // ↑
+	case 125: if (evidenceSelWatch && evidencePickLevel(0)) [self refreshHover]; return; // ↓
+	case 36: case 76: if (evidenceSelWatch) [self finishPick]; return; // Enter
+	}
 }
 - (void)rightMouseDown:(NSEvent *)e { evidenceFinishSelection(0, NSZeroRect); }
 @end
@@ -229,7 +240,6 @@ static void evidenceAddHint(NSView *v, int watch) {
 // evidenceStartSelection: Evidence pencerelerini gizler, her ekrana seçim katmanı açar. watch: izleme modu.
 static void evidenceStartSelection(int watch) {
 	evidenceSelWatch = watch;
-	if (evidenceSelElem) { CFRelease(evidenceSelElem); evidenceSelElem = NULL; }
 	// cgo ARC'sız derler: statik diziler alloc/init ile (autorelease edilmesinler)
 	if (evidenceOverlays == nil) evidenceOverlays = [[NSMutableArray alloc] init];
 	if (evidenceHiddenWindows == nil) evidenceHiddenWindows = [[NSMutableArray alloc] init];
@@ -265,13 +275,10 @@ static void evidenceStartSelection(int watch) {
 
 static void evidenceCancelSelection(void) { evidenceFinishSelection(0, NSZeroRect); }
 
-// evidenceTakeSelTarget: izleme seçiminin hedefi; dönen öğe (NULL olabilir) çağıranındır (CFRelease).
-static void *evidenceTakeSelTarget(int *pid, unsigned int *wid) {
+// evidenceTakeSelTarget: izleme seçiminin sahibi süreç ve penceresi.
+static void evidenceTakeSelTarget(int *pid, unsigned int *wid) {
 	*pid = evidenceSelPid;
 	*wid = evidenceSelWid;
-	AXUIElementRef el = evidenceSelElem;
-	evidenceSelElem = NULL;
-	return (void *)el;
 }
 
 // evidenceRestoreWindows: seçimden önce görünür olan Evidence pencerelerini geri getirir.
@@ -317,12 +324,20 @@ var errSelectionCancelled = errors.New("seçim iptal edildi")
 // selectRegion: seçim katmanını açar ve kullanıcının seçimini bekler (goroutine'den çağrılır).
 func selectRegion(dispatch func(func())) (store.XRayRect, error) { return selectWith(dispatch, false) }
 
-// watchTarget: izleme seçiminin hedefi. elem doluysa öğe izlenir (CFRelease: releaseElem).
+// watchTarget: izleme seçiminin hedefi. elems doluysa öğe(ler) izlenir; çerçeve hepsini kapsar (releaseAll).
 type watchTarget struct {
-	rect store.XRayRect
-	pid  int
-	wid  uint32
-	elem unsafe.Pointer
+	rect  store.XRayRect
+	pid   int
+	wid   uint32
+	elems []unsafe.Pointer
+}
+
+// elem: ilk öğe (yoksa nil): tıklama tarifi, "ona git".
+func (t watchTarget) elem() unsafe.Pointer {
+	if len(t.elems) == 0 {
+		return nil
+	}
+	return t.elems[0]
 }
 
 // selectWatchTarget: izleme modunda seçim (öğe, pencere ya da bölge).
@@ -333,11 +348,11 @@ func selectWatchTarget(dispatch func(func())) (watchTarget, error) {
 	}
 	var pid C.int
 	var wid C.uint
-	var el unsafe.Pointer
+	var els []unsafe.Pointer
 	ch := make(chan struct{})
-	dispatch(func() { el = C.evidenceTakeSelTarget(&pid, &wid); close(ch) })
+	dispatch(func() { C.evidenceTakeSelTarget(&pid, &wid); els = takePicked(); close(ch) })
 	<-ch
-	return watchTarget{rect: r, pid: int(pid), wid: uint32(wid), elem: el}, nil
+	return watchTarget{rect: r, pid: int(pid), wid: uint32(wid), elems: els}, nil
 }
 
 func selectWith(dispatch func(func()), watch bool) (store.XRayRect, error) {

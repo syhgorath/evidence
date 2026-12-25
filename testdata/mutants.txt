@@ -209,3 +209,111 @@ expect: --- FAIL: TestWatchGrabRegionUsesWindowImage
 	if w.t.wid == 0 {
 --- new
 	if true {
+
+=== basla-kaydi-baslatmiyor
+bug: Başla düğmesi kaydı başlatmıyordu (takip adım 1'de eklendi; korunur)
+file: cmd/evidence/watch_flow.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchE2EStartButton$' ./cmd/evidence
+expect: --- FAIL: TestWatchE2EStartButton
+--- old
+		case <-sig.start:
+			w.begin()
+--- new
+		case <-sig.start:
+
+=== basla-dugmesi-kayitta-kaliyor
+bug: kayıt sürerken Başla düğmesi Detay'ın yerinde kalıyordu (takip adım 1)
+file: cmd/evidence/watch_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchE2EStartButton$' ./cmd/evidence
+expect: --- FAIL: TestWatchE2EStartButton
+--- old
+	evWatchStart.hidden = recording ? YES : NO;
+--- new
+	evWatchStart.hidden = NO;
+
+=== secim-titresimde-seviye
+bug: seçim ekranında fare titreyince ↑ ile çıkılan kapsayıcı kayboluyordu (takip adım 1)
+file: internal/watch/pick.go
+run: go test -count=1 -run '^(TestPickerClimbAndBack|TestPickerMultiSelect|TestPickerFinishWithoutPicks)$' ./internal/watch
+expect: --- FAIL: TestPickerClimbAndBack
+--- old
+	if ok && len(p.path) > 0 && p.tree.Same(h, p.path[0]) {
+--- new
+	if false {
+
+=== secim-sarmalayicida-duruyor
+bug: ↓ ile inerken ekranda görünmeyen sarmalayıcıda duruyordu (takip adım 1)
+file: internal/watch/pick.go
+run: go test -count=1 -run '^(TestPickerClimbAndBack|TestPickerMultiSelect|TestPickerFinishWithoutPicks)$' ./internal/watch
+expect: --- FAIL: TestPickerClimbAndBack
+--- old
+	for p.level > 0 && p.sameRectAsBelow(p.level) {
+--- new
+	for false {
+
+=== secim-tirmanis-sizintisi
+bug: seçilebilir kapsayıcı yokken tırmanılan öğeler bırakılmıyordu (erişilebilirlik tutamağı sızıntısı) (takip adım 1)
+file: internal/watch/pick.go
+run: go test -count=1 -run '^(TestPickerClimbAndBack|TestPickerMultiSelect|TestPickerFinishWithoutPicks)$' ./internal/watch
+expect: --- FAIL: TestPickerClimbAndBack
+--- old
+	for _, h := range climbed { // seçilebilir kapsayıcı yok: tırmanılanlar bırakılır, yol değişmez
+		p.tree.Release(h)
+	}
+--- new
+	_ = climbed
+
+=== secim-kucuk-oge
+bug: görünmez ayraçlar ve 1-2 piksellik öğeler seçilebiliyordu (takip adım 1)
+file: internal/watch/pick.go
+run: go test -count=1 -run '^(TestPickerClimbAndBack|TestPickerMultiSelect|TestPickerFinishWithoutPicks)$' ./internal/watch
+expect: --- FAIL: TestPickerMultiSelect
+--- old
+	return r, ok && r.W >= minPick && r.H >= minPick
+--- new
+	return r, ok
+
+=== secim-ikinci-tik-cikarmiyor
+bug: ⌥ ile ikinci tıklama öğeyi seçimden çıkarmıyordu (takip adım 1)
+file: internal/watch/pick.go
+run: go test -count=1 -run '^(TestPickerClimbAndBack|TestPickerMultiSelect|TestPickerFinishWithoutPicks)$' ./internal/watch
+expect: --- FAIL: TestPickerMultiSelect
+--- old
+		if p.tree.Same(q, h) {
+--- new
+		if false && p.tree.Same(q, h) {
+
+=== secim-kapsayici-okunmuyor
+bug: seçim ekranında ↑ kapsayıcıya çıkmıyordu (erişilebilirlikte üst öğe okunmuyor) (takip adım 1)
+file: cmd/evidence/axgeom_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestPickHierarchyAX$' ./cmd/evidence
+expect: --- FAIL: TestPickHierarchyAX
+--- old
+	if (AXUIElementCopyAttributeValue((AXUIElementRef)el, kAXParentAttribute, &p) != kAXErrorSuccess) return NULL;
+--- new
+	return NULL;
+
+=== coklu-secim-ilk-oge
+bug: birden çok öğe izlenirken çerçeve yalnız ilk öğeyi kapsıyor ve izliyordu (takip adım 1)
+file: cmd/evidence/axgeom_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchE2EMultiElementFollow$' ./cmd/evidence
+expect: --- FAIL: TestWatchE2EMultiElementFollow
+--- old
+	for _, el := range els {
+--- new
+	for _, el := range els[:1] {
+
+=== coklu-secim-isaretsiz
+bug: birden çok öğe izlenirken öğeler çerçevenin içinde işaretlenmiyordu (takip adım 1)
+file: cmd/evidence/watch_flow.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchE2EMultiElementFollow$' ./cmd/evidence
+expect: --- FAIL: TestWatchE2EMultiElementFollow
+--- old
+	if len(w.t.elems) < 2 {
+--- new
+	if true {

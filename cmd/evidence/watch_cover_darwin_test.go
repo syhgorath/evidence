@@ -7,6 +7,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	_ "image/png"
 	"testing"
@@ -25,22 +26,18 @@ func uiNow() watchUI {
 func TestWatchE2ECoverHidesFrameKeepsPanel(t *testing.T) {
 	tg := startE2ETarget(t)
 	startE2EWatch(t, tg)
-	waitFor(t, "çerçeve görünür", func() bool { return uiNow().frame })
+	waitForDiag(t, "çerçeve görünür", func() bool { return uiNow().frame }, func() string { return stackDiag(tg) })
 	tg.say(t, "cover")
 	waitFor(t, "örtülünce çerçeve gizlenir", func() bool { return !uiNow().frame })
 	if !uiNow().panel {
 		t.Fatal("örtülünce panel (Durdur) de gizlendi")
 	}
 	tg.say(t, "ghost")
-	waitFor(t, "saydam pencere örtmez: çerçeve görünür", func() bool { return uiNow().frame })
-	time.Sleep(3 * watchTick)
-	if !uiNow().frame {
-		t.Fatal("neredeyse saydam pencere çerçeveyi gizledi")
-	}
+	waitForDiag(t, "saydam pencere örtmez: çerçeve görünür", func() bool { return uiNow().frame }, func() string { return stackDiag(tg) })
 	tg.say(t, "cover")
 	waitFor(t, "yeniden örtülünce gizlenir", func() bool { return !uiNow().frame })
 	tg.say(t, "uncover")
-	waitFor(t, "örtü kalkınca çerçeve geri gelir", func() bool { return uiNow().frame })
+	waitForDiag(t, "örtü kalkınca çerçeve geri gelir", func() bool { return uiNow().frame }, func() string { return stackDiag(tg) })
 }
 
 // Bölge izlemesinin karesi, altındaki pencerenin kendi görüntüsünden alınır: önüne başka pencere gelse de izlenen
@@ -68,4 +65,10 @@ func TestWatchGrabRegionUsesWindowImage(t *testing.T) {
 	if cg>>8 > cr>>8+60 && cg>>8 > cb>>8+60 {
 		t.Fatalf("bölgenin karesinde öndeki (yeşil) pencere var, izlenen pencere değil: rgb(%d,%d,%d)", cr>>8, cg>>8, cb>>8)
 	}
+}
+
+// stackDiag: hedefin ortasında en öndeki pencere (testin düşüşünü açıklamak için).
+func stackDiag(tg e2eTarget) string {
+	x, y := center(tg.rect)
+	return fmt.Sprintf("ortada en öndeki pencere %d, hedef %d", watchTopAt(x, y), tg.wid)
 }

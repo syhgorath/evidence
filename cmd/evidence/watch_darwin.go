@@ -16,6 +16,7 @@ package main
 
 extern void evidenceWatchStopPressed(void);
 extern void evidenceWatchDetailPressed(void);
+extern void evidenceWatchStartPressed(void);
 extern void evidenceWatchClicked(double x, double y);
 
 static NSWindow *evWatchFrame = nil;
@@ -27,10 +28,12 @@ static int evWatchShown = 0; // izleme kapandıktan sonra gelen "öne getir" ça
 static NSPanel *evWatchPanel = nil;
 static NSTextField *evWatchLabel = nil;
 static NSButton *evWatchDetail = nil; // yalnız kayıt sürerken görünür
+static NSButton *evWatchStart = nil;  // yalnız hazır beklerken görünür (Detay'ın yerinde)
 static id evWatchMonitor = nil;
 
 @interface EvidenceWatchFrameView : NSView
 @property BOOL recording;
+@property (retain) NSArray *marks; // çoklu seçimde öğelerin yerleri (görünüm koordinatı, NSValue)
 @end
 @implementation EvidenceWatchFrameView
 // İki tonlu kesik çizgi: koyu alt çizgi + üstte açık (hazır) ya da kırmızı (kayıt) kesikler; her zeminde görünür.
@@ -44,6 +47,8 @@ static id evWatchMonitor = nil;
 	p.lineWidth = 2;
 	[(self.recording ? [NSColor colorWithRed:1 green:0.27 blue:0.27 alpha:1] : [NSColor colorWithWhite:1 alpha:0.95]) set];
 	[p stroke];
+	[[NSColor colorWithRed:1 green:0.6 blue:0.1 alpha:0.9] set];
+	for (NSValue *m in self.marks) NSFrameRectWithWidth(m.rectValue, 1.5);
 }
 @end
 
@@ -66,6 +71,7 @@ static id evWatchMonitor = nil;
 @implementation EvidenceWatchTarget
 - (void)stop:(id)sender { evidenceWatchStopPressed(); }
 - (void)detail:(id)sender { evidenceWatchDetailPressed(); }
+- (void)start:(id)sender { evidenceWatchStartPressed(); }
 @end
 static EvidenceWatchTarget *evWatchTarget = nil;
 
@@ -128,6 +134,15 @@ static void evWatchCreate(void) {
 	evWatchDetail.action = @selector(detail:);
 	evWatchDetail.hidden = YES;
 	[bg addSubview:evWatchDetail];
+	// Başla: çerçevenin içine tıklamadan kaydı başlatır (hazırken Detay'ın yerinde).
+	evWatchStart = [[EvidenceFirstMouseButton alloc] initWithFrame:NSMakeRect(250, 3, 64, 22)];
+	evWatchStart.title = @"Başla";
+	evWatchStart.bezelStyle = NSBezelStyleRounded;
+	evWatchStart.controlSize = NSControlSizeSmall;
+	evWatchStart.font = [NSFont systemFontOfSize:11 weight:NSFontWeightSemibold];
+	evWatchStart.target = evWatchTarget;
+	evWatchStart.action = @selector(start:);
+	[bg addSubview:evWatchStart];
 	EvidenceFirstMouseButton *stop = [[[EvidenceFirstMouseButton alloc] initWithFrame:NSMakeRect(320, 3, 64, 22)] autorelease];
 	stop.title = @"Durdur";
 	stop.bezelStyle = NSBezelStyleRounded;
@@ -207,12 +222,31 @@ static void evidenceWatchShow(double x, double y, double w, double h) {
 	evidenceWatchRaise(x + w / 2, y + h / 2);
 }
 
+// evidenceWatchSetMarks: çoklu seçimde öğelerin yerleri; v: n×(x, y, w, h), izlenen dikdörtgene göre (Quartz).
+static void evidenceWatchSetMarks(const double *v, int n) {
+	if (evWatchFrame == nil) return;
+	EvidenceWatchFrameView *fv = (EvidenceWatchFrameView *)evWatchFrame.contentView;
+	CGFloat H = fv.bounds.size.height;
+	NSMutableArray *ms = [NSMutableArray array];
+	for (int i = 0; i < n; i++) {
+		const double *r = v + 4 * i;
+		[ms addObject:[NSValue valueWithRect:NSMakeRect(r[0] + 4, H - (r[1] + 4) - r[3], r[2], r[3])]];
+	}
+	fv.marks = ms;
+	[fv setNeedsDisplay:YES];
+}
+
+static int evidenceWatchMarkCount(void) {
+	return evWatchFrame == nil ? 0 : (int)((EvidenceWatchFrameView *)evWatchFrame.contentView).marks.count;
+}
+
 static void evidenceWatchSetState(int recording, const char *text) {
 	if (evWatchFrame == nil) return;
 	((EvidenceWatchFrameView *)evWatchFrame.contentView).recording = recording ? YES : NO;
 	[evWatchFrame.contentView setNeedsDisplay:YES];
 	evWatchLabel.stringValue = [NSString stringWithUTF8String:text];
 	evWatchDetail.hidden = recording ? NO : YES;
+	evWatchStart.hidden = recording ? YES : NO;
 }
 
 // evidenceWatchGoto: izlenen uygulamayı öne getirir, öğenin penceresini kaldırır, çerçeveyi üç kez yakıp söndürür.
@@ -237,11 +271,13 @@ static void evidenceWatchGoto(int pid, void *el) {
 }
 
 // evidenceWatchInspect: çerçeve ve panelin durumu (testler; bit 1: çerçeve görünür, 2: panel görünür,
-// 4: çerçeve tüm masaüstlerinde, 8: panel koyu görünümde).
+// 4: çerçeve tüm masaüstlerinde, 8: panel koyu görünümde, 16: Başla görünür, 32: Detay görünür).
 static int evidenceWatchInspect(void) {
 	int s = (evWatchFrame.isVisible ? 1 : 0) | (evWatchPanel.isVisible ? 2 : 0);
 	if (evWatchFrame.collectionBehavior & NSWindowCollectionBehaviorCanJoinAllSpaces) s |= 4;
 	if ([evWatchPanel.contentView.appearance.name isEqualToString:NSAppearanceNameDarkAqua]) s |= 8;
+	if (evWatchStart != nil && !evWatchStart.hidden) s |= 16;
+	if (evWatchDetail != nil && !evWatchDetail.hidden) s |= 32;
 	return s;
 }
 
@@ -275,40 +311,6 @@ static void evidenceWatchStopMonitor(void) {
 	evWatchMonitor = nil;
 }
 
-// evidenceWatchElemRect: izlenen öğenin güncel dikdörtgeni (Quartz); öğe yok olduysa 0.
-static int evidenceWatchElemRect(void *el, double *x, double *y, double *w, double *h) {
-	CFTypeRef pv = NULL, sv = NULL;
-	CGPoint p; CGSize s;
-	int ok = 0;
-	if (AXUIElementCopyAttributeValue((AXUIElementRef)el, kAXPositionAttribute, &pv) == kAXErrorSuccess &&
-	    AXUIElementCopyAttributeValue((AXUIElementRef)el, kAXSizeAttribute, &sv) == kAXErrorSuccess &&
-	    AXValueGetValue(pv, kAXValueCGPointType, &p) && AXValueGetValue(sv, kAXValueCGSizeType, &s) && s.width > 0) {
-		*x = p.x; *y = p.y; *w = s.width; *h = s.height;
-		ok = 1;
-	}
-	if (pv) CFRelease(pv);
-	if (sv) CFRelease(sv);
-	return ok;
-}
-
-static void evidenceWatchRelease(void *el) { if (el) CFRelease((CFTypeRef)el); }
-
-// evidenceWatchWindowRect: pencerenin dikdörtgeni (Quartz); pencere kapandıysa 0.
-static int evidenceWatchWindowRect(unsigned int wid, double *x, double *y, double *w, double *h) {
-	CFArrayRef list = CGWindowListCopyWindowInfo(kCGWindowListOptionIncludingWindow, wid);
-	if (list == NULL) return 0;
-	int ok = 0;
-	if (CFArrayGetCount(list) > 0) {
-		NSDictionary *d = ((NSArray *)list)[0];
-		CGRect r;
-		if (CGRectMakeWithDictionaryRepresentation((CFDictionaryRef)d[(id)kCGWindowBounds], &r) && r.size.width > 0) {
-			*x = r.origin.x; *y = r.origin.y; *w = r.size.width; *h = r.size.height;
-			ok = 1;
-		}
-	}
-	CFRelease(list);
-	return ok;
-}
 */
 import "C"
 
@@ -335,12 +337,25 @@ func watchSetState(recording bool, text string) {
 func watchHide() { C.evidenceWatchHide() }
 
 // watchUI: çerçeve ve panelin ekrandaki durumu (testler denetler). Ana iş parçacığında.
-type watchUI struct{ frame, panel, allSpaces, dark bool }
+type watchUI struct{ frame, panel, allSpaces, dark, start, detail bool }
 
 func watchInspect() watchUI {
 	s := C.evidenceWatchInspect()
-	return watchUI{frame: s&1 != 0, panel: s&2 != 0, allSpaces: s&4 != 0, dark: s&8 != 0}
+	return watchUI{frame: s&1 != 0, panel: s&2 != 0, allSpaces: s&4 != 0, dark: s&8 != 0, start: s&16 != 0, detail: s&32 != 0}
 }
+
+// watchSetMarks: çoklu seçimde öğelerin yerlerini çerçevenin içinde işaretler (r: izlenen dikdörtgen). Ana iş parçacığında.
+func watchSetMarks(r store.XRayRect, marks []store.XRayRect) {
+	v := make([]C.double, 0, 4*len(marks)+1)
+	for _, m := range marks {
+		v = append(v, C.double(m.X-r.X), C.double(m.Y-r.Y), C.double(m.W), C.double(m.H))
+	}
+	v = append(v, 0) // boşken de geçerli gösterici
+	C.evidenceWatchSetMarks(&v[0], C.int(len(marks)))
+}
+
+// watchMarkCount: çerçevedeki işaret sayısı (testler). Ana iş parçacığında.
+func watchMarkCount() int { return int(C.evidenceWatchMarkCount()) }
 
 // watchVisible: çerçeve ya da panel ekranda mı. Ana iş parçacığında.
 func watchVisible() bool { u := watchInspect(); return u.frame || u.panel }
@@ -356,6 +371,11 @@ func watchPanelIn(r, vis [4]float64) (x, y float64) {
 // watchRaise: izlenen yerin önünde başka pencere varsa çerçeveyi gizler, yoksa gösterir. Ana iş parçacığında.
 func watchRaise(r store.XRayRect) { C.evidenceWatchRaise(C.double(r.X+r.W/2), C.double(r.Y+r.H/2)) }
 
+// watchTopAt: Quartz noktasında en öndeki sıradan pencere (çerçevenin örtülme kararı bununla verilir).
+func watchTopAt(x, y int) uint32 {
+	return uint32(C.evidenceWatchTopAt(C.CGPointMake(C.CGFloat(x), C.CGFloat(y))))
+}
+
 // watchSetAnchor: izlenen pencere (0: çerçeve her zaman görünür, ör. pencere bilinmiyor). Ana iş parçacığında.
 func watchSetAnchor(wid uint32) { C.evidenceWatchSetAnchor(C.uint(wid)) }
 
@@ -366,25 +386,5 @@ func watchOnActiveSpace() bool { return C.evidenceWatchOnActiveSpace() == 1 }
 func watchGotoTarget(pid int, el unsafe.Pointer) { C.evidenceWatchGoto(C.int(pid), el) }
 func watchStartMonitor()                         { C.evidenceWatchStartMonitor() }
 func watchStopMonitor()                          { C.evidenceWatchStopMonitor() }
-
-func releaseElem(el unsafe.Pointer) { C.evidenceWatchRelease(el) }
-
-// elemRect: izlenen öğenin güncel dikdörtgeni; öğe kaybolduysa false. Arka planda çağrılabilir.
-func elemRect(el unsafe.Pointer) (store.XRayRect, bool) {
-	var x, y, w, h C.double
-	if C.evidenceWatchElemRect(el, &x, &y, &w, &h) == 0 {
-		return store.XRayRect{}, false
-	}
-	return store.XRayRect{X: int(x), Y: int(y), W: int(w), H: int(h)}, true
-}
-
-// windowRect: pencerenin güncel dikdörtgeni; pencere kapandıysa false.
-func windowRect(wid uint32) (store.XRayRect, bool) {
-	var x, y, w, h C.double
-	if C.evidenceWatchWindowRect(C.uint(wid), &x, &y, &w, &h) == 0 {
-		return store.XRayRect{}, false
-	}
-	return store.XRayRect{X: int(x), Y: int(y), W: int(w), H: int(h)}, true
-}
 
 // Geri çağırmalar (yerel olay → izleme döngüsü). Döngü yokken yok sayılır.
