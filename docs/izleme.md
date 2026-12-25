@@ -1,8 +1,12 @@
 # İzleme modu (MR) — tasarım taslağı
 
-Durum: **aşama 1 uygulandı** (2026-12-23; açık sorular önerilerle kapandı: ⌃⌥R, 10 kare, tek izleme).
-Kod: `internal/watch` (saf kayıt mantığı), `cmd/evidence/watch_flow.go` (döngü), `watch_darwin.go` (çerçeve, panel,
-tıklama), `overlay_darwin.go` (öğe seçimi). Aşama 2 bekliyor.
+Durum (2026-12-25): **aşama 1** (dışarıdan arayüz), **aşama 2** (dışarıdan arka uç: süreç, ağ, günlük) ve **takip**
+(bir işi, ör. GitArc'ta bir PR'ı son haline kadar izlemek) uygulandı; hepsi uçtan uca ve gerileme mutantlarıyla
+testli, gerçek GitArc'ta henüz denenmedi. Aşama 3 (içeriden kayıt) ve tarayıcı eklentisi sonra.
+Kod: `internal/watch` (saf mantık: kayıt, seçim, kimlik, durum), `cmd/evidence/watch_flow.go` (döngü),
+`watch_sample.go` (örnekler), `watch_target.go` (hedef, yeniden bulma), `track_darwin.go` / `track_gh.go` (takip
+durumu), `watch_darwin.go` (çerçeve, panel), `overlay_darwin.go` + `pick_darwin.go` (seçim ekranı), `probe_*.go`
+(süreç gözlemcisi).
 
 ## Neden
 
@@ -158,7 +162,7 @@ fonksiyon ve kod konumu, tarayıcıdaki sitenin istekleri (tarayıcının sürec
 (süreç biterken son kez okunur, yine de kaçabilir). GitArc kendi mesajlarını sistem günlüğüne yazmıyor (yardımcının
 çıktısı Tauri'nin stderr'ine gider); günlük katmanı GitArc'ta şimdilik yalnız sistemin yazdıklarını görür.
 
-## Takip: bir işi son haline kadar izlemek (plan; kullanıcı kararları 2026-12-25)
+## Takip: bir işi son haline kadar izlemek (yapıldı; kullanıcı kararları 2026-12-25)
 
 İstek: GitArc'ta bir kartta "Create PR" → o öğe ve sonra gittiği yer, PR birleşene kadar adım adım izlensin;
 kullanıcı hareketleri (tıkladı, bekledi) ve geri dönüşler ("CI sürüyor"dan çıkıp yeniden ona dönmek) yakalansın.
@@ -167,7 +171,7 @@ Kararlar: doğruluğun kaynağı **hem ekran hem GitHub** (`gh`, salt okuma); ta
 **GitArc**; her adım uçtan uca testle, bulunan her hata kalıcı testle ve o testin hatayı yakaladığını gösteren
 **gerileme mutantıyla** gelir. Ayrı mod yok: izleme modu "takip edilen iş" ve "uzun süre" yeteneği kazanır.
 
-Adımlar (her biri ayrı commit, sırayla):
+Adımlar (her biri ayrı commit: ee97f20, 3d36edb, a1e74f4, b4fa9a9, c98fe9b):
 
 0. **Gerileme mutantları** (yapıldı; çalıştırıcı `mutants_test.go`, liste `testdata/mutants.txt`): her satır bir hata: dosya, hatayı
    geri getiren değişiklik, onu yakalaması gereken test. Betik uygular, testin düştüğünü doğrular, geri alır. İlk
