@@ -224,3 +224,25 @@ func TestResultDoesNotDisturbRecording(t *testing.T) {
 		t.Fatalf("Detay'dan sonra: %d kare (beklenen 3: ilk, değişiklik, son), %d→%d olay", len(shots2), len(tl1), len(tl2))
 	}
 }
+
+// Takipte her durum değişikliğinin görüntüsü: karesi olmayan DURUM satırları kontrol noktası karesine bağlanır.
+func TestShotStates(t *testing.T) {
+	r := New()
+	p0, s0 := screen(t)
+	p1, s1 := screen(t, image.Rect(50, 50, 150, 100))
+	r.Add(Sample{At: 0, PNG: p0, Sig: s0})
+	r.State(ms(100), "ekran: açık → CI sürüyor (1 sn sonra)")
+	r.ShotStates(r.Add(Sample{At: ms(200), PNG: p1, Sig: s1}))
+	r.State(ms(300), "GitHub: CI sürüyor")
+	r.ShotStates(-1) // kare değişmedi: son kareye
+	shots, tl := r.Result(10)
+	n := 0
+	for _, e := range tl {
+		if e.Kind == store.TLState && e.Shot > 0 {
+			n++
+		}
+	}
+	if len(shots) != 2 || n != 2 {
+		t.Fatalf("%d kare, görselli DURUM %d:\n%s", len(shots), n, lines(tl))
+	}
+}

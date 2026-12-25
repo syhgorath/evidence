@@ -17,7 +17,7 @@ func (r *Recorder) activityEvents() []event {
 	if a == nil {
 		return nil
 	}
-	fold := r.hasClicks()
+	fold := a.foldBG || r.hasClicks()
 	depth := map[int]int{} // zaman çizgisine yazılan süreçler ve girintileri
 	var out []event
 	bg := &bgSummary{count: map[string]int{}, failed: map[string]int{}}
@@ -39,17 +39,22 @@ func (r *Recorder) activityEvents() []event {
 		}
 	}
 	for _, e := range a.conns {
-		if fold && !r.attached(e) {
-			bg.addConn(e.at)
-			continue
-		}
 		out = append(out, under(e, depth))
+	}
+	bgDropped := 0 // özetlenmeyen ve sınırı aşan arka plan bağlantıları (kaydı değiştirmeden sayılır)
+	if fold && a.bgConnN > 0 {
+		bg.addConns(a.bgConnN, a.bgFirst)
+	} else if !fold {
+		for _, e := range a.bgConns {
+			out = append(out, under(e, depth))
+		}
+		bgDropped = a.bgConnN - len(a.bgConns)
 	}
 	for _, e := range a.logs {
 		out = append(out, under(e, depth))
 	}
 	out = append(out, bg.events()...)
-	return append(out, a.dropNotes(dropped)...)
+	return append(out, a.dropNotes(dropped, bgDropped)...)
 }
 
 // attached: bağlantı bir tıklamaya bağlı mı (sürecinden ya da, uygulamanın kendisininse, zamanından).
@@ -68,12 +73,12 @@ func under(e event, depth map[int]int) event {
 	return e
 }
 
-func (a *activity) dropNotes(procs int) []event {
+func (a *activity) dropNotes(procs, bgConns int) []event {
 	var out []event
 	for _, d := range []struct {
 		n    int
 		what string
-	}{{procs, "süreç"}, {a.drop[store.TLNet], "bağlantı"}, {a.drop[store.TLLog], "günlük satırı"}} {
+	}{{procs, "süreç"}, {a.drop[store.TLNet] + bgConns, "bağlantı"}, {a.drop[store.TLLog], "günlük satırı"}} {
 		if d.n > 0 {
 			out = append(out, ev(a.last(), store.TLNote, fmt.Sprintf("… ve %d %s daha (sınır aşıldı)", d.n, d.what), -1))
 		}
@@ -122,9 +127,9 @@ func (b *bgSummary) addProc(p *proc) {
 	}
 }
 
-func (b *bgSummary) addConn(at time.Duration) {
-	b.seen(at)
-	b.conns++
+func (b *bgSummary) addConns(n int, first time.Duration) {
+	b.seen(first)
+	b.conns += n
 }
 
 func (b *bgSummary) events() []event {

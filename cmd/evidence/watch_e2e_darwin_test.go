@@ -14,6 +14,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -27,7 +28,7 @@ import (
 // komutları: "cover" (önüne opak yeşil pencere), "ghost" (önüne neredeyse saydam pencere), "uncover" (önündekini
 // kaldır), "shift" (kartı 10 nokta sağa kaydır), "rebuild" (kartı ve düğmelerini kaldırıp aynı başlıkla başka yerde
 // yeniden kur: eski erişilebilirlik öğeleri geçersizleşir, web arayüzünün yeniden çizilmesi gibi), "where" (kart ve
-// düğmelerin ekran yeri, Quartz: "ad x y w h"), "status <yazı>" (kartın durum yazısı). Kartta PR adresi yazılıdır.
+// düğmelerin ekran yeri, Quartz: "ad x y w h"), "status <yazı>" (kartın durum yazısı), "title <yazı>" (kartın başlığı). Kartta PR adresi yazılıdır.
 const e2eTargetSrc = `#import <Cocoa/Cocoa.h>
 static NSWindow *cover = nil;
 static NSBox *card = nil;
@@ -63,6 +64,7 @@ static void buildCard(NSWindow *w, NSPoint at) {
 static void command(NSString *c, NSWindow *w) {
 	if ([c isEqualToString:@"rebuild"]) { buildCard(w, NSMakePoint(40, 10)); return; }
 	if ([c hasPrefix:@"status "]) { statusL.stringValue = [c substringFromIndex:7]; return; }
+	if ([c hasPrefix:@"title "]) { card.title = [c substringFromIndex:6]; return; }
 	if ([c isEqualToString:@"uncover"]) { [cover orderOut:nil]; return; }
 	if ([c isEqualToString:@"shift"]) { [card setFrameOrigin:NSMakePoint(card.frame.origin.x + 10, card.frame.origin.y)]; return; }
 	if ([c isEqualToString:@"where"]) { where(@"card", card); where(@"create", createB); where(@"merge", mergeB); fflush(stdout); return; }
@@ -188,10 +190,17 @@ func startE2ETarget(t *testing.T) e2eTarget {
 		t.Fatal("hedef pencere açılmadı")
 	}
 	tg := e2eTarget{pid: cmd.Process.Pid, wid: uint32(wid), in: stdin, out: lines}
-	waitFor(t, "hedef pencere ekranda", func() bool {
+	// pencere açıldıktan hemen sonra sistem onu birkaç nokta kaydırabilir: yer oturana (art arda 3 okuma aynı) beklenir
+	same := 0
+	waitFor(t, "hedef pencere ekranda ve yeri oturmuş", func() bool {
 		r, ok := windowRect(tg.wid)
+		if ok && r.W > 0 && r == tg.rect {
+			same++
+		} else {
+			same = 0
+		}
 		tg.rect = r
-		return ok && r.W > 0
+		return same >= 3
 	})
 	// pencere numarası ilk çizimden önce gelir; yüklü makinede ilk yakalama "could not create image" verebilir
 	var png []byte
@@ -259,7 +268,7 @@ func (w *e2eWatch) next(t *testing.T, what string) e2eOut {
 	case o := <-w.outs:
 		return o
 	case <-time.After(e2eWait):
-		t.Fatalf("form açılmadı: %s", what)
+		t.Fatalf("form açılmadı: %s\n%s", what, watcherStacks())
 		return e2eOut{}
 	}
 }
@@ -379,4 +388,17 @@ func TestWatchE2EDetailThenSave(t *testing.T) {
 	if frameVisible() {
 		t.Error("Kaydet'ten sonra çerçeve/panel ekranda kaldı")
 	}
+}
+
+// watcherStacks: izleme döngüsünün ve yardımcılarının goroutine yığınları (takılan testin nerede beklediği).
+func watcherStacks() string {
+	buf := make([]byte, 1<<20)
+	buf = buf[:runtime.Stack(buf, true)]
+	var keep []string
+	for _, g := range strings.Split(string(buf), "\n\n") {
+		if strings.Contains(g, "main.(*watcher)") || strings.Contains(g, "main.runWatch") {
+			keep = append(keep, g)
+		}
+	}
+	return "izleme goroutine'leri:\n" + strings.Join(keep, "\n\n")
 }

@@ -5,6 +5,7 @@ package main
 // Takip adım 1 (docs/izleme.md "Takip"): Başla düğmesi ve çoklu seçim; hedef uygulama watch_e2e_darwin_test.go'da.
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -87,10 +88,12 @@ func TestPickHierarchyAX(t *testing.T) {
 }
 
 // ⌥ ile iki düğme seçilir; izleme ikisini kapsayan çerçeveyle başlar, içinde iki işaret durur; kart kayınca çerçeve
-// de kayar (son halin bölgesi yeni yer).
+// de kayar (son halin bölgesi düğmelerin yeni yeri). Kartta kimlik yok (takip başlamaz): çerçeve yalnız düğmeleri izler.
 func TestWatchE2EMultiElementFollow(t *testing.T) {
 	requireAX(t)
 	tg := startE2ETarget(t)
+	tg.say(t, "title Kart")
+	tg.say(t, "status hazır")
 	g := tg.where(t)
 	for _, name := range []string{"create", "merge"} {
 		hoverOn(t, tg, g[name])
@@ -126,10 +129,12 @@ func TestWatchE2EMultiElementFollow(t *testing.T) {
 func hoverOn(t *testing.T, tg e2eTarget, r store.XRayRect) {
 	t.Helper()
 	x, y := center(r)
-	waitFor(t, "vurgu öğede", func() bool {
-		var h store.XRayRect
+	var h store.XRayRect
+	waitForDiag(t, "vurgu öğede", func() bool {
 		onMainThread(func() { pickMove(tg.pid, x, y); h, _ = pickHover() })
 		return near(h, r)
+	}, func() string {
+		return fmt.Sprintf("(vurgu %v, öğe %v; noktada en öndeki pencere %d, hedef %d)", h, r, watchTopAt(x, y), tg.wid)
 	})
 }
 
@@ -156,10 +161,15 @@ func TestWatchE2EIdentityRefind(t *testing.T) {
 		t.Fatal("test hazırlığı: kart yer değiştirmedi")
 	}
 	time.Sleep(refindEvery + 4*watchTick)
+	var marks []store.XRayRect
+	onMainThread(func() { marks = append(marks, lastMarks...) })
+	if len(marks) != 1 || !near(marks[0], g2["merge"]) {
+		t.Fatalf("izlenen öğe yeni Merge değil: işaretler %v, beklenen %v", marks, g2["merge"])
+	}
 	watchStopPressed()
 	f := w.next(t, "Durdur")
-	if f.x.Region == nil || !near(*f.x.Region, g2["merge"]) {
-		t.Fatalf("yeniden kurulan kartta düğme bulunmadı: bölge %v, beklenen %v", f.x.Region, g2["merge"])
+	if f.x.Region == nil || !near(*f.x.Region, g2["card"]) || !contains(*f.x.Region, g2["merge"]) {
+		t.Fatalf("yeniden kurulan kartta düğme bulunmadı: bölge %v, beklenen kart %v (Merge %v içinde)", f.x.Region, g2["card"], g2["merge"])
 	}
 	var notes []string
 	for _, e := range f.x.Timeline {
@@ -175,7 +185,8 @@ func TestWatchE2EIdentityRefind(t *testing.T) {
 }
 
 // Takip durumu: kartın durum yazısı (ekran) ve sahte gh (GitHub) değiştikçe DURUM satırları yazılır: değişiklik,
-// geri dönüş ("⟲ … 2. kez"), GitHub'da birleşti. gh yalnız salt okuma çağrılır.
+// geri dönüş ("⟲ … 2. kez"); birleşti görülünce takip kendiliğinden biter (Durdur'a basılmaz). Kare her örnekte
+// değil, yalnız durum değişince alınır (hedefin içi sürekli renk değiştirir). gh yalnız salt okuma çağrılır.
 func TestWatchE2EStateTracking(t *testing.T) {
 	requireAX(t)
 	stateFile, logFile := fakeGH(t, `{"state":"OPEN","statusCheckRollup":[{"status":"IN_PROGRESS"}]}`)
@@ -198,8 +209,12 @@ func TestWatchE2EStateTracking(t *testing.T) {
 	step("CI başarısız", `{"state":"OPEN","statusCheckRollup":[{"status":"COMPLETED","conclusion":"FAILURE"}]}`)
 	step("CI sürüyor", `{"state":"OPEN","statusCheckRollup":[{"status":"IN_PROGRESS"}]}`)
 	step("birleştirildi", `{"state":"MERGED"}`)
-	watchStopPressed()
-	f := w.next(t, "Durdur")
+	var f e2eOut
+	select { // birleşti görülünce bir iki örnek aralığında biter; 30 sn'lik genel sınırı beklemeye gerek yok
+	case f = <-w.outs:
+	case <-time.After(10 * time.Second):
+		t.Fatalf("takip birleşti'de kendiliğinden bitmedi\n%s", watcherStacks())
+	}
 	w.ended(t)
 	var states []string
 	for _, e := range f.x.Timeline {
@@ -210,13 +225,35 @@ func TestWatchE2EStateTracking(t *testing.T) {
 	j := strings.Join(states, "\n")
 	t.Logf("DURUM satırları:\n%s", j)
 	for _, want := range []string{"ekran: açık", "ekran: açık → CI sürüyor", "ekran: CI sürüyor → CI düştü",
-		"⟲ ekran: CI düştü → CI sürüyor, 2. kez", "ekran: CI sürüyor → birleşti", "GitHub: CI sürüyor", "→ birleşti"} {
+		"⟲ ekran: CI düştü → CI sürüyor, 2. kez", "GitHub: CI sürüyor", "→ birleşti"} {
 		if !strings.Contains(j, want) {
 			t.Errorf("DURUM satırı yok: %q\nsatırlar:\n%s", want, j)
 		}
 	}
 	if !strings.Contains(j, "GitHub:") || !strings.Contains(j, "GitHub: CI sürüyor → CI düştü") {
 		t.Errorf("GitHub durumları yazılmadı:\n%s", j)
+	}
+	var notes []string
+	for _, e := range f.x.Timeline {
+		if e.Kind == store.TLNote {
+			notes = append(notes, e.Text)
+		}
+	}
+	if !strings.Contains(strings.Join(notes, "|"), "takip bitti: birleşti") {
+		t.Errorf("bitiş notu yok: %v", notes)
+	}
+	frames, shotStates := countKind(f.x, store.TLFrame), 0
+	for _, e := range f.x.Timeline {
+		if e.Kind == store.TLState && e.Shot > 0 {
+			shotStates++
+		}
+	}
+	t.Logf("KARE satırı: %d, görsel: %d, görselli DURUM: %d", frames, f.shots, shotStates)
+	if frames > 6 {
+		t.Errorf("takipte her örnekte kare alınmış: %d KARE satırı", frames)
+	}
+	if shotStates < 5 || f.shots < 4 {
+		t.Errorf("durum değişikliklerinin görüntüsü yok: %d görselli DURUM, %d görsel", shotStates, f.shots)
 	}
 	ghReadOnlyLog(t, logFile)
 }

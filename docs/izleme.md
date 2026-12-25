@@ -197,10 +197,15 @@ Adımlar (her biri ayrı commit, sırayla):
    fark yazılmaz). Depo klasörü yerine kartın PR adresi kullanılır (GitArc birden çok depo yönetir; Evidence izlerken
    projeyi bilmez); adres yoksa "GitHub durumu okunmuyor" notu. Mantık `internal/watch/state.go`, okuyucu
    `track_gh.go`, bağlantı `track_darwin.go`; uçtan uca test kart yazısını değiştirir, GitHub'ı sahte `gh` oynar.
-4. **Uzun süre:** kimlik takip edilirken kayıt kontrol noktalarına geçer: kare yalnız durum değişince ya da
-   tıklamada; `gh` 30 sn'de bir; en çok 6 saat. Biter: birleşti/kapandı, Durdur, süre sınırı ya da 1 saat hiçbir şey
-   değişmezse (sorarak). Menü çubuğunda "PR #387 · CI sürüyor · 0:42".
-5. **Uçtan uca test:** hedef uygulama bir kartın yaşamını oynar (kart yer değiştirir, durum yazısı değişir, geri
+4. **Uzun süre** (yapıldı): kimlik takip edilirken kayıt kontrol noktalarına geçer: her örnekte ekran görüntüsü
+   alınmaz (saatler sürer); kare yalnız durum değişince (her DURUM satırı o anın görüntüsüne bağlanır) ve tıklamada.
+   Takipte çerçeve ve görüntü kartı kapsar (durum yazısı seçilen düğmenin dışında olabilir), seçilen öğe içinde
+   işaretli. En çok 6 saat; birleşti/kapandı görülünce takip kendiliğinden biter ("takip bitti: birleşti") ve son hal
+   formda açılır; 1 saat durum değişmezse kayda not düşer (sormak yerine; Durdur her zaman panelde). Menü çubuğunda
+   "PR #387 · CI sürüyor · 1:02:03", panelde "● Takip …". Saatler süren kayıtta uygulamanın düzenli işleri (git status,
+   git fetch bağlantıları) tıklama olmasa da arka plan satırında özetlenir; arka plan bağlantıları tıklamaya bağlı
+   bağlantıların sınırını doldurmaz.
+5. **Uçtan uca test** (yapıldı; adımlarla birlikte geldi): hedef uygulama bir kartın yaşamını oynar (kart yer değiştirir, durum yazısı değişir, geri
    döner) ve sahte `gh` (PATH'te betik, sırayla yanıtlar) GitHub'ı oynar; test durum zincirini, geri dönüşü,
    ayrışmayı ve "birleşti"de bitişi denetler.
 

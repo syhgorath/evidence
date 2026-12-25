@@ -13,8 +13,32 @@ import (
 	"evidence/internal/watch"
 )
 
-// screenEvery: kartın durum yazısı en çok bu sıklıkla okunur (erişilebilirlik ağacını gezmek pahalı).
-const screenEvery = time.Second
+const (
+	screenEvery = time.Second   // kartın durum yazısı en çok bu sıklıkla okunur (erişilebilirlik ağacı pahalı)
+	trackMax    = 6 * time.Hour // takip en çok bu kadar sürer
+	idleNote    = time.Hour     // bu kadar süre durum değişmezse kayda not düşülür
+)
+
+// trackOnTick: takipte örnek aralığında: kare her aralıkta alınmaz (saatler sürer); yalnız durum değişince
+// (observe) ve tıklamada. Son durumda (birleşti/kapandı) ya da trackMax dolunca takip biter (false).
+func (w *watcher) trackOnTick() bool {
+	el := time.Since(w.start)
+	if el > trackMax {
+		w.rec.Note(el, "6 saat doldu; takip kendiliğinden durdu")
+		return false
+	}
+	w.trackTick()
+	if st, ok := w.states.Final(); ok {
+		w.rec.Note(el, "takip bitti: "+string(st))
+		return false
+	}
+	if !w.idleNoted && time.Since(w.changedAt) >= idleNote {
+		w.idleNoted = true
+		w.rec.Note(el, watch.Span(idleNote)+" boyunca durum değişmedi")
+	}
+	w.showState()
+	return true
+}
 
 // trackStart: kayıt başlarken: takip kimliği varsa durum izleyicisi ve (kartta PR adresi varsa) GitHub okuyucusu.
 func (w *watcher) trackStart() {
@@ -22,6 +46,8 @@ func (w *watcher) trackStart() {
 		return
 	}
 	w.states = watch.NewStateTracker()
+	w.rec.FoldBackground() // saatler süren kayıtta uygulamanın düzenli işleri özetlenir
+	w.changedAt = time.Now()
 	w.states.DivergeFor = 4*ghEvery + 2*screenEvery // GitHub en çok ghEvery geriden gelir
 	text, ok := w.scopeText()
 	if !ok {
@@ -55,6 +81,9 @@ func (w *watcher) scopeText() (string, bool) {
 		return "", false
 	}
 	defer tree.Release(scope)
+	if r, ok := elemRect(scope); ok {
+		w.scopeRect = r // takipte çerçeve ve görüntü kartı kapsar (durum yazısı seçilen düğmenin dışında olabilir)
+	}
 	return watch.StateText[unsafe.Pointer](tree, scope), true
 }
 
@@ -80,8 +109,14 @@ func (w *watcher) onGH(r ghResult) {
 	w.observe(at, watch.SrcGitHub, r.st)
 }
 
+// observe: durum satırlarını yazar; durum değiştiyse kontrol noktası karesi alınır.
 func (w *watcher) observe(at time.Duration, src watch.Source, st watch.PRState) {
-	for _, line := range w.states.Observe(at, src, st) {
+	lines := w.states.Observe(at, src, st)
+	for _, line := range lines {
 		w.rec.State(at, line)
+	}
+	if len(lines) > 0 {
+		w.changedAt, w.idleNoted = time.Now(), false
+		w.rec.ShotStates(w.add(w.sample())) // kontrol noktası: durum değişikliğinin görüntüsü
 	}
 }

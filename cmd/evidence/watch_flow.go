@@ -8,13 +8,10 @@ package main
 
 import (
 	"errors"
-	"fmt"
-	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	"evidence/internal/capture"
 	"evidence/internal/store"
 	"evidence/internal/watch"
 	"evidence/internal/web"
@@ -64,7 +61,10 @@ type watcher struct {
 	states    *watch.StateTracker // takip durumu (track_darwin.go); kimlik yoksa nil
 	gh        *ghPoller           // GitHub durumu okuyucusu; kartta PR adresi yoksa nil
 	ghFailed  bool
-	screenAt  time.Time                           // kartın durum yazısının son okunuşu
+	screenAt  time.Time // kartın durum yazısının son okunuşu
+	changedAt time.Time // takipte son durum değişikliği (bekleme notu için)
+	idleNoted bool
+	scopeRect store.XRayRect                      // takipte kartın (kapsamın) son yeri
 	marks     []store.XRayRect                    // çoklu seçimde çerçevede işaretli öğe yerleri
 	quiet     bool                                // Detay formunda Tamam: bulgu kaydedildi, form açılmaz
 	onDetail  func(shots [][]byte, x *store.XRay) // Detay: o ana kadarki hali forma gönderir
@@ -168,6 +168,7 @@ func (w *watcher) run() {
 	for {
 		select {
 		case <-sig.stop:
+			w.drainClicks(sig.clicks)
 			return
 		case <-sig.finish:
 			w.quiet = true
@@ -196,6 +197,9 @@ func (w *watcher) onTick() bool {
 	w.follow()
 	r := w.rect
 	w.dispatch(func() { watchRaise(r) }) // önüne başka pencere (Evidence dahil) geldiyse çerçeve gizlenir
+	if w.recording && w.states != nil {
+		return w.trackOnTick() // takip: kontrol noktalı kayıt (track_darwin.go)
+	}
 	s := w.sample()
 	if !w.recording {
 		w.armed = &s
@@ -206,7 +210,6 @@ func (w *watcher) onTick() bool {
 		return false
 	}
 	w.add(s)
-	w.trackTick()
 	w.showState()
 	return true
 }
@@ -214,14 +217,11 @@ func (w *watcher) onTick() bool {
 // showState: panel ve menü çubuğu satırı. Metin döngünün goroutine'inde hazırlanır, ana iş parçacığına yalnız
 // sonuç geçer (kayıt durumu orada okunmaz).
 func (w *watcher) showState() {
-	rec, state, short := w.recording, "● Hazır — Başla ya da içine tıklayın", "Hazır"
-	if rec {
-		el := time.Since(w.start)
-		clock := fmt.Sprintf("%d:%02d", int(el.Minutes()), int(el.Seconds())%60)
-		state, short = "● Kaydediliyor "+clock, "● "+clock
+	rec, key, st := w.recording, "", watch.PRState("")
+	if w.states != nil {
+		key, st = w.ident.Key, w.states.Current()
 	}
-	// menü satırı dar: kısa durum önde, hedef sonda (uzunsa hedef kesilir, süre görünür kalır)
-	panel, menu := state+" · "+w.title, short+"  "+w.title
+	panel, menu := watchStateText(rec, time.Since(w.start), w.title, key, st)
 	w.dispatch(func() {
 		watchSetState(rec, panel)
 		setWatchMenu(menu)
@@ -238,6 +238,19 @@ func (w *watcher) onClick(c [2]float64) {
 	w.begin()
 	w.rec.Click(time.Since(w.start), w.clickDesc(x, y))
 	w.add(w.sample())
+}
+
+// drainClicks: Durdur'da, döngü meşgulken gelmiş ve bekleyen tıklamaları işler (select hangisini önce seçeceğini
+// rastgele seçer; Durdur'dan önce yapılan son tıklama kayıttan düşmesin).
+func (w *watcher) drainClicks(clicks <-chan [2]float64) {
+	for {
+		select {
+		case c := <-clicks:
+			w.onClick(c)
+		default:
+			return
+		}
+	}
 }
 
 // begin: kaydı başlatır (Başla ya da çerçevenin içindeki ilk tıklama); hazır beklerkenki son örnek "önce" karesi.
@@ -269,122 +282,11 @@ func (w *watcher) clickDesc(x, y int) string {
 	return "tıklama"
 }
 
-func (w *watcher) add(s watch.Sample) {
-	if idx := w.rec.Add(s); idx >= 0 && len(s.PNG) > 0 {
+// add: örneği kayda ekler; yeni kare oluştuysa sırasını döner (yoksa -1).
+func (w *watcher) add(s watch.Sample) int {
+	idx := w.rec.Add(s)
+	if idx >= 0 && len(s.PNG) > 0 {
 		w.rec.Text(idx, ocrLines(s.PNG))
 	}
-}
-
-// follow: öğe(ler) ya da pencere taşındıysa çerçeveyi de taşır; çoklu seçimde öğelerin yerini çerçevede işaretler.
-func (w *watcher) follow() {
-	var r store.XRayRect
-	var ok bool
-	switch w.mode {
-	case modeElem:
-		var all bool
-		if r, ok, all = elemsRect(w.t.elems); !all && w.refind() {
-			r, ok, _ = elemsRect(w.t.elems)
-		}
-		if !ok && !w.elemLost {
-			w.elemLost = true
-			if w.recording {
-				w.rec.Note(time.Since(w.start), "izlenen öğe kayboldu; aynı yer izleniyor")
-			}
-		}
-	case modeWindow:
-		r, ok = windowRect(w.t.wid)
-	}
-	if ok && r != w.rect {
-		w.rect = r
-		w.dispatch(func() { watchShow(r) })
-	}
-	w.markElems()
-}
-
-// markElems: birden çok öğe izlenirken her birinin güncel yeri çerçevenin içinde işaretlenir (değiştiyse).
-func (w *watcher) markElems() {
-	if len(w.t.elems) < 2 {
-		return
-	}
-	var marks []store.XRayRect
-	for _, el := range w.t.elems {
-		if m, ok := elemRect(el); ok {
-			marks = append(marks, m)
-		}
-	}
-	if slices.Equal(marks, w.marks) {
-		return
-	}
-	w.marks = marks
-	r := w.rect
-	w.dispatch(func() { watchSetMarks(r, marks) })
-}
-
-// sample: hedefin görüntüsü ve (izin varsa) öğeleri. Pencere kapandıysa Hidden.
-func (w *watcher) sample() watch.Sample {
-	s := watch.Sample{}
-	if w.recording {
-		s.At = time.Since(w.start)
-	}
-	png, sig, err := w.grab()
-	if err != nil {
-		s.Hidden = true
-		return s
-	}
-	s.PNG, s.Sig = png, sig
-	if w.trusted {
-		s.Elems = []store.XRayElem{}
-		if xr := xrayRegionOf(w.rect, w.t.pid); xr != nil {
-			s.Elems = append(s.Elems, xr.Elements...)
-		}
-	}
-	return s
-}
-
-// grab: bölge modunda ekranın o dikdörtgeni; öğe/pencere modunda pencerenin kendi görüntüsünden kesit
-// (üstüne başka pencere gelse de izlenen pencere görünür).
-//
-// Bölge de, altında bir pencere varsa o pencerenin görüntüsünden kesilir: ekrandan alınsaydı kullanıcı başka
-// masaüstüne ya da uygulamaya geçince o köşede ne varsa (başka uygulamalar, Evidence'ın kendi formu) kayda
-// girerdi. Altında pencere yoksa ekrandan alınır, ama kullanıcı çerçevenin masaüstünde değilken örnek alınmaz.
-func (w *watcher) grab() ([]byte, watch.Sig, error) {
-	if w.t.wid == 0 {
-		if !onMain(w.dispatch, watchOnActiveSpace) {
-			return nil, watch.Sig{}, errOtherSpace
-		}
-		b, err := capture.Rect(w.rect.X, w.rect.Y, w.rect.W, w.rect.H)
-		if err != nil {
-			return nil, watch.Sig{}, err
-		}
-		_, sig, err := watch.Decode(b)
-		return b, sig, err
-	}
-	win, ok := windowRect(w.t.wid)
-	if !ok {
-		return nil, watch.Sig{}, errWindowGone
-	}
-	b, err := capture.Window(w.t.wid)
-	if err != nil {
-		return nil, watch.Sig{}, err
-	}
-	return watch.Crop(b, win, w.rect)
-}
-
-// result: seçilen kareler ve son durumun x-ray'i (uygulama, pencere, adres, öğeler, son karenin yazıları)
-// zaman çizgisiyle; önizlemede maskelenmiş hali görünsün diye temizlenir.
-func (w *watcher) result() ([][]byte, *store.XRay) {
-	shots, tl := w.rec.Result(watchShots)
-	x := xrayRegionOf(w.rect, w.t.pid)
-	if x == nil {
-		x = &store.XRay{}
-	}
-	x.Source, x.Region, x.Timeline = "macos-izleme", &w.rect, tl
-	if len(shots) > 0 {
-		x.Text = ocrLines(shots[len(shots)-1])
-	}
-	clean, err := store.SanitizeXRay(x)
-	if err != nil { // öğeler/yazılar sınırı aştıysa zaman çizgisini kaybetme
-		clean, _ = store.SanitizeXRay(&store.XRay{Source: x.Source, App: x.App, Window: x.Window, URL: x.URL, Region: x.Region, Timeline: tl})
-	}
-	return shots, clean
+	return idx
 }

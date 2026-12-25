@@ -6,6 +6,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 ## [Unreleased]
 
 ### Eklendi
+- **Uzun takip:** takip edilen iş için kayıt saatlerce (en çok 6 saat) sürebilir: her an ekran görüntüsü alınmaz, yalnız durum değişince ve tıklamada; her durum satırının o anın görüntüsü olur. Takipte çerçeve kartın tamamını kapsar. PR birleşince ya da kapanınca takip kendiliğinden biter ve son hal formda açılır; 1 saat değişiklik olmazsa kayda not düşer. Menü çubuğunda "PR #387 · CI sürüyor · 1:02:03".
 - **İzlemede durum takibi:** takip edilen kartın durumu iki kaynaktan okunur: ekrandaki yazısı (saniyede bir; düğme yazıları sayılmaz) ve kartta PR adresi varsa GitHub (`gh pr view`, 30 sn'de bir, yalnız okuma). Zaman çizgisine `DURUM` satırları düşer: "ekran: açık → CI sürüyor (2 dk sonra)", geri dönüşler "⟲ … 2. kez", ekran ile GitHub uzun süre farklıysa "ayrışma". Evidence ağa yalnız burada, takip sürerken ve senin `gh` girişinle çıkar.
 - **İzlemede takip kimliği:** bir karttaki öğe seçilince işin kimliği kartın yazısından çıkarılır (`PR #387`, `#387` ya da dal adı) ve panelde hedef adı olur. Arayüz yeniden çizilip kart başka bir yere geçince öğe bu kimlikle yeniden bulunur, çerçeve oraya geçer ve zaman çizgisine "PR #387 yeni yerinde bulundu" notu düşer (erişilebilirlik izni gerekir).
 - **İzlemede Başla ve çoklu seçim:** çerçevenin panelinde **Başla** düğmesi (içine tıklamadan kaydı başlatır). Seçim ekranında ↑ fare altındaki öğenin kapsayıcısına çıkar (ör. düğmeden kartına), ↓ geri iner, ⌥ tıklama öğeyi seçime ekler ya da çıkarır, tıklama ya da Enter bitirir. Birden çok öğe seçilince çerçeve hepsini kapsar, öğeler taşındıkça onları izler ve seçilen öğeler çerçevenin içinde işaretli durur.
@@ -50,6 +51,8 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - CSS renkleri tasarım jetonlarına taşındı.
 
 ### Düzeltildi
+- İzlemede Durdur'dan hemen önce yapılan tıklama, döngü o an meşgulse kayıttan düşebiliyordu.
+- Uzun kayıtta uygulamanın arka plandaki düzenli bağlantıları bağlantı sınırını doldurup tıklamaya bağlı bağlantıları düşürebiliyordu; tıklamasız kayıtta arka plan işleri özetlenmiyordu.
 - İzleme çerçevesi ve paneli, form açılınca (Detay, Durdur sonrası özet) bulunulan masaüstüne geliyor ve Durdur ya da Kaydet'ten sonra da ekranda donmuş halde ("Kaydediliyor 0:17") kalıyordu: pencereyi öne getirme, Evidence'ın bütün pencerelerini (çerçeve ve panel dahil) öne alıyordu; artık yalnız asıl pencereleri getirir.
 - İzlemede bölge seçilince kayıt ekranın o köşesinde o an ne varsa onu alıyordu: başka masaüstüne ya da uygulamaya geçince onlar (ve Evidence'ın kendi formu) kayda giriyordu. Bölge artık altındaki pencerenin kendi görüntüsünden kesilir; altında pencere yoksa kullanıcı başka masaüstündeyken örnek alınmaz.
 - Seçim ekranında Esc çalışmıyordu (kenarlıksız katman klavyeyi alamıyordu); ⌃⌥E ve ⌃⌥R seçiminde artık Esc ve üstteki Durdur vazgeçirir.

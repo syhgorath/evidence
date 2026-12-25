@@ -39,7 +39,7 @@ file: internal/watch/procs_result.go
 run: go test -count=1 -run '^TestActivityStory$' ./internal/watch
 expect: --- FAIL: TestActivityStory
 --- old
-	fold := r.hasClicks()
+	fold := a.foldBG || r.hasClicks()
 --- new
 	fold := false
 
@@ -201,7 +201,7 @@ expect: --- FAIL: TestWatchPanelPosition
 
 === bolge-ekrandan-aliniyordu
 bug: bölge izlemesi ekrandan alınıyor, öne gelen başka uygulama/masaüstü kayda giriyordu (08c6098)
-file: cmd/evidence/watch_flow.go
+file: cmd/evidence/watch_sample.go
 goos: darwin
 run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchGrabRegionUsesWindowImage$' ./cmd/evidence
 expect: --- FAIL: TestWatchGrabRegionUsesWindowImage
@@ -309,12 +309,12 @@ expect: --- FAIL: TestWatchE2EMultiElementFollow
 
 === coklu-secim-isaretsiz
 bug: birden çok öğe izlenirken öğeler çerçevenin içinde işaretlenmiyordu (takip adım 1)
-file: cmd/evidence/watch_flow.go
+file: cmd/evidence/watch_sample.go
 goos: darwin
 run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchE2EMultiElementFollow$' ./cmd/evidence
 expect: --- FAIL: TestWatchE2EMultiElementFollow
 --- old
-	if len(w.t.elems) < 2 {
+	if len(w.t.elems) < 2 && w.states == nil { // takipte tek öğe de kartın içinde işaretlenir
 --- new
 	if true {
 
@@ -376,7 +376,7 @@ expect: --- FAIL: TestRefindAfterRebuild
 
 === takip-yeniden-bulmuyor
 bug: arayüz yeniden çizilince (kart yeni öğelerle kurulunca) izlenen öğe kayboluyor, eski yer izleniyordu (takip adım 2)
-file: cmd/evidence/watch_flow.go
+file: cmd/evidence/watch_sample.go
 goos: darwin
 run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchE2EIdentityRefind$' ./cmd/evidence
 expect: --- FAIL: TestWatchE2EIdentityRefind
@@ -489,13 +489,15 @@ expect: --- FAIL: TestGHArgsReadOnly
 
 === takip-ekran-durumu-okunmuyor
 bug: kartın ekrandaki durum yazısı izlenmiyor, ekran DURUM satırları yazılmıyordu (takip adım 3)
-file: cmd/evidence/watch_flow.go
+file: cmd/evidence/track_darwin.go
 goos: darwin
 run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchE2EStateTracking$' ./cmd/evidence
 expect: --- FAIL: TestWatchE2EStateTracking
 --- old
 	w.trackTick()
+	if st, ok := w.states.Final(); ok {
 --- new
+	if st, ok := w.states.Final(); ok {
 
 === takip-github-islenmiyor
 bug: GitHub okuyucusunun sonuçları kayda geçmiyordu (takip adım 3)
@@ -509,3 +511,113 @@ expect: --- FAIL: TestWatchE2EStateTracking
 --- new
 		case r := <-w.gh.ch():
 			_ = r
+
+=== uzun-takip-arka-plan
+bug: tıklamasız uzun takipte uygulamanın düzenli işleri (git status ×yüzlerce) tek tek yazılıp süreç sınırını dolduruyordu (takip adım 4)
+file: internal/watch/procs_result.go
+run: go test -count=1 -run '^(TestActivityLongRunFoldsBackground|TestActivityBackgroundConnsDoNotStarve|TestActivityBackgroundDropStable)$' ./internal/watch
+expect: --- FAIL: TestActivityLongRunFoldsBackground
+--- old
+	fold := a.foldBG || r.hasClicks()
+--- new
+	fold := r.hasClicks()
+
+=== arka-plan-baglanti-siniri
+bug: arka plandaki bağlantılar (düzenli git fetch) sınırı doldurup tıklamaya bağlı bağlantıyı düşürüyordu (takip adım 4)
+file: internal/watch/procs.go
+run: go test -count=1 -run '^(TestActivityLongRunFoldsBackground|TestActivityBackgroundConnsDoNotStarve|TestActivityBackgroundDropStable)$' ./internal/watch
+expect: --- FAIL: TestActivityBackgroundConnsDoNotStarve
+--- old
+	if !r.attached(e) { // arka plan: bağlı bağlantıların sınırını doldurmasın
+--- new
+	if false && !r.attached(e) {
+
+=== sonuc-dusen-birikiyor
+bug: Detay'a her basışta sınırı aşan bağlantı sayısı kayda ekleniyor, not katlanıyordu (takip adım 4)
+file: internal/watch/procs_result.go
+run: go test -count=1 -run '^(TestActivityLongRunFoldsBackground|TestActivityBackgroundConnsDoNotStarve|TestActivityBackgroundDropStable)$' ./internal/watch
+expect: --- FAIL: TestActivityBackgroundDropStable
+--- old
+		bgDropped = a.bgConnN - len(a.bgConns)
+--- new
+		a.drop[store.TLNet] += a.bgConnN - len(a.bgConns)
+
+=== takip-her-ornekte-kare
+bug: takipte (saatler sürer) her 300 ms'de ekran görüntüsü alınıyordu; kare yalnız durum değişince ve tıklamada (takip adım 4)
+file: cmd/evidence/watch_flow.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchE2EStateTracking$' ./cmd/evidence
+expect: --- FAIL: TestWatchE2EStateTracking
+--- old
+	if w.recording && w.states != nil {
+		return w.trackOnTick() // takip: kontrol noktalı kayıt (track_darwin.go)
+--- new
+	if false {
+		return w.trackOnTick() // takip: kontrol noktalı kayıt (track_darwin.go)
+
+=== takip-birlestide-bitmiyor
+bug: PR birleşince takip kendiliğinden bitmiyor, 6 saate kadar sürüyordu (takip adım 4)
+file: cmd/evidence/track_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchE2EStateTracking$' ./cmd/evidence
+expect: --- FAIL: TestWatchE2EStateTracking
+--- old
+	if st, ok := w.states.Final(); ok {
+--- new
+	if st, ok := w.states.Final(); false && ok {
+
+=== takip-durum-goruntusuz
+bug: durum değişikliklerinin görüntüsü DURUM satırlarına bağlanmıyordu (takip adım 4)
+file: cmd/evidence/track_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchE2EStateTracking$' ./cmd/evidence
+expect: --- FAIL: TestWatchE2EStateTracking
+--- old
+		w.rec.ShotStates(w.add(w.sample())) // kontrol noktası: durum değişikliğinin görüntüsü
+--- new
+		w.add(w.sample())
+
+=== takip-kart-kapsanmiyor
+bug: takipte görüntü yalnız seçilen düğmeyi kapsıyor, kartın durum yazısı karelere girmiyordu (takip adım 4)
+file: cmd/evidence/watch_sample.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchE2EIdentityRefind$' ./cmd/evidence
+expect: --- FAIL: TestWatchE2EIdentityRefind
+--- old
+		if ok && w.states != nil && w.scopeRect.W > 0 {
+--- new
+		if false {
+
+=== panel-takip-metni
+bug: takipte menü satırı kimliği ve durumu göstermiyordu ("PR #387 · CI sürüyor · 0:42") (takip adım 4)
+file: cmd/evidence/watch_text.go
+run: go test -count=1 -run '^TestWatchStateText$' ./cmd/evidence
+expect: --- FAIL: TestWatchStateText
+--- old
+	if key == "" {
+--- new
+	if true {
+
+=== durum-satiri-kare-bagi
+bug: DURUM satırları kontrol noktası karesine bağlanmıyordu (takip adım 4)
+file: internal/watch/recorder.go
+run: go test -count=1 -run '^TestShotStates$' ./internal/watch
+expect: --- FAIL: TestShotStates
+--- old
+		if r.events[i].kind == store.TLState && r.events[i].frame < 0 {
+--- new
+		if false {
+
+=== durdur-son-tiklama-kayboluyor
+bug: döngü meşgulken tıklama ve Durdur birlikte beklerse select Durdur'u önce seçip son tıklamayı düşürebiliyordu (uçtan uca testte aralıklı görüldü)
+file: cmd/evidence/watch_flow.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestDrainClicksBeforeStop$' ./cmd/evidence
+expect: --- FAIL: TestDrainClicksBeforeStop
+--- old
+		case c := <-clicks:
+			w.onClick(c)
+		default:
+--- new
+		case <-clicks:
+		default:

@@ -101,3 +101,24 @@ func TestWatchPanelPosition(t *testing.T) {
 		}
 	}
 }
+
+// Durdur'dan önce yapılıp döngü meşgulken bekleyen tıklama kayda girer (eski hata: select Durdur'u önce seçerse
+// son tıklama kayboluyordu; uçtan uca testte aralıklı görüldü).
+func TestDrainClicksBeforeStop(t *testing.T) {
+	r := store.XRayRect{X: 10, Y: 10, W: 100, H: 100}
+	w := newWatcher(watchTarget{rect: r}, mainDispatch)
+	clicks := make(chan [2]float64, 4)
+	clicks <- [2]float64{50, 50}
+	clicks <- [2]float64{60, 60}
+	w.drainClicks(clicks)
+	_, tl := w.rec.Result(10)
+	n := 0
+	for _, e := range tl {
+		if e.Kind == store.TLClick {
+			n++
+		}
+	}
+	if n != 2 || len(clicks) != 0 {
+		t.Fatalf("bekleyen tıklamalar işlenmedi: %d tıklama, kanalda %d", n, len(clicks))
+	}
+}

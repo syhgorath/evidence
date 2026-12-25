@@ -346,6 +346,7 @@ func watchInspect() watchUI {
 
 // watchSetMarks: çoklu seçimde öğelerin yerlerini çerçevenin içinde işaretler (r: izlenen dikdörtgen). Ana iş parçacığında.
 func watchSetMarks(r store.XRayRect, marks []store.XRayRect) {
+	lastMarks = marks
 	v := make([]C.double, 0, 4*len(marks)+1)
 	for _, m := range marks {
 		v = append(v, C.double(m.X-r.X), C.double(m.Y-r.Y), C.double(m.W), C.double(m.H))
@@ -353,6 +354,9 @@ func watchSetMarks(r store.XRayRect, marks []store.XRayRect) {
 	v = append(v, 0) // boşken de geçerli gösterici
 	C.evidenceWatchSetMarks(&v[0], C.int(len(marks)))
 }
+
+// lastMarks: çerçeveye son verilen işaretler (Quartz; testler hangi öğenin izlendiğini denetler). Ana iş parçacığında.
+var lastMarks []store.XRayRect
 
 // watchMarkCount: çerçevedeki işaret sayısı (testler). Ana iş parçacığında.
 func watchMarkCount() int { return int(C.evidenceWatchMarkCount()) }

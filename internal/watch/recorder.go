@@ -82,6 +82,22 @@ func (r *Recorder) State(at time.Duration, text string) {
 	r.events = append(r.events, ev(at, store.TLState, text, -1))
 }
 
+// ShotStates: karesi olmayan DURUM satırlarını idx karesine (idx < 0: son kareye) bağlar: takipte her durum
+// değişikliğinin görüntüsü olur.
+func (r *Recorder) ShotStates(idx int) {
+	if idx < 0 {
+		idx = r.lastFrame()
+	}
+	if idx < 0 {
+		return
+	}
+	for i := range r.events {
+		if r.events[i].kind == store.TLState && r.events[i].frame < 0 {
+			r.events[i].frame = idx
+		}
+	}
+}
+
 func (r *Recorder) lastFrame() int { return len(r.frames) - 1 }
 
 // Add: örneği işler. Yeni kare oluştuysa onun sırasını döner (OCR için), yoksa -1.

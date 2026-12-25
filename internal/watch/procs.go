@@ -36,13 +36,21 @@ type proc struct {
 }
 
 type activity struct {
-	procs map[int]*proc
-	order []int // görülme sırası
-	conns []event
-	connK map[string]bool
-	logs  []event
-	drop  map[string]int // sınırı aşan olay sayısı (tür başına)
+	procs   map[int]*proc
+	order   []int   // görülme sırası
+	conns   []event // tıklamaya bağlı bağlantılar (sınır yalnız bunları sayar)
+	bgConns []event // bağlanamayanlar (özetlenmezse yazılır; en çok maxConns)
+	bgConnN int     // bağlanamayanların hepsi (özet için)
+	bgFirst time.Duration
+	connK   map[string]bool
+	logs    []event
+	drop    map[string]int // sınırı aşan olay sayısı (tür başına)
+	foldBG  bool           // arka plan tıklama olmasa da özetlenir (uzun takip)
 }
+
+// FoldBackground: tıklamaya bağlanamayan süreç ve bağlantılar, kayıtta tıklama olmasa da özetlenir (takip:
+// saatler süren kayıtta uygulamanın düzenli işleri zaman çizgisini doldurmasın).
+func (r *Recorder) FoldBackground() { r.act().foldBG = true }
 
 func (r *Recorder) act() *activity {
 	if r.activity == nil {
@@ -95,15 +103,26 @@ func (r *Recorder) Conn(at time.Duration, pid int, remote string) {
 		return
 	}
 	a.connK[key] = true
-	if len(a.conns) >= maxConns {
-		a.drop[store.TLNet]++
-		return
-	}
 	text := "bağlantı: " + remote
 	if p := a.procs[pid]; p != nil {
 		text += " (" + progName(p.cmd) + ")"
 	}
-	a.conns = append(a.conns, event{at: at, kind: store.TLNet, text: text, frame: -1, pid: pid})
+	e := event{at: at, kind: store.TLNet, text: text, frame: -1, pid: pid}
+	if !r.attached(e) { // arka plan: bağlı bağlantıların sınırını doldurmasın
+		if a.bgConnN == 0 {
+			a.bgFirst = at
+		}
+		a.bgConnN++
+		if len(a.bgConns) < maxConns {
+			a.bgConns = append(a.bgConns, e)
+		}
+		return
+	}
+	if len(a.conns) >= maxConns {
+		a.drop[store.TLNet]++
+		return
+	}
+	a.conns = append(a.conns, e)
 }
 
 // Log: sürecin sistem günlüğüne yazdığı hata/uyarı satırı; art arda aynı satır bir kez yazılır.

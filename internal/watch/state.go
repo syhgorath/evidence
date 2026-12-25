@@ -234,6 +234,14 @@ func (t *StateTracker) divergence(at time.Duration) string {
 	return ""
 }
 
+// Current: gösterilecek son durum (GitHub biliniyorsa o, yoksa ekran; hiçbiri yoksa "").
+func (t *StateTracker) Current() PRState {
+	if st, ok := t.cur[SrcGitHub]; ok {
+		return st
+	}
+	return t.cur[SrcScreen]
+}
+
 // Final: kaynaklardan biri son durumda mı.
 func (t *StateTracker) Final() (PRState, bool) {
 	for _, src := range []Source{SrcGitHub, SrcScreen} {

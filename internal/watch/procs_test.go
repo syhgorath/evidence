@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"evidence/internal/store"
 )
@@ -183,5 +184,52 @@ func TestLoopbackPort(t *testing.T) {
 		if got := LoopbackPort(in); got != want {
 			t.Errorf("%q → %d, beklenen %d", in, got, want)
 		}
+	}
+}
+
+// Uzun takipte (tıklamasız, Başla ile) uygulamanın saatlerce süren düzenli işleri tek tek yazılıp süreç sınırını
+// doldurmamalı: FoldBackground ile özetlenir.
+func TestActivityLongRunFoldsBackground(t *testing.T) {
+	r := New()
+	r.FoldBackground()
+	for i := 0; i < 300; i++ {
+		r.Proc(time.Duration(i)*5*time.Second, 2000+i, 1, "git status --porcelain")
+		r.ProcExit(time.Duration(i)*5*time.Second+50*time.Millisecond, 2000+i, 0)
+	}
+	_, tl := r.Result(10)
+	got := lines(tl)
+	if strings.Contains(got, "… ve") || strings.Count(got, "SÜREÇ") != 1 || !strings.Contains(got, "git status ×300") {
+		t.Fatalf("arka plan özetlenmedi:\n%s", got)
+	}
+}
+
+// Arka plandaki bağlantılar (düzenli git fetch) bağlantı sınırını doldurup tıklamaya bağlı bağlantıyı düşürmemeli.
+func TestActivityBackgroundConnsDoNotStarve(t *testing.T) {
+	r := New()
+	for i := 0; i < 2*maxConns; i++ {
+		r.Conn(time.Duration(i)*time.Second, 1, fmt.Sprintf("140.82.121.%d:443", i))
+	}
+	at := 200 * time.Second
+	r.Click(at, `Button "Merge"`)
+	r.Proc(at+100*time.Millisecond, 5000, 1, "git push origin main")
+	r.Conn(at+200*time.Millisecond, 5000, "140.82.121.250:443")
+	_, tl := r.Result(10)
+	got := lines(tl)
+	if !strings.Contains(got, "140.82.121.250:443 (git)") || !strings.Contains(got, fmt.Sprintf("%d bağlantı", 2*maxConns)) {
+		t.Fatalf("tıklamaya bağlı bağlantı düştü ya da arka plan sayılmadı:\n%s", got)
+	}
+}
+
+// Sonuç kaydı değiştirmez: tıklamasız kayıtta sınırı aşan arka plan bağlantılarının notu, Detay'a her basışta aynı.
+func TestActivityBackgroundDropStable(t *testing.T) {
+	r := New()
+	for i := 0; i < 2*maxConns; i++ {
+		r.Conn(time.Duration(i)*time.Second, 1, fmt.Sprintf("10.0.0.%d:443", i))
+	}
+	_, a := r.Result(10)
+	_, b := r.Result(10)
+	want := fmt.Sprintf("… ve %d bağlantı daha", maxConns)
+	if !strings.Contains(lines(a), want) || lines(a) != lines(b) {
+		t.Fatalf("ilk:\n%s\nikinci:\n%s", lines(a), lines(b))
 	}
 }
