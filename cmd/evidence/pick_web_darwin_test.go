@@ -123,3 +123,23 @@ func TestPickWebFirstTouch(t *testing.T) {
 		t.Fatalf("ilk dokunuşta vurgu %v (ok=%v), beklenen düğme %v", hover, ok, tg.btn)
 	}
 }
+
+// Vurgu, Evidence öne gelemese de çalışır: izleme seçiminin katmanı uygulama etkin değilken de fare hareketini
+// alır (gerçek kullanımda etkin uygulama KeyLab kaldı, katman fare hareketi almadı, vurgu hiç çıkmadı).
+func TestWatchSelectionTracksMouseInactive(t *testing.T) {
+	done := make(chan error, 1)
+	go func() { _, err := selectWatchTarget(mainDispatch); done <- err }()
+	var tracks bool
+	waitFor(t, "seçim katmanı açıldı", func() bool {
+		var open bool
+		onMainThread(func() { open, tracks = selTracksMouse() })
+		return open
+	})
+	onMainThread(func() { cancelSelection(); restoreWindows() })
+	if err := <-done; err != errSelectionCancelled {
+		t.Fatalf("seçim: %v", err)
+	}
+	if !tracks {
+		t.Fatal("izleme seçiminin katmanı uygulama etkin değilken fare hareketi almıyor (vurgu çıkmaz)")
+	}
+}

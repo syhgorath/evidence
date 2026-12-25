@@ -51,6 +51,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - CSS renkleri tasarım jetonlarına taşındı.
 
 ### Düzeltildi
+- İzleme seçiminde fare altındaki öğenin vurgusu çıkmıyordu: macOS Evidence'ı öne getirmeyi reddedince seçim ekranı fare hareketlerini almıyordu. Vurgu artık Evidence öne gelmese de çalışıyor.
 - İzleme seçiminde web içerikli uygulamalarda (KeyLab, Tauri gibi WebKit görünümlü uygulamalar) öğeye tıklayınca öğe yerine bütün pencere seçiliyordu: WebKit erişilebilirlik ağacını ilk sorguda kuruyor. Seçici artık uygulamaya ilk dokunuşta ağaç hazır olana kadar kısa süre bekliyor.
 - İzlemede Durdur'dan hemen önce yapılan tıklama, döngü o an meşgulse kayıttan düşebiliyordu.
 - Uzun kayıtta uygulamanın arka plandaki düzenli bağlantıları bağlantı sınırını doldurup tıklamaya bağlı bağlantıları düşürebiliyordu; tıklamasız kayıtta arka plan işleri özetlenmiyordu.

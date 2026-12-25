@@ -632,3 +632,14 @@ expect: --- FAIL: TestPickWebFirstTouch
 		wakeAX(pid, x, y)
 --- new
 		_ = pid
+
+=== secim-vurgusu-etkin-degilken
+bug: Evidence öne gelemeyince (etkin uygulama KeyLab kaldı) seçim katmanı fare hareketi almıyor, izleme seçiminde vurgu hiç çıkmıyordu (gerçek kullanım, 2026-12-25)
+file: cmd/evidence/overlay_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchSelectionTracksMouseInactive$' ./cmd/evidence
+expect: --- FAIL: TestWatchSelectionTracksMouseInactive
+--- old
+		if (watch) evidenceTrackMouseAlways(v);
+--- new
+		if (0) evidenceTrackMouseAlways(v);

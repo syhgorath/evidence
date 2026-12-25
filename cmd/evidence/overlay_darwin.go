@@ -77,49 +77,11 @@ static void evidenceFinishSelection(int ok, NSRect quartz) {
 - (BOOL)canBecomeKeyWindow { return YES; }
 @end
 
-// EvidenceCancelButton: seçim katmanındaki Durdur (ilk tıklamayı alır; katmanın tıklama-seçim davranışına girmez).
-@interface EvidenceCancelButton : NSButton
-@end
-@implementation EvidenceCancelButton
-- (BOOL)acceptsFirstMouse:(NSEvent *)e { return YES; }
-@end
-
-@interface EvidenceCancelTarget : NSObject
-@end
-@implementation EvidenceCancelTarget
-- (void)cancel:(id)sender { evidenceFinishSelection(0, NSZeroRect); }
-@end
-static EvidenceCancelTarget *evidenceCancelTarget = nil;
-
-// evidenceAddHint: ana ekranın katmanında üstte ortada ipucu şeridi ve Durdur düğmesi.
-static void evidenceAddHint(NSView *v, int watch) {
-	NSString *text = watch ? @"Öğeye tıklayın · ↑ kapsayıcı ↓ geri · ⌥ tıklama ekler · bölge sürükleyin · Esc"
-		: @"Bölge sürükleyin ya da pencereye tıklayın · Esc";
-	CGFloat W = watch ? 620 : 470, H = 34;
-	NSView *bar = [[NSView alloc] initWithFrame:NSMakeRect((v.bounds.size.width - W) / 2, v.bounds.size.height - H - 60, W, H)];
-	bar.wantsLayer = YES;
-	bar.layer.backgroundColor = [[NSColor colorWithWhite:0.08 alpha:0.92] CGColor];
-	bar.layer.borderColor = [[NSColor colorWithWhite:1 alpha:0.35] CGColor];
-	bar.layer.borderWidth = 1;
-	bar.layer.cornerRadius = 8;
-	bar.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
-	NSTextField *l = [NSTextField labelWithString:text];
-	l.frame = NSMakeRect(12, 8, W - 110, 18);
-	l.textColor = [NSColor whiteColor];
-	l.font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
-	[bar addSubview:l];
-	if (evidenceCancelTarget == nil) evidenceCancelTarget = [[EvidenceCancelTarget alloc] init];
-	EvidenceCancelButton *b = [[[EvidenceCancelButton alloc] initWithFrame:NSMakeRect(W - 88, 5, 78, 24)] autorelease];
-	b.title = @"Durdur";
-	b.bezelStyle = NSBezelStyleRounded;
-	b.controlSize = NSControlSizeSmall;
-	b.font = [NSFont systemFontOfSize:11 weight:NSFontWeightSemibold];
-	b.target = evidenceCancelTarget;
-	b.action = @selector(cancel:);
-	[bar addSubview:b];
-	[v addSubview:bar];
-	[bar release];
-}
+// İpucu şeridi, fare izleme alanı ve öne gelme: overlay_ui_darwin.go.
+extern void evidenceAddHint(NSView *v, int watch);
+extern void evidenceTrackMouseAlways(NSView *v);
+extern void evidenceActivateApp(void);
+extern int evidenceTracksMouseAlways(NSView *v);
 
 @interface EvidenceSelectView : NSView
 @property NSPoint start;
@@ -247,7 +209,7 @@ static void evidenceStartSelection(int watch) {
 	// Etkinleştirme gizli uygulamanın pencerelerini geri getirir; o yüzden önce açıp hepsini ekrandan kaldırıyoruz
 	// (aksi halde Evidence'ın penceresi seçilen bölgenin görüntüsüne girer). Geri getirmek çağıranın kararı.
 	[NSApp unhide:nil];
-	[NSApp activateIgnoringOtherApps:YES];
+	evidenceActivateApp();
 	for (NSWindow *w in [NSApp windows]) {
 		if ([w canBecomeMainWindow] && ([w isVisible] || [w isMiniaturized])) { [evidenceHiddenWindows addObject:w]; [w orderOut:nil]; }
 	}
@@ -263,6 +225,9 @@ static void evidenceStartSelection(int watch) {
 		w.acceptsMouseMovedEvents = watch ? YES : NO;
 		EvidenceSelectView *v = [[EvidenceSelectView alloc] initWithFrame:NSMakeRect(0, 0, screen.frame.size.width, screen.frame.size.height)];
 		w.contentView = v;
+		// Evidence öne gelemezse (macOS etkinleşmeyi reddedebilir) katman anahtar pencere olmaz ve fare hareketi
+		// almaz; izleme alanı vurguyu uygulama etkin olmasa da çalıştırır.
+		if (watch) evidenceTrackMouseAlways(v);
 		if (screen == [NSScreen screens][0]) evidenceAddHint(v, watch);
 		[v release];
 		[w setFrame:screen.frame display:YES];
@@ -273,7 +238,13 @@ static void evidenceStartSelection(int watch) {
 	}
 }
 
-static void evidenceCancelSelection(void) { evidenceFinishSelection(0, NSZeroRect); }
+void evidenceCancelSelection(void) { evidenceFinishSelection(0, NSZeroRect); }
+
+// evidenceSelTracksMouse: ilk katman uygulama etkin değilken de fare hareketini alıyor mu; katman yoksa -1 (test).
+static int evidenceSelTracksMouse(void) {
+	if (evidenceOverlays.count == 0) return -1;
+	return evidenceTracksMouseAlways([evidenceOverlays[0] contentView]);
+}
 
 // evidenceTakeSelTarget: izleme seçiminin sahibi süreç ve penceresi.
 static void evidenceTakeSelTarget(int *pid, unsigned int *wid) {
@@ -393,3 +364,9 @@ func selectionActive() bool {
 
 // cancelSelection: açık seçim katmanını kapatır (ana iş parçacığında çağrılır).
 func cancelSelection() { C.evidenceCancelSelection() }
+
+// selTracksMouse: seçim katmanı açık mı ve uygulama etkin değilken de fare hareketini alıyor mu (izleme vurgusu).
+func selTracksMouse() (open, tracks bool) {
+	r := C.evidenceSelTracksMouse()
+	return r >= 0, r == 1
+}
