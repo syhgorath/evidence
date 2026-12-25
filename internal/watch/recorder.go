@@ -77,6 +77,11 @@ func (r *Recorder) Note(at time.Duration, text string) {
 	r.events = append(r.events, ev(at, store.TLNote, text, -1))
 }
 
+// State: takip edilen işin durum satırı (StateTracker'dan).
+func (r *Recorder) State(at time.Duration, text string) {
+	r.events = append(r.events, ev(at, store.TLState, text, -1))
+}
+
 func (r *Recorder) lastFrame() int { return len(r.frames) - 1 }
 
 // Add: örneği işler. Yeni kare oluştuysa onun sırasını döner (OCR için), yoksa -1.

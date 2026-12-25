@@ -188,12 +188,15 @@ Adımlar (her biri ayrı commit, sırayla):
    yazılarıyla bulunur; çerçeve oraya geçer, kayda "PR #387 yeni yerinde bulundu" notu düşer. Panelde hedef adı
    kimliktir ("Google Chrome › PR #387"). Erişilebilirlik yoksa kimlik çıkmaz (OCR ile kimlik sonraya). Mantık
    `internal/watch/ident.go` (sahte ağaçla testli; `#3871` `#387` sayılmaz), uçtan uca test kartı yeniden kurar.
-3. **Durum:** kimliğin yanındaki durum yazısı (ekran) ve `gh pr view N --json state,mergeStateStatus,
-   statusCheckRollup,reviewDecision,mergedAt` (GitHub; deponun klasörü Evidence projesinin bağlı klasörü) ortak
-   durumlara çevrilir: açık, CI sürüyor, CI düştü, CI iptal, inceleme bekliyor, değişiklik istendi, kuyrukta,
-   güncelleniyor, birleşti, kapandı. Zaman çizgisinde `DURUM` satırları; geri dönüş işaretlenir ("⟲ CI sürüyor,
-   2. kez"), beklemeler yazılır ("18 dk bekledi"), ekran ile GitHub ayrışırsa o da yazılır. Tıklamalar, süreçler,
-   bağlantılar ve günlük bugünkü gibi.
+3. **Durum** (yapıldı): kartın düğme dışı yazıları (ekran, saniyede bir; "Kuyruktan çıkar" gibi düğme yazıları
+   sayılmaz) ve kartta GitHub PR adresi varsa `gh pr view <adres> --json state,mergeStateStatus,statusCheckRollup,
+   reviewDecision` (30 sn'de bir) ortak durumlara çevrilir: açık, CI sürüyor, CI düştü, CI iptal, inceleme bekliyor,
+   değişiklik istendi, kuyrukta, güncelleniyor, engellendi ("birleştirilemedi"), birleşti, kapandı. Zaman
+   çizgisinde `DURUM` satırları: "ekran: açık → CI sürüyor (2 dk sonra)", geri dönüş "⟲ ekran: CI düştü → CI
+   sürüyor, 2. kez"; ekran ile GitHub ~2 dk kesintisiz farklı kalırsa "ayrışma: …" (biri ötekinden önce görür; kısa
+   fark yazılmaz). Depo klasörü yerine kartın PR adresi kullanılır (GitArc birden çok depo yönetir; Evidence izlerken
+   projeyi bilmez); adres yoksa "GitHub durumu okunmuyor" notu. Mantık `internal/watch/state.go`, okuyucu
+   `track_gh.go`, bağlantı `track_darwin.go`; uçtan uca test kart yazısını değiştirir, GitHub'ı sahte `gh` oynar.
 4. **Uzun süre:** kimlik takip edilirken kayıt kontrol noktalarına geçer: kare yalnız durum değişince ya da
    tıklamada; `gh` 30 sn'de bir; en çok 6 saat. Biter: birleşti/kapandı, Durdur, süre sınırı ya da 1 saat hiçbir şey
    değişmezse (sorarak). Menü çubuğunda "PR #387 · CI sürüyor · 0:42".
@@ -201,8 +204,10 @@ Adımlar (her biri ayrı commit, sırayla):
    döner) ve sahte `gh` (PATH'te betik, sırayla yanıtlar) GitHub'ı oynar; test durum zincirini, geri dönüşü,
    ayrışmayı ve "birleşti"de bitişi denetler.
 
-Gizlilik: Evidence ağa yalnız takip sırasında ve yalnız kullanıcının `gh` girişiyle, salt okuma komutlarla çıkar;
-yazma komutu (`gh pr merge`, `edit`…) hiç çalıştırılmaz (testle denetlenir).
+Gizlilik: Evidence ağa yalnız takip sırasında ve yalnız kullanıcının `gh` girişiyle, salt okuma komutlarla çıkar:
+tek komut `gh pr view <adres> --json …`, adres tam bir GitHub PR adresi olarak doğrulanır, kabuk kullanılmaz; yazma
+komutu (`gh pr merge`, `edit`…) hiç çalıştırılmaz (`TestGHArgsReadOnly`, sahte `gh`'nin günlüğü ve mutantla
+denetlenir).
 
 ## Açık sorular
 

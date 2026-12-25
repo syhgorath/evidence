@@ -10,8 +10,8 @@ import (
 	"strings"
 )
 
-// NodeInfo: öğenin rolü ve yazısı (başlık, etiket, değer).
-type NodeInfo struct{ Role, Text string }
+// NodeInfo: öğenin rolü, yazısı (başlık, etiket, değer) ve bağlantıysa adresi.
+type NodeInfo struct{ Role, Text, URL string }
 
 // TextTree: yazıları okunabilen ağaç. Children'ın döndürdükleri çağıranındır (Release).
 type TextTree[H any] interface {
@@ -147,6 +147,41 @@ func pickIn[H any](t TextTree[H], scope H, id Ident) ([]H, bool) {
 		out = append(out, el)
 	}
 	return out, true
+}
+
+// ScopeOf: seçilen öğeden kapsama (up seviye yukarı) çıkar; sahiplik çağıranın.
+func ScopeOf[H any](t TextTree[H], el H, up int) (H, bool) {
+	chain := ancestors(t, el, up)
+	if len(chain) != up+1 {
+		releaseFrom(t, chain, 1)
+		var zero H
+		return zero, false
+	}
+	scope := t.Retain(chain[up])
+	releaseFrom(t, chain, 1)
+	return scope, true
+}
+
+// controlRoles: yazısı durum sayılmayan öğeler ("Kuyruktan çıkar" düğmesi PR'ı kuyrukta göstermesin).
+var controlRoles = map[string]bool{"AXButton": true, "AXMenuButton": true, "AXPopUpButton": true, "AXCheckBox": true,
+	"AXRadioButton": true, "AXMenuItem": true}
+
+// StateText: kapsamın düğme dışı yazıları ve bağlantı adresleri (durum ve PR adresi bunlardan okunur).
+func StateText[H any](t TextTree[H], scope H) string {
+	var b strings.Builder
+	walk(t, scope, maxSubtree, func(x H) bool {
+		info := t.Info(x)
+		if !controlRoles[info.Role] && info.Text != "" {
+			b.WriteString(info.Text)
+			b.WriteByte('\n')
+		}
+		if info.URL != "" {
+			b.WriteString(info.URL)
+			b.WriteByte('\n')
+		}
+		return true
+	})
+	return b.String()
 }
 
 // findSig: kapsamın içinde rolü ve yazısı aynı öğe; sahiplik çağıranın.

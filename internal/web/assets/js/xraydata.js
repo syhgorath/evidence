@@ -41,7 +41,7 @@ export function remapTimeline(timeline, frames) {
 }
 
 // TL_KINDS: Go store.timelineKinds ile aynı (store/timeline_kinds_test.go denetler).
-export const TL_KINDS = { click: 'TIK', ui: 'ARAYÜZ', text: 'YAZI', frame: 'KARE', note: 'NOT', proc: 'SÜREÇ', net: 'AĞ', log: 'GÜNLÜK' };
+export const TL_KINDS = { click: 'TIK', ui: 'ARAYÜZ', text: 'YAZI', frame: 'KARE', note: 'NOT', proc: 'SÜREÇ', net: 'AĞ', log: 'GÜNLÜK', state: 'DURUM' };
 
 // tlTime: kaydın başından saniye, Go TimelineEvent.Line ile aynı biçim (+2.10).
 export const tlTime = (ms) => `+${Math.floor(ms / 1000)}.${String(Math.floor((ms % 1000) / 10)).padStart(2, '0')}`;

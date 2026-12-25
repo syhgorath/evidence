@@ -406,3 +406,106 @@ expect: --- FAIL: TestWatchE2EIdentityRefind
 	if ((v = evidenceAXString(e, kAXTitleAttribute))) [parts addObject:v];
 --- new
 
+
+=== durum-birlestirilemedi
+bug: "PR birleştirilemedi" yazısı durum olarak tanınmıyordu (birleşti sanılabilirdi) (takip adım 3)
+file: internal/watch/state.go
+run: go test -count=1 -run '^(TestScreenState|TestGHState|TestPRURL|TestStateTracker|TestStateTrackerDivergence)$' ./internal/watch
+expect: --- FAIL: TestScreenState
+--- old
+	{regexp.MustCompile(`(?i)birleştirilemedi|birleştirilemiyor|could not be merged|cannot be merged|engelliyor|blocked|çakışıyor|conflict`), StBlocked},
+--- new
+
+
+=== durum-turkce-sinir
+bug: "kapandı" gibi Türkçe harfle biten durumlar ASCII kelime sınırı yüzünden tanınmıyordu (takip adım 3)
+file: internal/watch/state.go
+run: go test -count=1 -run '^(TestScreenState|TestGHState|TestPRURL|TestStateTracker|TestStateTrackerDivergence)$' ./internal/watch
+expect: --- FAIL: TestScreenState
+--- old
+	{regexp.MustCompile(`(?i)kapandı|kapatıldı|\bclosed\b`), StClosed}, // \b yalnız ASCII: Türkçe sözcüklerde kullanılmaz
+--- new
+	{regexp.MustCompile(`(?i)\b(kapandı|kapatıldı|closed)\b`), StClosed},
+
+=== durum-ayrisma-gecikme
+bug: ekran ile GitHub'ın kısa gecikmesi (biri önce görür) ayrışma diye yazılıyordu (takip adım 3)
+file: internal/watch/state.go
+run: go test -count=1 -run '^(TestScreenState|TestGHState|TestPRURL|TestStateTracker|TestStateTrackerDivergence)$' ./internal/watch
+expect: --- FAIL: TestStateTrackerDivergence
+--- old
+	if !t.diverge && at-t.differSince >= t.DivergeFor {
+--- new
+	if !t.diverge && at-t.differSince >= 0 {
+
+=== durum-geri-donus
+bug: daha önce görülen duruma geri dönüş (⟲ CI sürüyor, 2. kez) işaretlenmiyordu (takip adım 3)
+file: internal/watch/state.go
+run: go test -count=1 -run '^(TestScreenState|TestGHState|TestPRURL|TestStateTracker|TestStateTrackerDivergence)$' ./internal/watch
+expect: --- FAIL: TestStateTracker
+--- old
+	if n := t.visits[src][st]; n > 1 {
+--- new
+	if n := t.visits[src][st]; false && n > 1 {
+
+=== pr-adresi-numara
+bug: karttaki başka numaralı PR adresi (#3871) takip edilen PR (#387) sanılıyordu (takip adım 3)
+file: internal/watch/state.go
+run: go test -count=1 -run '^(TestScreenState|TestGHState|TestPRURL|TestStateTracker|TestStateTrackerDivergence)$' ./internal/watch
+expect: --- FAIL: TestPRURL
+--- old
+		if num == "" || m[1] == num {
+--- new
+		if num == "" || m[1] != "" {
+
+=== gh-dusen-kontrol
+bug: GitHub'da süren ve düşen kontrol birlikteyken durum "CI sürüyor" görünüyordu; düşen öncelikli (takip adım 3)
+file: internal/watch/state.go
+run: go test -count=1 -run '^(TestScreenState|TestGHState|TestPRURL|TestStateTracker|TestStateTrackerDivergence)$' ./internal/watch
+expect: --- FAIL: TestGHState
+--- old
+		failed = failed || checkFailed(c.Conclusion, c.State)
+--- new
+		failed = false
+
+=== durum-dugme-yazilari
+bug: kartın düğme yazıları ("Kuyruktan çıkar") durum sayılıyor, açık PR kuyrukta görünüyordu (takip adım 3)
+file: internal/watch/ident.go
+run: go test -count=1 -run '^TestStateTextSkipsControls$' ./internal/watch
+expect: --- FAIL: TestStateTextSkipsControls
+--- old
+		if !controlRoles[info.Role] && info.Text != "" {
+--- new
+		if info.Text != "" {
+
+=== gh-yalniz-okuma
+bug: gh'ye giden adres sonuna eklenen komutla ("…/pull/387 --admin", "; gh pr merge") kabul ediliyordu; yalnız salt okuma pr view çalışmalı (takip adım 3)
+file: cmd/evidence/track_gh.go
+run: go test -count=1 -run '^TestGHArgsReadOnly$' ./cmd/evidence
+expect: --- FAIL: TestGHArgsReadOnly
+--- old
+	ghPRURL   = regexp.MustCompile(`^https://github\.com/[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+/pull/[0-9]{1,7}$`)
+--- new
+	ghPRURL   = regexp.MustCompile(`^https://github\.com/[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+/pull/[0-9]{1,7}`)
+
+=== takip-ekran-durumu-okunmuyor
+bug: kartın ekrandaki durum yazısı izlenmiyor, ekran DURUM satırları yazılmıyordu (takip adım 3)
+file: cmd/evidence/watch_flow.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchE2EStateTracking$' ./cmd/evidence
+expect: --- FAIL: TestWatchE2EStateTracking
+--- old
+	w.trackTick()
+--- new
+
+=== takip-github-islenmiyor
+bug: GitHub okuyucusunun sonuçları kayda geçmiyordu (takip adım 3)
+file: cmd/evidence/watch_flow.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchE2EStateTracking$' ./cmd/evidence
+expect: --- FAIL: TestWatchE2EStateTracking
+--- old
+		case r := <-w.gh.ch():
+			w.onGH(r)
+--- new
+		case r := <-w.gh.ch():
+			_ = r

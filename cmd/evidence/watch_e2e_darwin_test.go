@@ -27,11 +27,12 @@ import (
 // komutları: "cover" (önüne opak yeşil pencere), "ghost" (önüne neredeyse saydam pencere), "uncover" (önündekini
 // kaldır), "shift" (kartı 10 nokta sağa kaydır), "rebuild" (kartı ve düğmelerini kaldırıp aynı başlıkla başka yerde
 // yeniden kur: eski erişilebilirlik öğeleri geçersizleşir, web arayüzünün yeniden çizilmesi gibi), "where" (kart ve
-// düğmelerin ekran yeri, Quartz: "ad x y w h").
+// düğmelerin ekran yeri, Quartz: "ad x y w h"), "status <yazı>" (kartın durum yazısı). Kartta PR adresi yazılıdır.
 const e2eTargetSrc = `#import <Cocoa/Cocoa.h>
 static NSWindow *cover = nil;
 static NSBox *card = nil;
 static NSButton *createB = nil, *mergeB = nil;
+static NSTextField *statusL = nil;
 static void where(NSString *name, NSView *v) {
 	NSRect r = [v.window convertRectToScreen:[v convertRect:v.bounds toView:nil]];
 	CGFloat H = [[NSScreen screens][0] frame].size.height;
@@ -49,10 +50,19 @@ static void buildCard(NSWindow *w, NSPoint at) {
 	mergeB.bezelStyle = NSBezelStyleRounded;
 	[card.contentView addSubview:createB];
 	[card.contentView addSubview:mergeB];
+	NSString *st = statusL ? statusL.stringValue : @"açık";
+	statusL = [NSTextField labelWithString:st];
+	statusL.frame = NSMakeRect(8, 44, 190, 16);
+	[card.contentView addSubview:statusL];
+	NSTextField *url = [NSTextField labelWithString:@"https://github.com/acme/app/pull/387"];
+	url.frame = NSMakeRect(8, 62, 190, 14);
+	url.font = [NSFont systemFontOfSize:9];
+	[card.contentView addSubview:url];
 	[w.contentView addSubview:card];
 }
 static void command(NSString *c, NSWindow *w) {
 	if ([c isEqualToString:@"rebuild"]) { buildCard(w, NSMakePoint(40, 10)); return; }
+	if ([c hasPrefix:@"status "]) { statusL.stringValue = [c substringFromIndex:7]; return; }
 	if ([c isEqualToString:@"uncover"]) { [cover orderOut:nil]; return; }
 	if ([c isEqualToString:@"shift"]) { [card setFrameOrigin:NSMakePoint(card.frame.origin.x + 10, card.frame.origin.y)]; return; }
 	if ([c isEqualToString:@"where"]) { where(@"card", card); where(@"create", createB); where(@"merge", mergeB); fflush(stdout); return; }

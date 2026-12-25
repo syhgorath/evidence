@@ -68,8 +68,8 @@ Bitti: yeni bir repoda `evidence link` → yeni Claude oturumu → "bulgulara ba
   `check.sh`'ta her seferinde. Kısayol, seçim ekranı, masaüstleri ve izinler elle denenir.
 - [ ] **Takip** (sıradaki; plan `docs/izleme.md` "Takip"): seçilen işi (GitArc'ta PR) son haline kadar izlemek:
   Başla düğmesi ve çoklu seçim, kimlikle yeniden bulma, ekran + `gh` (salt okuma) durumları, geri dönüşler ve
-  beklemeler, birkaç saatlik kontrol noktalı kayıt. Adım 0 (gerileme mutantları), 1 (Başla, çoklu seçim) ve 2 (kimlik,
-  yeniden bulma) yapıldı.
+  beklemeler, birkaç saatlik kontrol noktalı kayıt. Adım 0 (gerileme mutantları), 1 (Başla, çoklu seçim) 2 (kimlik,
+  yeniden bulma) ve 3 (durum: ekran + GitHub) yapıldı.
 - [ ] Aşama 3, içeriden kayıt: izleme başlarken uygulamaya "kaydet", Durdur'da "ver"; dışarıdan görülemeyenler
   (isteklerin içeriği, kod konumu, alt süreç çıktısı). Paket mi protokol mü burada karara bağlanır.
 - [ ] Tarayıcı eklentisi (Chrome, sonra; kullanıcı kararı 2026-12-24): izlenen sekmenin istekleri (yöntem, yol,

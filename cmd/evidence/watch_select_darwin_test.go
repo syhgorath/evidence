@@ -173,3 +173,50 @@ func TestWatchE2EIdentityRefind(t *testing.T) {
 	}
 	w.ended(t)
 }
+
+// Takip durumu: kartın durum yazısı (ekran) ve sahte gh (GitHub) değiştikçe DURUM satırları yazılır: değişiklik,
+// geri dönüş ("⟲ … 2. kez"), GitHub'da birleşti. gh yalnız salt okuma çağrılır.
+func TestWatchE2EStateTracking(t *testing.T) {
+	requireAX(t)
+	stateFile, logFile := fakeGH(t, `{"state":"OPEN","statusCheckRollup":[{"status":"IN_PROGRESS"}]}`)
+	tg := startE2ETarget(t)
+	g := tg.where(t)
+	hoverOn(t, tg, g["merge"])
+	var els []unsafe.Pointer
+	onMainThread(func() { pickFinish(); els = takePicked() })
+	w := startE2EWatchOn(t, watchTarget{rect: g["merge"], pid: tg.pid, wid: tg.wid, elems: els})
+	watchStartPressed()
+	step := func(screen, gh string) {
+		tg.say(t, "status "+screen)
+		if gh != "" {
+			writeGHState(t, stateFile, gh)
+		}
+		time.Sleep(screenEvery + 4*watchTick)
+	}
+	time.Sleep(screenEvery)
+	step("CI sürüyor", "")
+	step("CI başarısız", `{"state":"OPEN","statusCheckRollup":[{"status":"COMPLETED","conclusion":"FAILURE"}]}`)
+	step("CI sürüyor", `{"state":"OPEN","statusCheckRollup":[{"status":"IN_PROGRESS"}]}`)
+	step("birleştirildi", `{"state":"MERGED"}`)
+	watchStopPressed()
+	f := w.next(t, "Durdur")
+	w.ended(t)
+	var states []string
+	for _, e := range f.x.Timeline {
+		if e.Kind == store.TLState {
+			states = append(states, e.Text)
+		}
+	}
+	j := strings.Join(states, "\n")
+	t.Logf("DURUM satırları:\n%s", j)
+	for _, want := range []string{"ekran: açık", "ekran: açık → CI sürüyor", "ekran: CI sürüyor → CI düştü",
+		"⟲ ekran: CI düştü → CI sürüyor, 2. kez", "ekran: CI sürüyor → birleşti", "GitHub: CI sürüyor", "→ birleşti"} {
+		if !strings.Contains(j, want) {
+			t.Errorf("DURUM satırı yok: %q\nsatırlar:\n%s", want, j)
+		}
+	}
+	if !strings.Contains(j, "GitHub:") || !strings.Contains(j, "GitHub: CI sürüyor → CI düştü") {
+		t.Errorf("GitHub durumları yazılmadı:\n%s", j)
+	}
+	ghReadOnlyLog(t, logFile)
+}

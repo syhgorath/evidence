@@ -18,6 +18,7 @@ const (
 	TLProc  = "proc"  // izlenen uygulamanın başlattığı süreç: komut satırı, çıkış kodu, süre
 	TLNet   = "net"   // izlenen uygulamanın (ya da süreçlerinin) açtığı ağ bağlantısı
 	TLLog   = "log"   // izlenen uygulamanın sistem günlüğüne yazdığı hata/uyarı
+	TLState = "state" // takip edilen işin durumu (ekran / GitHub): değişiklik, geri dönüş, ayrışma
 )
 
 const (
@@ -40,7 +41,7 @@ type TimelineEvent struct {
 
 var timelineKinds = map[string]string{
 	TLClick: "TIK", TLUI: "ARAYÜZ", TLText: "YAZI", TLFrame: "KARE", TLNote: "NOT",
-	TLProc: "SÜREÇ", TLNet: "AĞ", TLLog: "GÜNLÜK",
+	TLProc: "SÜREÇ", TLNet: "AĞ", TLLog: "GÜNLÜK", TLState: "DURUM",
 }
 
 func cleanTimeline(in []TimelineEvent) ([]TimelineEvent, error) {

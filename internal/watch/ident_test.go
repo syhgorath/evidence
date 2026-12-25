@@ -121,3 +121,26 @@ func TestRefindStructureChanged(t *testing.T) {
 	}
 	f.leaks(t, "pencere", "create")
 }
+
+// Kartın durumu düğme dışı yazılardan: "Kuyruktan çıkar" düğmesi açık PR'ı kuyrukta göstermemeli; bağlantının
+// adresi PR adresi için okunur.
+func TestStateTextSkipsControls(t *testing.T) {
+	f := cardTree("", "PR #387", 100)
+	f.parent["cikar"], f.info["cikar"] = "kart", NodeInfo{Role: "AXButton", Text: "Kuyruktan çıkar"}
+	f.parent["durum"], f.info["durum"] = "kart", NodeInfo{Role: "AXStaticText", Text: "açık"}
+	f.parent["link"], f.info["link"] = "kart", NodeInfo{Role: "AXLink", Text: "#387", URL: "https://github.com/acme/app/pull/387"}
+	f.held["merge"] = 1
+	scope, ok := ScopeOf[string](f, "merge", 1)
+	if !ok || scope != "kart" {
+		t.Fatalf("kapsam: %v %v", scope, ok)
+	}
+	text := StateText[string](f, scope)
+	if st, _ := ScreenState(text); st != StOpen {
+		t.Fatalf("durum %q; düğme yazısı sayıldı mı?\n%s", st, text)
+	}
+	if PRURL(text, "PR #387") != "https://github.com/acme/app/pull/387" {
+		t.Fatalf("PR adresi okunmadı:\n%s", text)
+	}
+	f.Release(scope)
+	f.leaks(t, "merge")
+}

@@ -187,7 +187,7 @@ static void *evidenceAXParentOf(void *el) { return (void *)evidenceAXParent((AXU
 static int evidenceAXSame(void *a, void *b) { return CFEqual((CFTypeRef)a, (CFTypeRef)b) ? 1 : 0; }
 static void *evidenceAXRetain(void *el) { CFRetain((CFTypeRef)el); return el; }
 
-// evidenceAXInfo: "rol\x1fbaşlık etiket değer" (malloc; çağıran free).
+// evidenceAXInfo: "rol\x1fbaşlık etiket değer\x1fadres" (malloc; çağıran free).
 static char *evidenceAXInfo(void *el) {
 	AXUIElementRef e = (AXUIElementRef)el;
 	NSString *role = evidenceAXString(e, kAXRoleAttribute);
@@ -196,7 +196,8 @@ static char *evidenceAXInfo(void *el) {
 	if ((v = evidenceAXString(e, kAXTitleAttribute))) [parts addObject:v];
 	if ((v = evidenceAXString(e, kAXDescriptionAttribute))) [parts addObject:v];
 	if ((v = evidenceAXString(e, kAXValueAttribute))) [parts addObject:v];
-	NSString *s = [NSString stringWithFormat:@"%@\x1f%@", role ?: @"", [parts componentsJoinedByString:@" "]];
+	NSString *url = evidenceAXString(e, CFSTR("AXURL"));
+	NSString *s = [NSString stringWithFormat:@"%@\x1f%@\x1f%@", role ?: @"", [parts componentsJoinedByString:@" "], url ?: @""];
 	return strdup(s.UTF8String);
 }
 
@@ -312,11 +313,15 @@ const maxAXText = 500
 func (axTree) Info(h unsafe.Pointer) watch.NodeInfo {
 	cs := C.evidenceAXInfo(h)
 	defer C.free(unsafe.Pointer(cs))
-	role, text, _ := strings.Cut(C.GoString(cs), "\x1f")
+	parts := strings.SplitN(C.GoString(cs), "\x1f", 3)
+	for len(parts) < 3 {
+		parts = append(parts, "")
+	}
+	text := parts[1]
 	if len(text) > maxAXText {
 		text = text[:maxAXText]
 	}
-	return watch.NodeInfo{Role: role, Text: text}
+	return watch.NodeInfo{Role: parts[0], Text: text, URL: parts[2]}
 }
 
 // window: uygulamanın r çerçeveli penceresi (sahiplik çağıranın); yoksa false.

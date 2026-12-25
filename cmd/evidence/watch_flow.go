@@ -60,7 +60,11 @@ type watcher struct {
 	elemLost  bool
 	ident     watch.Ident // takip kimliği (seçilen öğelerden; "PR #387"); hasIdent yoksa boş
 	hasIdent  bool
-	refindAt  time.Time                           // son yeniden arama
+	refindAt  time.Time           // son yeniden arama
+	states    *watch.StateTracker // takip durumu (track_darwin.go); kimlik yoksa nil
+	gh        *ghPoller           // GitHub durumu okuyucusu; kartta PR adresi yoksa nil
+	ghFailed  bool
+	screenAt  time.Time                           // kartın durum yazısının son okunuşu
 	marks     []store.XRayRect                    // çoklu seçimde çerçevede işaretli öğe yerleri
 	quiet     bool                                // Detay formunda Tamam: bulgu kaydedildi, form açılmaz
 	onDetail  func(shots [][]byte, x *store.XRay) // Detay: o ana kadarki hali forma gönderir
@@ -150,6 +154,7 @@ func (w *watcher) run() {
 	w.armedAt = time.Now()
 	w.probe = startProbe(probeTarget(w.t.pid, xrayRegionOf(w.rect, w.t.pid)))
 	defer w.probe.stop()
+	defer func() { w.gh.stop() }() // okuyucu kayıt başlarken kurulur
 	r, wid := w.rect, w.t.wid
 	w.dispatch(func() {
 		watchSetAnchor(wid) // önüne başka pencere gelince çerçeve gizlenir
@@ -177,6 +182,8 @@ func (w *watcher) run() {
 			w.onClick(c)
 		case e := <-w.probe.ch():
 			w.onProbe(e)
+		case r := <-w.gh.ch():
+			w.onGH(r)
 		case <-tick.C:
 			if !w.onTick() {
 				return
@@ -199,6 +206,7 @@ func (w *watcher) onTick() bool {
 		return false
 	}
 	w.add(s)
+	w.trackTick()
 	w.showState()
 	return true
 }
@@ -242,6 +250,7 @@ func (w *watcher) begin() {
 	if w.hasIdent {
 		w.rec.Note(0, "takip edilen: "+w.ident.Key)
 	}
+	w.trackStart()
 	if w.armed != nil && len(w.armed.PNG) > 0 {
 		before := *w.armed
 		before.At = 0

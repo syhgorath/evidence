@@ -69,7 +69,7 @@ const exact = {
   "'yi kullanın. Uygulanınca orijinal saklanmaz.": '. Once applied, the original is not kept.',
   // x-ray
   'Uygulama, pencere, adres': 'App, window, address', 'Satırı çıkar': 'Remove line', 'Görsel': 'Image',
-  'TIK': 'CLICK', 'ARAYÜZ': 'UI', 'YAZI': 'TEXT', 'KARE': 'FRAME', 'NOT': 'NOTE', 'SÜREÇ': 'PROCESS', 'AĞ': 'NET', 'GÜNLÜK': 'LOG', 'İzleme kaydı (zaman çizgisi)': 'Watch recording (timeline)', 'Uygulama': 'App', 'Pencere': 'Window', 'Adres': 'Address', 'Belge': 'Document',
+  'TIK': 'CLICK', 'ARAYÜZ': 'UI', 'YAZI': 'TEXT', 'KARE': 'FRAME', 'NOT': 'NOTE', 'SÜREÇ': 'PROCESS', 'AĞ': 'NET', 'GÜNLÜK': 'LOG', 'DURUM': 'STATE', 'İzleme kaydı (zaman çizgisi)': 'Watch recording (timeline)', 'Uygulama': 'App', 'Pencere': 'Window', 'Adres': 'Address', 'Belge': 'Document',
   'Ekran görüntüsünün altındaki yapı; AI hatanın yerini bununla bulur. Gizli görünen değerler maskelendi. İstemediğinizin işaretini kaldırın.': 'The structure under the screenshot; the AI uses it to locate the bug. Values that look secret were masked. Untick what you do not want to include.',
   'Arayüz öğeleri için Erişilebilirlik izni gerekir (Ayarlar).': 'UI elements need the Accessibility permission (Settings).',
   // ayarlar
