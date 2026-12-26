@@ -12,7 +12,7 @@ func TestAXStatus(t *testing.T) {
 		{"izin yok", false, nil, "denied"},
 		{"okunuyor", true, []int{0}, "granted"},
 		{"izin var görünüyor, okumalar reddediliyor", true, []int{axAPIDisabled, axAPIDisabled}, "blocked"},
-		{"biri okunuyor", true, []int{axAPIDisabled, 0}, "granted"},
+		{"yalnız bir uygulamaya izin var (Chrome, listede sonda)", true, []int{axAPIDisabled, axAPIDisabled, axAPIDisabled, axAPIDisabled, 0}, "granted"},
 		{"uygulama yanıt vermedi", true, []int{-25204}, "granted"},
 		{"denenecek uygulama yok", true, nil, "granted"},
 	} {

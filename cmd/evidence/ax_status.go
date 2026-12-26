@@ -4,8 +4,7 @@ package main
 const axAPIDisabled = -25211
 
 // axStatus: Erişilebilirlik izninin durumu. "granted": okunabiliyor; "denied": izin yok; "blocked": sistem izin var
-// diyor ama denenen bütün uygulamalar sorguyu reddetti (2026-12-26: Ayarlar "Verildi" yazarken hiçbir öğe
-// okunmuyordu). probe: denenen uygulamaların hata kodları; başka hatalar (yanıt vermeyen uygulama) izinle ilgili değildir.
+// diyor ama denenen bütün uygulamalar sorguyu reddetti (macOS 27: izin hedef uygulama başına da veriliyor). probe: denenen uygulamaların hata kodları; başka hatalar (yanıt vermeyen uygulama) izinle ilgili değildir.
 func axStatus(trusted bool, probe []int) string {
 	if !trusted {
 		return "denied"

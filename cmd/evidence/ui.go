@@ -122,9 +122,8 @@ func wirePermission(srv *web.Server, dispatch func(func())) {
 	srv.PermissionStatus = screenPermission
 	srv.AccessibilityStatus = func() string { return accessibilityPermission(false) }
 	srv.RequestAccessibility = func() {
-		if accessibilityPermission(true) != "granted" {
-			_ = exec.Command("/usr/bin/open", accessibilitySettingsURL).Start()
-		}
+		accessibilityPermission(true) // ilk seferde sistem istemi; ayarlar izin varken de açılır (uygulama eklemek için)
+		_ = exec.Command("/usr/bin/open", accessibilitySettingsURL).Start()
 	}
 	// "Ekrandan seç": bölge seçimi + x-ray; pencere açıktı, seçimden sonra (vazgeçilse de) geri gelir.
 	srv.CaptureX = func() ([]byte, *store.XRay, error) {

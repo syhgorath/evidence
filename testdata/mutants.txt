@@ -661,3 +661,25 @@ expect: --- FAIL: TestPickerLayersOnHover
 --- old
 		p.climb()
 --- new
+
+=== izin-uygulama-basina
+bug: macOS 27 erişilebilirlik iznini uygulama başına verir; Evidence genel izne bakıp izinsiz uygulamada nedenini yazmadan hiçbir öğe seçtirmiyordu (gerçek kullanım, 2026-12-26)
+file: cmd/evidence/pick_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestPerAppPermission$' ./cmd/evidence
+expect: --- FAIL: TestPerAppPermission
+--- old
+		if pickRefused = !axReadable(pid); !pickRefused {
+--- new
+		if pickRefused = false; !pickRefused {
+
+=== izleyici-izni-hedefe-gore
+bug: izleyici izni hedef uygulama yerine genel duruma göre belirliyordu; başka uygulamalar reddedince izinli uygulamada (Chrome) takip kapanıyordu
+file: cmd/evidence/watch_target.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestPerAppPermission$' ./cmd/evidence
+expect: --- FAIL: TestPerAppPermission
+--- old
+trusted: axReadable(t.pid)}
+--- new
+trusted: accessibilityPermission(false) == "granted"}

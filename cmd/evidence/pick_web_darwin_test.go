@@ -181,3 +181,32 @@ func TestWatchSelectionHoverLayers(t *testing.T) {
 		t.Fatalf("↑ sonrası yol %q", up)
 	}
 }
+
+// macOS 27 izni uygulama başına verir: izinsiz uygulamada (KeyLab) seçici nedenini yazar, izleyici öğe okumaya
+// güvenmez; izinli uygulamada (Chrome) başka uygulamaların reddi takibi kapatmaz.
+func TestPerAppPermission(t *testing.T) {
+	old := axReadable
+	defer func() { axReadable = old }()
+	const chrome, keylab = 1 << 28, 1<<28 + 1 // var olmayan süreçler
+	axReadable = func(pid int) bool { return pid == chrome }
+	if !newWatcher(watchTarget{pid: chrome}, mainDispatch).trusted || newWatcher(watchTarget{pid: keylab}, mainDispatch).trusted {
+		t.Fatal("izleyici izni hedef uygulamaya göre belirlemedi")
+	}
+	var refused, moved string
+	var hover, fin bool
+	onMainThread(func() {
+		pickMove(keylab, 10, 10)
+		refused = pickTrail
+		_, hover = pickHover()
+		pickMove(chrome, 10, 10)
+		moved = pickTrail
+		_, fin = pickFinish()
+		pickClose()
+	})
+	if refused != refusedText || hover {
+		t.Fatalf("izinsiz uygulamada yazı %q, vurgu %v", refused, hover)
+	}
+	if moved != "" || fin {
+		t.Fatalf("izinli uygulamaya geçince eski yazı kaldı: %q (seçim %v)", moved, fin)
+	}
+}

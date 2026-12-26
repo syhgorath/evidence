@@ -113,6 +113,7 @@ extern void evidenceDrawTrail(NSRect r, NSRect bounds, const char *text);
 	NSPoint q = evidenceToQuartz([self.window convertPointToScreen:viewPoint]);
 	evidenceWindowAt(q);
 	evidencePickMove(evidenceSelPid, q.x, q.y);
+	self.current = viewPoint;
 	[self refreshHover];
 }
 - (void)refreshHover {
@@ -154,8 +155,12 @@ extern void evidenceDrawTrail(NSRect r, NSRect bounds, const char *text);
 		[self drawLayers];
 		[[NSColor systemRedColor] set];
 		NSFrameRectWithWidth(v, 2);
+	}
+	if (evidenceSelWatch && !self.dragging) {
+		// yol öğenin yanında; öğe yoksa (uygulama okunamıyor) neden, farenin yanında
+		NSRect at = self.hover.size.width > 0 ? [self viewRectFromQuartz:self.hover] : NSMakeRect(self.current.x + 12, self.current.y + 8, 0, 0);
 		char *trail = evidencePickTrail();
-		evidenceDrawTrail(v, self.bounds, trail);
+		evidenceDrawTrail(at, self.bounds, trail);
 		free(trail);
 	}
 	if (!self.dragging) return;

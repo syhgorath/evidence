@@ -52,7 +52,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - CSS renkleri tasarım jetonlarına taşındı.
 
 ### Düzeltildi
-- **Erişilebilirlik izni yanlış "Verildi" görünüyordu:** macOS izni açık gösterip Evidence'ın bütün öğe sorgularını reddedebiliyor; o zaman izleme seçiminde hiçbir öğe vurgulanmıyor ve seçilemiyordu. İzin artık gerçek bir okumayla denetlenir; çalışmıyorsa Ayarlar ne yapılacağını, seçim ekranı da neden öğe seçilemediğini yazar.
+- **İzin verilmemiş uygulamada öğe seçimi sessizce çalışmıyordu:** macOS 27 Erişilebilirlik iznini hedef uygulama başına da veriyor. İzin artık izlenen uygulamadan gerçekten okuyarak denetlenir; izin yoksa seçim ekranı farenin yanında nedenini yazar. Ayarlar'daki izin satırında **Ayarları aç** düğmesi izin verilmişken de durur (yeni uygulama eklemek için).
 - İzleme seçiminde vurgu, Evidence öne gelemese de fareyi izler.
 - İzleme seçiminde web içerikli uygulamalarda (KeyLab, Tauri gibi WebKit görünümlü uygulamalar) öğeye tıklayınca öğe yerine bütün pencere seçiliyordu: WebKit erişilebilirlik ağacını ilk sorguda kuruyor. Seçici artık uygulamaya ilk dokunuşta ağaç hazır olana kadar kısa süre bekliyor.
 - İzlemede Durdur'dan hemen önce yapılan tıklama, döngü o an meşgulse kayıttan düşebiliyordu.

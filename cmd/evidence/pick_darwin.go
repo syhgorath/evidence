@@ -25,7 +25,11 @@ var (
 	pickedElems  []unsafe.Pointer
 	pickRects    []store.XRayRect // fare altındaki katmanlar (içten dışa); çizim için saklanır
 	pickTrail    string           // katman yolu: `Pencere › Grup › [Düğme "Gönder"]`
+	pickRefused  bool             // seçicinin uygulaması öğelerini Evidence'a okutmuyor
 )
+
+// refusedText: izin verilmemiş uygulamanın üstünde vurgu yerine yazılır.
+const refusedText = "Bu uygulamanın öğeleri okunamıyor: Erişilebilirlik ayarlarında Evidence'a bu uygulama için izin verin · bölge sürükleyebilirsiniz"
 
 // pickMove: fare (Quartz) pid'in penceresinin üstünde. Seçim sürerken başka uygulamaya geçilirse (ve henüz ⌥ ile
 // seçilmiş öğe yoksa) o uygulamanın ağacına geçilir; öğeler tek uygulamadan seçilir.
@@ -36,13 +40,20 @@ func pickMove(pid, x, y int) {
 		}
 		selPicker.Close()
 		selPicker = nil
+		readLayers()
 	}
 	if selPicker == nil {
 		if pid <= 0 {
 			return
 		}
-		wakeAX(pid, x, y)
+		if pickRefused = !axReadable(pid); !pickRefused {
+			wakeAX(pid, x, y)
+		}
 		selPicker, selPickerPid = watch.NewPicker[unsafe.Pointer](axTree{pid}), pid
+	}
+	if pickRefused {
+		pickTrail = refusedText
+		return
 	}
 	if selPicker.Move(x, y) {
 		readLayers()

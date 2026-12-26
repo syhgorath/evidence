@@ -105,16 +105,16 @@ async function saveLogin(on) {
 // axSection: x-ray'in arayüz öğeleri için Erişilebilirlik izni.
 function axSection(perm) {
   const st = perm.accessibility;
-  const text = { granted: 'Verildi: x-ray bölgedeki arayüz öğelerini (düğme, metin, HTML kimliği/sınıfı) okur.',
+  const text = { granted: 'Verildi: x-ray bölgedeki arayüz öğelerini (düğme, metin, HTML kimliği/sınıfı) okur. macOS bu izni uygulama başına verebilir; izlemek istediğiniz uygulamaya da izin verin.',
     denied: 'Verilmedi: x-ray yalnız uygulama, pencere ve görüntüdeki yazıları içerir.',
-    blocked: 'Çalışmıyor: macOS izni açık gösteriyor ama öğeleri okutmuyor. Erişilebilirlik listesinde Evidence\'ı − ile kaldırıp + ile yeniden ekleyin, sonra Evidence\'ı yeniden açın.',
+    blocked: 'Çalışmıyor: macOS izni açık gösteriyor ama öğeleri okutmuyor. Erişilebilirlik ayarlarında Evidence\'a izlemek istediğiniz uygulama için izin verin.',
     unknown: 'Yalnız Evidence.app içinde.' }[st] || '';
   return el('section', { class: 'set-row' },
     el('h3', {}, 'X-ray: Erişilebilirlik izni'),
     el('p', { class: st === 'granted' ? '' : 'muted' }, text),
-    st === 'denied' || st === 'blocked' ? el('div', { class: 'set-actions' },
+    st !== 'unknown' ? el('div', { class: 'set-actions' },
       el('button', { type: 'button', class: 'btn', onclick: requestAX }, st === 'denied' ? 'İzin ver' : 'Ayarları aç'),
-      el('span', { class: 'muted' }, 'Ayarlar\'da Evidence\'ı açın; uygulamayı yeniden başlatmak gerekebilir.')) : null);
+      st === 'denied' ? el('span', { class: 'muted' }, 'Ayarlar\'da Evidence\'ı açın; uygulamayı yeniden başlatmak gerekebilir.') : null) : null);
 }
 
 async function requestAX() {

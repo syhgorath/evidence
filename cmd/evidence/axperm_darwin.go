@@ -2,8 +2,9 @@
 
 package main
 
-// Erişilebilirlik izninin gerçek durumu. AXIsProcessTrusted tek başına yetmez: macOS "izin var" derken her
-// sorguyu kAXErrorAPIDisabled ile reddedebiliyor; bu yüzden açık uygulamalardan gerçekten okunur (karar: ax_status.go).
+// Erişilebilirlik izninin gerçek durumu. AXIsProcessTrusted tek başına yetmez: macOS 27 izni hedef uygulama başına
+// da veriyor (kTCCServiceAccessibilityPerTarget); izin verilmemiş uygulama her sorguyu kAXErrorAPIDisabled ile
+// reddeder. Bu yüzden gerçekten okunur: axReadable tek uygulama için, accessibilityPermission genel durum için.
 
 /*
 #cgo CFLAGS: -x objective-c
@@ -17,19 +18,27 @@ static int evidenceAXTrusted(int prompt) {
 	return AXIsProcessTrustedWithOptions((CFDictionaryRef)opts) ? 1 : 0;
 }
 
-// evidenceAXProbe: en çok max açık uygulamanın rolünü okur, hata kodlarını yazar; sayısını döner.
+// evidenceAXReadErr: uygulamanın rolünü okumanın hata kodu (0: okundu).
+static int evidenceAXReadErr(int pid) {
+	AXUIElementRef app = AXUIElementCreateApplication(pid);
+	AXUIElementSetMessagingTimeout(app, 0.3);
+	CFTypeRef v = NULL;
+	int e = AXUIElementCopyAttributeValue(app, kAXRoleAttribute, &v);
+	if (v) CFRelease(v);
+	CFRelease(app);
+	return e;
+}
+
+// evidenceAXProbe: açık uygulamaları (en çok max) okumayı dener, hata kodlarını yazar; sayısını döner. Okunan ilk
+// uygulamada durur.
 static int evidenceAXProbe(int *errs, int max) {
 	int n = 0;
 	@autoreleasepool {
 		for (NSRunningApplication *r in [[NSWorkspace sharedWorkspace] runningApplications]) {
 			if (n >= max) break;
 			if (r.activationPolicy != NSApplicationActivationPolicyRegular || r.processIdentifier == getpid()) continue;
-			AXUIElementRef app = AXUIElementCreateApplication(r.processIdentifier);
-			AXUIElementSetMessagingTimeout(app, 0.3);
-			CFTypeRef v = NULL;
-			errs[n++] = AXUIElementCopyAttributeValue(app, kAXRoleAttribute, &v);
-			if (v) CFRelease(v);
-			CFRelease(app);
+			errs[n] = evidenceAXReadErr(r.processIdentifier);
+			if (errs[n++] == 0) break;
 		}
 	}
 	return n;
@@ -44,7 +53,7 @@ func accessibilityPermission(prompt bool) string {
 		p = 1
 	}
 	trusted := C.evidenceAXTrusted(p) == 1
-	var errs [3]C.int
+	var errs [64]C.int
 	var out []int
 	if trusted {
 		for _, e := range errs[:C.evidenceAXProbe(&errs[0], C.int(len(errs)))] {
@@ -52,4 +61,9 @@ func accessibilityPermission(prompt bool) string {
 		}
 	}
 	return axStatus(trusted, out)
+}
+
+// axReadable: pid uygulamasının öğeleri Evidence'a açık mı (değişken: testte izin reddi taklit edilir).
+var axReadable = func(pid int) bool {
+	return axStatus(C.evidenceAXTrusted(0) == 1, []int{int(C.evidenceAXReadErr(C.int(pid)))}) == "granted"
 }

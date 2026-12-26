@@ -83,9 +83,9 @@ const exact = {
   "Eski sürüm: Claude Code'da /mcp ile yeniden bağlanın ya da yeni oturum açın.": 'Old version: reconnect with /mcp in Claude Code or start a new session.',
   'Şu an bağlı AI oturumu yok. Bağlamak için: evidence link -repo <proje klasörü>': 'No AI session connected. To connect: evidence link -repo <project folder>',
   'X-ray: Erişilebilirlik izni': 'X-ray: Accessibility permission', 'İzin ver': 'Grant',
-  'Verildi: x-ray bölgedeki arayüz öğelerini (düğme, metin, HTML kimliği/sınıfı) okur.': 'Granted: x-ray reads the UI elements in the region (buttons, text, HTML id/class).',
+  'Verildi: x-ray bölgedeki arayüz öğelerini (düğme, metin, HTML kimliği/sınıfı) okur. macOS bu izni uygulama başına verebilir; izlemek istediğiniz uygulamaya da izin verin.': 'Granted: x-ray reads the UI elements in the region (buttons, text, HTML id/class). macOS may grant this per app; also allow the app you want to watch.',
   'Verilmedi: x-ray yalnız uygulama, pencere ve görüntüdeki yazıları içerir.': 'Not granted: x-ray only includes the app, the window and the text in the image.',
-  "Çalışmıyor: macOS izni açık gösteriyor ama öğeleri okutmuyor. Erişilebilirlik listesinde Evidence'ı − ile kaldırıp + ile yeniden ekleyin, sonra Evidence'ı yeniden açın.": 'Not working: macOS shows the permission as on but refuses to let Evidence read elements. In the Accessibility list, remove Evidence with − and add it again with +, then reopen Evidence.',
+  "Çalışmıyor: macOS izni açık gösteriyor ama öğeleri okutmuyor. Erişilebilirlik ayarlarında Evidence'a izlemek istediğiniz uygulama için izin verin.": 'Not working: macOS shows the permission as on but refuses to let Evidence read elements. In Accessibility settings, allow Evidence for the app you want to watch.',
   'Yalnız Evidence.app içinde.': 'Only inside Evidence.app.',
   "Ayarlar'da Evidence'ı açın; uygulamayı yeniden başlatmak gerekebilir.": 'Turn on Evidence in Settings; you may need to relaunch the app.',
   'Dil / Language': 'Dil / Language', 'Türkçe': 'Türkçe', 'English': 'English', // dil adları kendi dilinde

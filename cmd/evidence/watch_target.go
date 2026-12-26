@@ -14,7 +14,7 @@ import (
 )
 
 func newWatcher(t watchTarget, dispatch func(func())) *watcher {
-	w := &watcher{t: t, rect: t.rect, dispatch: dispatch, rec: watch.New(), trusted: accessibilityPermission(false) == "granted"}
+	w := &watcher{t: t, rect: t.rect, dispatch: dispatch, rec: watch.New(), trusted: axReadable(t.pid)}
 	switch {
 	case len(t.elems) > 0:
 		w.mode = modeElem
