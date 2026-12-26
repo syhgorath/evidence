@@ -249,9 +249,9 @@ file: internal/watch/pick.go
 run: go test -count=1 -run '^(TestPickerClimbAndBack|TestPickerMultiSelect|TestPickerFinishWithoutPicks)$' ./internal/watch
 expect: --- FAIL: TestPickerClimbAndBack
 --- old
-	for p.level > 0 && p.sameRectAsBelow(p.level) {
+		last, kept = parent, r != cur && r.W >= minPick && r.H >= minPick
 --- new
-	for false {
+		last, kept = parent, (r != cur || true) && r.W >= minPick && r.H >= minPick
 
 === secim-tirmanis-sizintisi
 bug: seçilebilir kapsayıcı yokken tırmanılan öğeler bırakılmıyordu (erişilebilirlik tutamağı sızıntısı) (takip adım 1)
@@ -259,11 +259,10 @@ file: internal/watch/pick.go
 run: go test -count=1 -run '^(TestPickerClimbAndBack|TestPickerMultiSelect|TestPickerFinishWithoutPicks)$' ./internal/watch
 expect: --- FAIL: TestPickerClimbAndBack
 --- old
-	for _, h := range climbed { // seçilebilir kapsayıcı yok: tırmanılanlar bırakılır, yol değişmez
-		p.tree.Release(h)
-	}
+		if !kept {
+			p.tree.Release(last)
+		}
 --- new
-	_ = climbed
 
 === secim-kucuk-oge
 bug: görünmez ayraçlar ve 1-2 piksellik öğeler seçilebiliyordu (takip adım 1)
@@ -634,7 +633,7 @@ expect: --- FAIL: TestPickWebFirstTouch
 		_ = pid
 
 === secim-vurgusu-etkin-degilken
-bug: Evidence öne gelemeyince (etkin uygulama KeyLab kaldı) seçim katmanı fare hareketi almıyor, izleme seçiminde vurgu hiç çıkmıyordu (gerçek kullanım, 2026-12-25)
+bug: Evidence öne gelemezse seçim katmanı fare hareketi almaz, izleme seçiminde vurgu çıkmaz
 file: cmd/evidence/overlay_darwin.go
 goos: darwin
 run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchSelectionTracksMouseInactive$' ./cmd/evidence
@@ -643,3 +642,22 @@ expect: --- FAIL: TestWatchSelectionTracksMouseInactive
 		if (watch) evidenceTrackMouseAlways(v);
 --- new
 		if (0) evidenceTrackMouseAlways(v);
+
+=== erisilebilirlik-izni-gercek-degil
+bug: macOS "izin var" derken bütün öğe sorgularını reddediyordu (-25211); Evidence "Verildi" gösterip sessizce hiçbir öğe seçtirmiyordu (gerçek kullanım, 2026-12-26)
+file: cmd/evidence/ax_status.go
+run: go test -count=1 -run '^TestAXStatus$' ./cmd/evidence
+expect: --- FAIL: TestAXStatus
+--- old
+		return "blocked"
+--- new
+		return "granted"
+
+=== hover-katmanlari-yok
+bug: seçim ekranında üzerine gelince yalnız en içteki öğe biliniyordu; saran katmanlar ancak ↑ ile tek tek görülüyordu
+file: internal/watch/pick.go
+run: go test -count=1 -run '^TestPickerLayersOnHover$' ./internal/watch
+expect: --- FAIL: TestPickerLayersOnHover
+--- old
+		p.climb()
+--- new

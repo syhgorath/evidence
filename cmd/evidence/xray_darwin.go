@@ -16,11 +16,6 @@ package main
 #include <string.h>
 #include <unistd.h>
 
-static int evidenceAXTrusted(int prompt) {
-	NSDictionary *opts = @{(id)kAXTrustedCheckOptionPrompt: prompt ? @YES : @NO};
-	return AXIsProcessTrustedWithOptions((CFDictionaryRef)opts) ? 1 : 0;
-}
-
 static NSString *evidenceAXString(AXUIElementRef el, CFStringRef attr) {
 	CFTypeRef v = NULL;
 	if (AXUIElementCopyAttributeValue(el, attr, &v) != kAXErrorSuccess || v == NULL) return nil;
@@ -249,18 +244,6 @@ import (
 	"evidence/internal/store"
 	"evidence/internal/watch"
 )
-
-// accessibilityPermission: "granted" | "denied". prompt: ilk seferde sistem istemini gösterir.
-func accessibilityPermission(prompt bool) string {
-	p := C.int(0)
-	if prompt {
-		p = 1
-	}
-	if C.evidenceAXTrusted(p) == 1 {
-		return "granted"
-	}
-	return "denied"
-}
 
 // xrayRegion: bölgenin x-ray'i (temizlenmemiş; çağıran store.SanitizeXRay'den geçirir). Arka planda çağrılabilir.
 func xrayRegion(r store.XRayRect) *store.XRay { return xrayRegionOf(r, 0) }

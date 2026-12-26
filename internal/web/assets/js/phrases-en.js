@@ -85,6 +85,7 @@ const exact = {
   'X-ray: Erişilebilirlik izni': 'X-ray: Accessibility permission', 'İzin ver': 'Grant',
   'Verildi: x-ray bölgedeki arayüz öğelerini (düğme, metin, HTML kimliği/sınıfı) okur.': 'Granted: x-ray reads the UI elements in the region (buttons, text, HTML id/class).',
   'Verilmedi: x-ray yalnız uygulama, pencere ve görüntüdeki yazıları içerir.': 'Not granted: x-ray only includes the app, the window and the text in the image.',
+  "Çalışmıyor: macOS izni açık gösteriyor ama öğeleri okutmuyor. Erişilebilirlik listesinde Evidence'ı − ile kaldırıp + ile yeniden ekleyin, sonra Evidence'ı yeniden açın.": 'Not working: macOS shows the permission as on but refuses to let Evidence read elements. In the Accessibility list, remove Evidence with − and add it again with +, then reopen Evidence.',
   'Yalnız Evidence.app içinde.': 'Only inside Evidence.app.',
   "Ayarlar'da Evidence'ı açın; uygulamayı yeniden başlatmak gerekebilir.": 'Turn on Evidence in Settings; you may need to relaunch the app.',
   'Dil / Language': 'Dil / Language', 'Türkçe': 'Türkçe', 'English': 'English', // dil adları kendi dilinde

@@ -23,6 +23,8 @@ var (
 	selPicker    *watch.Picker[unsafe.Pointer]
 	selPickerPid int
 	pickedElems  []unsafe.Pointer
+	pickRects    []store.XRayRect // fare altındaki katmanlar (içten dışa); çizim için saklanır
+	pickTrail    string           // katman yolu: `Pencere › Grup › [Düğme "Gönder"]`
 )
 
 // pickMove: fare (Quartz) pid'in penceresinin üstünde. Seçim sürerken başka uygulamaya geçilirse (ve henüz ⌥ ile
@@ -42,7 +44,26 @@ func pickMove(pid, x, y int) {
 		wakeAX(pid, x, y)
 		selPicker, selPickerPid = watch.NewPicker[unsafe.Pointer](axTree{pid}), pid
 	}
-	selPicker.Move(x, y)
+	if selPicker.Move(x, y) {
+		readLayers()
+	}
+}
+
+// readLayers: katmanların yerini ve yolunu okur (yalnız öğe ya da seviye değişince; her okuma uygulamaya sorgudur).
+func readLayers() {
+	pickRects, pickTrail = nil, ""
+	if selPicker == nil {
+		return
+	}
+	hs, level := selPicker.Layers()
+	t := axTree{selPickerPid}
+	var nodes []watch.NodeInfo
+	for _, h := range hs {
+		r, _ := t.Rect(h)
+		pickRects = append(pickRects, r)
+		nodes = append(nodes, t.Info(h))
+	}
+	pickTrail = watch.Trail(nodes, level)
 }
 
 // wakeAX: web içerikli uygulamalar (WKWebView) erişilebilirlik ağacını ilk sorguda kurar ve o sorgu boş döner;
@@ -63,10 +84,15 @@ func pickLevel(up bool) bool {
 	if selPicker == nil {
 		return false
 	}
+	move := selPicker.Down
 	if up {
-		return selPicker.Up()
+		move = selPicker.Up
 	}
-	return selPicker.Down()
+	if !move() {
+		return false
+	}
+	readLayers()
+	return true
 }
 
 func pickToggle() bool { return selPicker != nil && selPicker.Toggle() }
@@ -109,6 +135,7 @@ func pickClose() {
 		selPicker.Close()
 		selPicker = nil
 	}
+	readLayers()
 }
 
 // takePicked: son seçimin öğeleri (çağıranın; releaseAll) ve sıfırlama.
@@ -153,6 +180,20 @@ func evidencePickRect(i C.int, x, y, w, h *C.double) C.int {
 	rectOut(rs[i], x, y, w, h)
 	return 1
 }
+
+//export evidencePickLayer
+func evidencePickLayer(i C.int, x, y, w, h *C.double) C.int {
+	if int(i) >= len(pickRects) {
+		return 0
+	}
+	rectOut(pickRects[i], x, y, w, h)
+	return 1
+}
+
+// evidencePickTrail: katman yolu (malloc; çağıran free).
+//
+//export evidencePickTrail
+func evidencePickTrail() *C.char { return C.CString(pickTrail) }
 
 //export evidencePickFinish
 func evidencePickFinish(x, y, w, h *C.double) C.int {

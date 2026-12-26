@@ -143,3 +143,41 @@ func TestWatchSelectionTracksMouseInactive(t *testing.T) {
 		t.Fatal("izleme seçiminin katmanı uygulama etkin değilken fare hareketi almıyor (vurgu çıkmaz)")
 	}
 }
+
+// Gerçek seçim katmanında üzerine gelmek yeter: öğe vurgulanır, onu saran kart bilinir, yol yazılır; ↑ yolda kartı
+// işaretler. EVIDENCE_SHOT verilirse katmanın görüntüsü oraya kaydedilir (gözle bakmak için).
+func TestWatchSelectionHoverLayers(t *testing.T) {
+	requireAX(t)
+	tg := startE2ETarget(t)
+	g := tg.where(t)
+	done := make(chan error, 1)
+	go func() { _, err := selectWatchTarget(mainDispatch); done <- err }()
+	x, y := center(g["create"])
+	waitForDiag(t, "katmanda vurgu", func() (ok bool) {
+		onMainThread(func() { ok = selHoverAt(x, y) })
+		return ok
+	}, func() string {
+		return fmt.Sprintf("(noktada en öndeki pencere %d, hedef %d)", watchTopAt(x, y), tg.wid)
+	})
+	var rects []store.XRayRect
+	var trail, up string
+	onMainThread(func() { rects, trail = pickRects, pickTrail })
+	if p := os.Getenv("EVIDENCE_SHOT"); p != "" {
+		time.Sleep(300 * time.Millisecond)
+		exec.Command("/usr/sbin/screencapture", "-x", "-R",
+			fmt.Sprintf("%d,%d,%d,%d", tg.rect.X-60, tg.rect.Y-60, tg.rect.W+260, tg.rect.H+120), p).Run()
+	}
+	onMainThread(func() { pickLevel(true); up = pickTrail; cancelSelection(); restoreWindows() })
+	if err := <-done; err != errSelectionCancelled {
+		t.Fatalf("seçim: %v", err)
+	}
+	if len(rects) < 3 || !near(rects[0], g["create"]) || !contains(rects[1], g["merge"]) {
+		t.Fatalf("katmanlar %v; düğme, kart ve pencere bekleniyordu", rects)
+	}
+	if !strings.HasSuffix(trail, `› [Düğme "Create PR"]`) || !strings.HasPrefix(trail, "Pencere") {
+		t.Fatalf("yol %q", trail)
+	}
+	if !strings.HasSuffix(up, `] › Düğme "Create PR"`) {
+		t.Fatalf("↑ sonrası yol %q", up)
+	}
+}

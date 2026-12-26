@@ -10,10 +10,12 @@ package main
 
 /*
 #cgo CFLAGS: -x objective-c
-#cgo LDFLAGS: -framework Cocoa -framework CoreGraphics -framework ApplicationServices
+#cgo LDFLAGS: -framework Cocoa -framework QuartzCore -framework CoreGraphics -framework ApplicationServices
 #import <Cocoa/Cocoa.h>
+#import <QuartzCore/QuartzCore.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <ApplicationServices/ApplicationServices.h>
+#include <stdlib.h>
 #include <unistd.h>
 
 extern void evidenceSelectionDone(int ok, double x, double y, double w, double h);
@@ -23,6 +25,8 @@ extern int evidencePickLevel(int up);
 extern int evidencePickToggle(void);
 extern int evidencePickHover(double *x, double *y, double *w, double *h);
 extern int evidencePickRect(int i, double *x, double *y, double *w, double *h);
+extern int evidencePickLayer(int i, double *x, double *y, double *w, double *h);
+extern char *evidencePickTrail(void);
 extern int evidencePickFinish(double *x, double *y, double *w, double *h);
 extern void evidencePickClose(void);
 
@@ -82,6 +86,8 @@ extern void evidenceAddHint(NSView *v, int watch);
 extern void evidenceTrackMouseAlways(NSView *v);
 extern void evidenceActivateApp(void);
 extern int evidenceTracksMouseAlways(NSView *v);
+extern void evidenceDrawLayer(NSRect r);
+extern void evidenceDrawTrail(NSRect r, NSRect bounds, const char *text);
 
 @interface EvidenceSelectView : NSView
 @property NSPoint start;
@@ -128,6 +134,15 @@ extern int evidenceTracksMouseAlways(NSView *v);
 		NSFrameRectWithWidth(v, 3);
 	}
 }
+// drawLayers: fare altındaki öğeyi saran katmanlar (dıştan içe ince çizgi) ve yolu.
+- (void)drawLayers {
+	double x, y, w, h;
+	int n = 0;
+	while (evidencePickLayer(n, &x, &y, &w, &h)) n++;
+	while (n-- > 0) {
+		if (evidencePickLayer(n, &x, &y, &w, &h)) evidenceDrawLayer([self viewRectFromQuartz:NSMakeRect(x, y, w, h)]);
+	}
+}
 - (void)drawRect:(NSRect)dirty {
 	[[NSColor colorWithWhite:0 alpha:0.28] set];
 	NSRectFill(self.bounds);
@@ -136,8 +151,12 @@ extern int evidenceTracksMouseAlways(NSView *v);
 		NSRect v = [self viewRectFromQuartz:self.hover];
 		[[NSColor clearColor] set];
 		NSRectFillUsingOperation(v, NSCompositingOperationClear);
+		[self drawLayers];
 		[[NSColor systemRedColor] set];
 		NSFrameRectWithWidth(v, 2);
+		char *trail = evidencePickTrail();
+		evidenceDrawTrail(v, self.bounds, trail);
+		free(trail);
 	}
 	if (!self.dragging) return;
 	NSRect s = [self selection];
@@ -222,11 +241,10 @@ static void evidenceStartSelection(int watch) {
 		w.hasShadow = NO;
 		w.releasedWhenClosed = NO;
 		w.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary;
-		w.acceptsMouseMovedEvents = watch ? YES : NO;
 		EvidenceSelectView *v = [[EvidenceSelectView alloc] initWithFrame:NSMakeRect(0, 0, screen.frame.size.width, screen.frame.size.height)];
 		w.contentView = v;
-		// Evidence öne gelemezse (macOS etkinleşmeyi reddedebilir) katman anahtar pencere olmaz ve fare hareketi
-		// almaz; izleme alanı vurguyu uygulama etkin olmasa da çalıştırır.
+		// Fare hareketi izleme alanından gelir: Evidence öne gelemese de çalışır (acceptsMouseMovedEvents yalnız anahtar
+		// pencerede çalışır; ikisi birlikte her hareketi iki kez iletir).
 		if (watch) evidenceTrackMouseAlways(v);
 		if (screen == [NSScreen screens][0]) evidenceAddHint(v, watch);
 		[v release];
@@ -246,6 +264,20 @@ static int evidenceSelTracksMouse(void) {
 	return evidenceTracksMouseAlways([evidenceOverlays[0] contentView]);
 }
 
+// evidenceSelHoverAt: fare (Quartz) oradaymış gibi vurgular (test). Vurgu çıktıysa 1.
+static int evidenceSelHoverAt(double x, double y) {
+	for (NSWindow *w in evidenceOverlays) {
+		NSPoint p = NSMakePoint(x, [[NSScreen screens][0] frame].size.height - y);
+		if (!NSPointInRect(p, w.frame)) continue;
+		EvidenceSelectView *v = (EvidenceSelectView *)w.contentView;
+		[v pickAt:[v convertPoint:[w convertPointFromScreen:p] fromView:nil]];
+		[v display];
+		[CATransaction flush]; // testte olay döngüsü yok: çizim ekrana elle gönderilir
+		return v.hover.size.width > 0;
+	}
+	return 0;
+}
+
 // evidenceTakeSelTarget: izleme seçiminin sahibi süreç ve penceresi.
 static void evidenceTakeSelTarget(int *pid, unsigned int *wid) {
 	*pid = evidenceSelPid;
@@ -262,54 +294,14 @@ import "C"
 
 import (
 	"errors"
-	"sync"
 	"time"
 	"unsafe"
 
 	"evidence/internal/store"
 )
 
-type selection struct {
-	ok   bool
-	rect store.XRayRect
-}
-
-var (
-	selMu sync.Mutex
-	selCh chan selection
-)
-
-func selectionDone(ok bool, x, y, w, h float64) {
-	selMu.Lock()
-	ch := selCh
-	selCh = nil
-	selMu.Unlock()
-	if ch != nil {
-		ch <- selection{ok, store.XRayRect{X: int(x + 0.5), Y: int(y + 0.5), W: int(w + 0.5), H: int(h + 0.5)}}
-	}
-}
-
-// errSelectionCancelled: kullanıcı Esc ile vazgeçti (ya da tıklanan yerde pencere yoktu).
-var errSelectionCancelled = errors.New("seçim iptal edildi")
-
 // selectRegion: seçim katmanını açar ve kullanıcının seçimini bekler (goroutine'den çağrılır).
 func selectRegion(dispatch func(func())) (store.XRayRect, error) { return selectWith(dispatch, false) }
-
-// watchTarget: izleme seçiminin hedefi. elems doluysa öğe(ler) izlenir; çerçeve hepsini kapsar (releaseAll).
-type watchTarget struct {
-	rect  store.XRayRect
-	pid   int
-	wid   uint32
-	elems []unsafe.Pointer
-}
-
-// elem: ilk öğe (yoksa nil): tıklama tarifi, "ona git".
-func (t watchTarget) elem() unsafe.Pointer {
-	if len(t.elems) == 0 {
-		return nil
-	}
-	return t.elems[0]
-}
 
 // selectWatchTarget: izleme modunda seçim (öğe, pencere ya da bölge).
 func selectWatchTarget(dispatch func(func())) (watchTarget, error) {
@@ -327,9 +319,12 @@ func selectWatchTarget(dispatch func(func())) (watchTarget, error) {
 }
 
 func selectWith(dispatch func(func()), watch bool) (store.XRayRect, error) {
-	mode := C.int(0)
+	mode := C.int(0) // 1: izleme; 2: izleme ama öğeler okunamıyor (ipucu izni anlatır)
 	if watch {
 		mode = 1
+		if accessibilityPermission(false) != "granted" {
+			mode = 2
+		}
 	}
 	ch := make(chan selection, 1)
 	selMu.Lock()
@@ -355,13 +350,6 @@ func selectWith(dispatch func(func()), watch bool) (store.XRayRect, error) {
 // restoreWindows: seçimden önce açık olan Evidence pencerelerini geri getirir (ana iş parçacığında).
 func restoreWindows() { C.evidenceRestoreWindows() }
 
-// selectionActive: bölge seçimi sürüyor mu (⌃⌥R seçim ekranındayken vazgeçirir).
-func selectionActive() bool {
-	selMu.Lock()
-	defer selMu.Unlock()
-	return selCh != nil
-}
-
 // cancelSelection: açık seçim katmanını kapatır (ana iş parçacığında çağrılır).
 func cancelSelection() { C.evidenceCancelSelection() }
 
@@ -370,3 +358,5 @@ func selTracksMouse() (open, tracks bool) {
 	r := C.evidenceSelTracksMouse()
 	return r >= 0, r == 1
 }
+
+func selHoverAt(x, y int) bool { return C.evidenceSelHoverAt(C.double(x), C.double(y)) == 1 }

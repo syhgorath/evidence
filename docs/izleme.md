@@ -179,7 +179,7 @@ Adımlar (her biri ayrı commit: ee97f20, 3d36edb, a1e74f4, b4fa9a9, c98fe9b):
    gizli bilgi maskeleri, Durdur/Detay akışı). `check.sh`'a girer; kural `docs/standards.md` ve `AGENTS.md`'ye.
    Hazır mutasyon araçları (gremlins vb.) yeni dış araç: kullanıcıya sorulur.
 1. **Seçim** (yapıldı): çerçeve panelinde **Başla** (içine tıklamak da başlatır; kayıt başlayınca yerini Detay
-   alır). Seçim ekranında ↑ kapsayıcıya çıkar (aynı dikdörtgenli sarmalayıcılar atlanır), ↓ geri iner, ⌥ tıklama
+   alır). Seçim ekranında üzerine gelinen öğeyi saran katmanların hepsi çizilir, yolu yazılır; ↑ kapsayıcıya çıkar (aynı dikdörtgenli sarmalayıcılar atlanır), ↓ geri iner, ⌥ tıklama
    öğeyi seçime ekler/çıkarır, tıklama ya da Enter bitirir; öğeler tek uygulamadan. Çoklu seçimde tek çerçeve
    (kapsayan dikdörtgen) öğeler taşındıkça onları izler, seçilen öğeler içinde turuncu işaretli. Mantık
    `internal/watch/pick.go` (sahte ağaçla testli), erişilebilirlik bağdaştırıcısı `axgeom_darwin.go`; gerçek ağaçla

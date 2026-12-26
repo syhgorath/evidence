@@ -6,6 +6,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 ## [Unreleased]
 
 ### Eklendi
+- **İzleme seçiminde katman katman vurgu:** fareyle bir öğenin üstüne gelince (tıklamadan) onu saran bütün katmanlar pencereye kadar çizilir ve yolu yazılır: `Pencere › Grup › [Düğme "Gönder…"]`. ↑ ve ↓ yolda bir dışa ve içe geçer, tıklama işaretli katmanı seçer.
 - **Uzun takip:** takip edilen iş için kayıt saatlerce (en çok 6 saat) sürebilir: her an ekran görüntüsü alınmaz, yalnız durum değişince ve tıklamada; her durum satırının o anın görüntüsü olur. Takipte çerçeve kartın tamamını kapsar. PR birleşince ya da kapanınca takip kendiliğinden biter ve son hal formda açılır; 1 saat değişiklik olmazsa kayda not düşer. Menü çubuğunda "PR #387 · CI sürüyor · 1:02:03".
 - **İzlemede durum takibi:** takip edilen kartın durumu iki kaynaktan okunur: ekrandaki yazısı (saniyede bir; düğme yazıları sayılmaz) ve kartta PR adresi varsa GitHub (`gh pr view`, 30 sn'de bir, yalnız okuma). Zaman çizgisine `DURUM` satırları düşer: "ekran: açık → CI sürüyor (2 dk sonra)", geri dönüşler "⟲ … 2. kez", ekran ile GitHub uzun süre farklıysa "ayrışma". Evidence ağa yalnız burada, takip sürerken ve senin `gh` girişinle çıkar.
 - **İzlemede takip kimliği:** bir karttaki öğe seçilince işin kimliği kartın yazısından çıkarılır (`PR #387`, `#387` ya da dal adı) ve panelde hedef adı olur. Arayüz yeniden çizilip kart başka bir yere geçince öğe bu kimlikle yeniden bulunur, çerçeve oraya geçer ve zaman çizgisine "PR #387 yeni yerinde bulundu" notu düşer (erişilebilirlik izni gerekir).
@@ -51,7 +52,8 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - CSS renkleri tasarım jetonlarına taşındı.
 
 ### Düzeltildi
-- İzleme seçiminde fare altındaki öğenin vurgusu çıkmıyordu: macOS Evidence'ı öne getirmeyi reddedince seçim ekranı fare hareketlerini almıyordu. Vurgu artık Evidence öne gelmese de çalışıyor.
+- **Erişilebilirlik izni yanlış "Verildi" görünüyordu:** macOS izni açık gösterip Evidence'ın bütün öğe sorgularını reddedebiliyor; o zaman izleme seçiminde hiçbir öğe vurgulanmıyor ve seçilemiyordu. İzin artık gerçek bir okumayla denetlenir; çalışmıyorsa Ayarlar ne yapılacağını, seçim ekranı da neden öğe seçilemediğini yazar.
+- İzleme seçiminde vurgu, Evidence öne gelemese de fareyi izler.
 - İzleme seçiminde web içerikli uygulamalarda (KeyLab, Tauri gibi WebKit görünümlü uygulamalar) öğeye tıklayınca öğe yerine bütün pencere seçiliyordu: WebKit erişilebilirlik ağacını ilk sorguda kuruyor. Seçici artık uygulamaya ilk dokunuşta ağaç hazır olana kadar kısa süre bekliyor.
 - İzlemede Durdur'dan hemen önce yapılan tıklama, döngü o an meşgulse kayıttan düşebiliyordu.
 - Uzun kayıtta uygulamanın arka plandaki düzenli bağlantıları bağlantı sınırını doldurup tıklamaya bağlı bağlantıları düşürebiliyordu; tıklamasız kayıtta arka plan işleri özetlenmiyordu.

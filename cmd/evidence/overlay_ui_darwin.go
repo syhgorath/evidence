@@ -30,7 +30,8 @@ static EvidenceCancelTarget *evidenceCancelTarget = nil;
 void evidenceAddHint(NSView *v, int watch) {
 	NSString *text = watch ? @"Öğeye tıklayın · ↑ kapsayıcı ↓ geri · ⌥ tıklama ekler · bölge sürükleyin · Esc"
 		: @"Bölge sürükleyin ya da pencereye tıklayın · Esc";
-	CGFloat W = watch ? 620 : 470, H = 34;
+	if (watch == 2) text = @"Öğe seçilemiyor: Erişilebilirlik izni çalışmıyor (Evidence › Ayarlar) · bölge sürükleyin · Esc";
+	CGFloat W = watch == 2 ? 690 : watch ? 620 : 470, H = 34;
 	NSView *bar = [[NSView alloc] initWithFrame:NSMakeRect((v.bounds.size.width - W) / 2, v.bounds.size.height - H - 60, W, H)];
 	bar.wantsLayer = YES;
 	bar.layer.backgroundColor = [[NSColor colorWithWhite:0.08 alpha:0.92] CGColor];
@@ -71,6 +72,28 @@ int evidenceTracksMouseAlways(NSView *v) {
 		if ((o & NSTrackingMouseMoved) && (o & NSTrackingActiveAlways)) return 1;
 	}
 	return 0;
+}
+
+// evidenceDrawLayer: öğeyi saran bir katmanın çizgisi.
+void evidenceDrawLayer(NSRect r) {
+	[[[NSColor systemTealColor] colorWithAlphaComponent:0.85] set];
+	NSFrameRectWithWidthUsingOperation(r, 1, NSCompositingOperationSourceOver);
+}
+
+// evidenceDrawTrail: katman yolu; öğenin üstünde, sığmazsa altında, o da sığmazsa içinde.
+void evidenceDrawTrail(NSRect r, NSRect bounds, const char *text) {
+	NSString *s = text ? [NSString stringWithUTF8String:text] : nil;
+	if (s.length == 0) return;
+	NSDictionary *attrs = @{NSFontAttributeName: [NSFont systemFontOfSize:12 weight:NSFontWeightSemibold],
+		NSForegroundColorAttributeName: [NSColor whiteColor]};
+	NSSize z = [s sizeWithAttributes:attrs];
+	NSRect b = NSMakeRect(NSMinX(r), NSMaxY(r) + 4, z.width + 12, z.height + 6);
+	if (NSMaxY(b) > NSMaxY(bounds)) b.origin.y = NSMinY(r) - b.size.height - 4;
+	if (NSMinY(b) < NSMinY(bounds)) b.origin.y = NSMaxY(r) - b.size.height - 40;
+	b.origin.x = MAX(NSMinX(bounds) + 4, MIN(b.origin.x, NSMaxX(bounds) - b.size.width - 4));
+	[[NSColor colorWithWhite:0.08 alpha:0.94] set];
+	[[NSBezierPath bezierPathWithRoundedRect:b xRadius:5 yRadius:5] fill];
+	[s drawAtPoint:NSMakePoint(b.origin.x + 6, b.origin.y + 3) withAttributes:attrs];
 }
 
 // evidenceActivateApp: Evidence'ı öne getirir (macOS 14+ activate; eski çağrı orada çoğu zaman etkisiz).

@@ -1,7 +1,7 @@
 package watch
 
-// Seçim ekranında öğe seçimi (izleme modu): fare altındaki en derin öğe vurgulanır; ↑ kapsayıcısına çıkar, ↓ geri
-// iner; ⌥ tıklama vurgulanan öğeyi seçime ekler ya da çıkarır; tıklama (ya da Enter) seçimi bitirir. Ağaç dışarıdan
+// Seçim ekranında öğe seçimi (izleme modu): fare altındaki en derin öğe vurgulanır, onu saran bütün katmanlar da
+// bilinir (Layers); ↑ bir dış katmana çıkar, ↓ geri iner; ⌥ tıklama vurgulanan öğeyi seçime ekler ya da çıkarır; tıklama (ya da Enter) seçimi bitirir. Ağaç dışarıdan
 // verilir (macOS'ta erişilebilirlik; testte sahte ağaç); H öğe tutamağıdır. Tek iş parçacığından kullanılır.
 
 import "evidence/internal/store"
@@ -19,80 +19,83 @@ type Tree[H any] interface {
 // minPick: bundan küçük öğe seçilmez (görünmez ayraçlar, 1 piksellik çizgiler).
 const minPick = 4
 
-// maxClimb: ↑ aynı dikdörtgenli sarmalayıcıları atlarken en çok bu kadar çıkar.
-const maxClimb = 20
+// maxClimb: kapsayıcılar en çok bu kadar yukarı aranır (web sayfalarında iç içe grup çok olur).
+const maxClimb = 40
 
 type Picker[H any] struct {
 	tree   Tree[H]
-	path   []H // path[0]: fare altındaki en derin öğe; path[i+1]: path[i]'nin kapsayıcısı
+	path   []H // katmanlar; path[0]: fare altındaki en derin öğe, path[i+1]: onu saran, dikdörtgeni farklı kapsayıcı
 	level  int // vurgulanan: path[level]
 	picked []H
 }
 
 func NewPicker[H any](t Tree[H]) *Picker[H] { return &Picker[H]{tree: t} }
 
-// Move: fare (x, y)'de. Aynı en derin öğenin üstündeyse seviye korunur (↑ ile çıkılmış kapsayıcı kaybolmasın).
-func (p *Picker[H]) Move(x, y int) {
+// Move: fare (x, y)'de; katmanlar değiştiyse true. Aynı en derin öğenin üstündeyse seviye korunur (↑ ile çıkılmış
+// kapsayıcı kaybolmasın).
+func (p *Picker[H]) Move(x, y int) bool {
 	h, ok := p.tree.At(x, y)
 	if ok && len(p.path) > 0 && p.tree.Same(h, p.path[0]) {
 		p.tree.Release(h)
-		return
+		return false
 	}
+	changed := ok || len(p.path) > 0
 	p.dropPath()
 	if ok {
 		p.path = []H{h}
+		p.climb()
 	}
+	return changed
 }
 
-// Up: vurguyu kapsayıcıya taşır (aynı dikdörtgenli sarmalayıcılar atlanır); kapsayıcı yoksa false.
-func (p *Picker[H]) Up() bool {
-	if p.level+1 < len(p.path) {
-		p.level++
-		return true
-	}
-	if len(p.path) == 0 {
-		return false
-	}
-	cur, _ := p.tree.Rect(p.path[len(p.path)-1])
-	last, climbed := p.path[len(p.path)-1], []H(nil)
+// climb: en derin öğenin kapsayıcılarını yola ekler. Ekranda ayırt edilemeyenler (aynı dikdörtgenli sarmalayıcı, çok
+// küçük öğe) atlanır; dikdörtgeni olmayan öğede (uygulama) durur.
+func (p *Picker[H]) climb() {
+	last, kept := p.path[0], true
+	cur, _ := p.tree.Rect(last)
 	for i := 0; i < maxClimb; i++ {
 		parent, ok := p.tree.Parent(last)
+		if !kept {
+			p.tree.Release(last)
+		}
 		if !ok {
-			break
+			return
 		}
-		climbed = append(climbed, parent)
-		last = parent
-		if r, ok := p.tree.Rect(parent); !ok {
-			break
-		} else if r.W >= minPick && r.H >= minPick && r != cur {
-			p.path = append(p.path, climbed...)
-			p.level = len(p.path) - 1
-			return true
+		r, ok := p.tree.Rect(parent)
+		if !ok {
+			p.tree.Release(parent)
+			return
+		}
+		last, kept = parent, r != cur && r.W >= minPick && r.H >= minPick
+		if kept {
+			p.path, cur = append(p.path, parent), r
 		}
 	}
-	for _, h := range climbed { // seçilebilir kapsayıcı yok: tırmanılanlar bırakılır, yol değişmez
-		p.tree.Release(h)
+	if !kept {
+		p.tree.Release(last)
 	}
-	return false
 }
 
-// Down: vurguyu bir önceki (daha içteki) öğeye taşır.
+// Up: vurguyu bir dıştaki katmana taşır; yoksa false.
+func (p *Picker[H]) Up() bool {
+	if p.level+1 >= len(p.path) {
+		return false
+	}
+	p.level++
+	return true
+}
+
+// Down: vurguyu bir içteki katmana taşır.
 func (p *Picker[H]) Down() bool {
 	if p.level == 0 {
 		return false
 	}
 	p.level--
-	for p.level > 0 && p.sameRectAsBelow(p.level) {
-		p.level-- // Up'ın atladığı sarmalayıcılarda durmaz
-	}
 	return true
 }
 
-func (p *Picker[H]) sameRectAsBelow(i int) bool {
-	a, _ := p.tree.Rect(p.path[i])
-	b, _ := p.tree.Rect(p.path[i-1])
-	return a == b
-}
+// Layers: fare altındaki katmanlar (içten dışa) ve vurgulananın sırası. Tutamaklar Picker'ındır (Release edilmez).
+func (p *Picker[H]) Layers() ([]H, int) { return p.path, p.level }
 
 // Hover: vurgulanan öğenin dikdörtgeni.
 func (p *Picker[H]) Hover() (store.XRayRect, bool) {

@@ -107,12 +107,13 @@ function axSection(perm) {
   const st = perm.accessibility;
   const text = { granted: 'Verildi: x-ray bölgedeki arayüz öğelerini (düğme, metin, HTML kimliği/sınıfı) okur.',
     denied: 'Verilmedi: x-ray yalnız uygulama, pencere ve görüntüdeki yazıları içerir.',
+    blocked: 'Çalışmıyor: macOS izni açık gösteriyor ama öğeleri okutmuyor. Erişilebilirlik listesinde Evidence\'ı − ile kaldırıp + ile yeniden ekleyin, sonra Evidence\'ı yeniden açın.',
     unknown: 'Yalnız Evidence.app içinde.' }[st] || '';
   return el('section', { class: 'set-row' },
     el('h3', {}, 'X-ray: Erişilebilirlik izni'),
     el('p', { class: st === 'granted' ? '' : 'muted' }, text),
-    st === 'denied' ? el('div', { class: 'set-actions' },
-      el('button', { type: 'button', class: 'btn', onclick: requestAX }, 'İzin ver'),
+    st === 'denied' || st === 'blocked' ? el('div', { class: 'set-actions' },
+      el('button', { type: 'button', class: 'btn', onclick: requestAX }, st === 'denied' ? 'İzin ver' : 'Ayarları aç'),
       el('span', { class: 'muted' }, 'Ayarlar\'da Evidence\'ı açın; uygulamayı yeniden başlatmak gerekebilir.')) : null);
 }
 
