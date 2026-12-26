@@ -153,6 +153,20 @@ func TestWatchSelectionHoverLayers(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { _, err := selectWatchTarget(mainDispatch); done <- err }()
 	x, y := center(g["create"])
+	waitFor(t, "seçim katmanı açıldı", func() (open bool) { onMainThread(func() { open, _ = selTracksMouse() }); return open })
+	// ⌘ basılı değilken tıklamalar uygulamaya gider, basılıyken gitmez; bırakınca yine gider
+	var pass [3]bool
+	onMainThread(func() {
+		pass[0] = selPassesClicks()
+		selHold(true)
+		pass[1] = selPassesClicks()
+		selHold(false)
+		pass[2] = selPassesClicks()
+		selHold(true)
+	})
+	if pass != [3]bool{true, false, true} {
+		t.Fatalf("tıklamalar uygulamaya geçiyor mu (bırakık, basılı, bırakık): %v", pass)
+	}
 	waitForDiag(t, "katmanda vurgu", func() (ok bool) {
 		onMainThread(func() { ok = selHoverAt(x, y) })
 		return ok

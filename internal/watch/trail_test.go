@@ -3,6 +3,8 @@ package watch
 import (
 	"reflect"
 	"testing"
+
+	"evidence/internal/store"
 )
 
 // Üzerine gelince (↑ basmadan) bütün katmanlar bilinir: düğme, kart, pencere; görünmeyen sarmalayıcı sayılmaz.
@@ -49,5 +51,12 @@ func TestTrail(t *testing.T) {
 	}
 	if Trail(nil, 0) != "" {
 		t.Error("katman yokken yol yazıldı")
+	}
+}
+
+func TestOpaque(t *testing.T) {
+	big, small := store.XRayRect{W: 1800, H: 666}, store.XRayRect{W: 24, H: 24}
+	if !Opaque("AXImage", big) || Opaque("AXImage", small) || Opaque("AXGroup", big) {
+		t.Fatal("yalnız büyük çizim, içi okunamaz sayılmalı")
 	}
 }

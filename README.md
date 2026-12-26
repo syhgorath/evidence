@@ -46,8 +46,8 @@ metinler (web içeriğinde HTML id ve sınıfları) ve görüntüdeki yazılar. 
 önce formda görünür, istemediğiniz parçanın işaretini kaldırırsınız; parolalar alınmaz, token'lar maskelenir. Arayüz
 öğeleri için ⚙ Ayarlar'dan Erişilebilirlik izni verin (izin yoksa yalnız uygulama, pencere ve yazılar).
 
-**İzleme ve takip (⌃⌥R):** ekranda bir öğe ya da bölge seçin (↑ kapsayıcıya çıkar, ⌥ tıklama birden çok öğe
-seçer); silik bir çerçeve oraya bakar, **Başla** ya da çerçevenin içine ilk tıklama kaydı başlatır. Değişiklik
+**İzleme ve takip (⌃⌥R):** ⌘ basılı tutup ekranda bir öğe ya da bölge seçin (tekerlek kapsayıcıya çıkar, ⌥ ile
+tıklama birden çok öğe seçer; ⌘ bırakılınca uygulama normal çalışır); silik bir çerçeve oraya bakar, **Başla** ya da çerçevenin içine ilk tıklama kaydı başlatır. Değişiklik
 kareleri, düğme durumları, yeni yazılar ve izlenen uygulamanın arka planı (başlattığı süreçler, bağlantılar, günlük
 hataları) tıklamalara bağlı bir zaman çizgisine yazılır; **Durdur** son hali, **Detay** o ana kadarkini formda açar.
 Seçilen öğe bir işe aitse (kartta `PR #387`) Evidence işi takip eder: arayüz yeniden çizilse de onu bulur, durumunu

@@ -22,6 +22,7 @@ import (
 var (
 	selPicker    *watch.Picker[unsafe.Pointer]
 	selPickerPid int
+	selTree      *pickTree // seçicinin ağacı (pencere görüntüsünü tutar)
 	pickedElems  []unsafe.Pointer
 	pickRects    []store.XRayRect // fare altındaki katmanlar (içten dışa); çizim için saklanır
 	pickTrail    string           // katman yolu: `Pencere › Grup › [Düğme "Gönder"]`
@@ -31,6 +32,9 @@ var (
 // refusedText: izin verilmemiş uygulamanın üstünde vurgu yerine yazılır.
 const refusedText = "Bu uygulamanın öğeleri okunamıyor: Erişilebilirlik ayarlarında Evidence'a bu uygulama için izin verin · bölge sürükleyebilirsiniz"
 
+// opaqueText: içi okunamayan büyük çizimde (canvas, role=img SVG) yolun sonuna eklenir.
+const opaqueText = " · çizimin içi okunamıyor, bölge için sürükleyin"
+
 // pickMove: fare (Quartz) pid'in penceresinin üstünde. Seçim sürerken başka uygulamaya geçilirse (ve henüz ⌥ ile
 // seçilmiş öğe yoksa) o uygulamanın ağacına geçilir; öğeler tek uygulamadan seçilir.
 func pickMove(pid, x, y int) {
@@ -38,9 +42,7 @@ func pickMove(pid, x, y int) {
 		if len(selPicker.Picked()) > 0 {
 			return
 		}
-		selPicker.Close()
-		selPicker = nil
-		readLayers()
+		pickClose()
 	}
 	if selPicker == nil {
 		if pid <= 0 {
@@ -49,7 +51,8 @@ func pickMove(pid, x, y int) {
 		if pickRefused = !axReadable(pid); !pickRefused {
 			wakeAX(pid, x, y)
 		}
-		selPicker, selPickerPid = watch.NewPicker[unsafe.Pointer](axTree{pid}), pid
+		selTree = &pickTree{axTree: axTree{pid}}
+		selPicker, selPickerPid = watch.NewPicker[unsafe.Pointer](selTree), pid
 	}
 	if pickRefused {
 		pickTrail = refusedText
@@ -75,6 +78,9 @@ func readLayers() {
 		nodes = append(nodes, t.Info(h))
 	}
 	pickTrail = watch.Trail(nodes, level)
+	if len(nodes) > 0 && watch.Opaque(nodes[0].Role, pickRects[0]) {
+		pickTrail += opaqueText
+	}
 }
 
 // wakeAX: web içerikli uygulamalar (WKWebView) erişilebilirlik ağacını ilk sorguda kurar ve o sorgu boş döner;
@@ -129,6 +135,7 @@ func pickFinish() (store.XRayRect, bool) {
 	}
 	hs, union, ok := selPicker.Finish()
 	selPicker = nil
+	selTree.close()
 	if !ok {
 		for _, h := range hs {
 			releaseElem(h)
@@ -145,6 +152,7 @@ func pickClose() {
 	if selPicker != nil {
 		selPicker.Close()
 		selPicker = nil
+		selTree.close()
 	}
 	readLayers()
 }

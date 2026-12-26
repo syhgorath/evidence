@@ -683,3 +683,34 @@ expect: --- FAIL: TestPerAppPermission
 trusted: axReadable(t.pid)}
 --- new
 trusted: accessibilityPermission(false) == "granted"}
+
+=== secim-uygulamayla-karisiyor
+bug: izleme seçimi açıkken uygulama hiç kullanılamıyordu; seçim yalnız ⌘ basılıyken fareyi almalı (gerçek kullanım, GitArc, 2026-12-26)
+file: cmd/evidence/overlay_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchSelectionHoverLayers$' ./cmd/evidence
+expect: --- FAIL: TestWatchSelectionHoverLayers
+--- old
+		w.ignoresMouseEvents = held ? NO : YES;
+--- new
+		w.ignoresMouseEvents = NO;
+
+=== secim-tuvalin-ustundeki-dugme
+bug: Chrome, çizimin üstüne yerleştirilmiş düğmede alttaki çizimi dönüyordu; düğme vurgulanmıyordu (gerçek kullanım, GitArc, 2026-12-26)
+file: internal/watch/deeper.go
+run: go test -count=1 -run '^TestDeeper$' ./internal/watch
+expect: --- FAIL: TestDeeper
+--- old
+		best, bestArea = i, r.W*r.H
+--- new
+		_ = i
+
+=== secim-gorunmeyen-satir
+bug: kaydırılıp görünmez olmuş liste satırı, üstündeki çizimin yerine seçilebiliyordu
+file: internal/watch/deeper.go
+run: go test -count=1 -run '^TestDeeper$' ./internal/watch
+expect: --- FAIL: TestDeeper
+--- old
+		if !within(ns[p].Rect, x, y) {
+--- new
+		if false {

@@ -1,6 +1,10 @@
 package watch
 
-import "strings"
+import (
+	"strings"
+
+	"evidence/internal/store"
+)
 
 // maxTrail: katman yolunda en çok bu kadar öğe yazılır; vurgulanan hep içindedir.
 const maxTrail = 5
@@ -56,4 +60,9 @@ func trailName(n NodeInfo) string {
 		text = append(text[:maxTrailName:maxTrailName], '…')
 	}
 	return role + ` "` + string(text) + `"`
+}
+
+// Opaque: büyük bir çizim (canvas ya da resim sayılan SVG); içindekiler erişilebilirlikte görünmez.
+func Opaque(role string, r store.XRayRect) bool {
+	return (role == "AXImage" || role == "AXCanvas") && r.W >= 240 && r.H >= 160
 }

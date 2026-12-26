@@ -26,13 +26,43 @@ extern void evidenceCancelSelection(void);
 @end
 static EvidenceCancelTarget *evidenceCancelTarget = nil;
 
-// evidenceAddHint: ana ekranın katmanında üstte ortada ipucu şeridi ve Durdur düğmesi.
-void evidenceAddHint(NSView *v, int watch) {
-	NSString *text = watch ? @"Öğeye tıklayın · ↑ kapsayıcı ↓ geri · ⌥ tıklama ekler · bölge sürükleyin · Esc"
+// EvidenceTick: seçim sürerken tuş ve fareye bakan sayaç.
+extern void evidenceSelTick(void);
+@interface EvidenceTick : NSObject
+@end
+@implementation EvidenceTick
+- (void)tick:(NSTimer *)t { evidenceSelTick(); }
+@end
+static NSPanel *evidenceHint = nil;
+static NSTimer *evidenceTimer = nil;
+
+void evidenceHideHint(void) {
+	[evidenceTimer invalidate];
+	[evidenceTimer release];
+	evidenceTimer = nil;
+	[evidenceHint orderOut:nil];
+	[evidenceHint release];
+	evidenceHint = nil;
+}
+
+// evidenceShowHint: üstte ortada ipucu şeridi ve Durdur düğmesi. Ayrı penceredir: izleme seçiminde katman
+// tıklamaları uygulamaya bırakırken de Durdur çalışır. İzlemede tuş sayacını da başlatır.
+void evidenceShowHint(NSScreen *screen, int watch) {
+	evidenceHideHint();
+	NSString *text = watch ? @"⌘ basılı tutun: seçim (tıkla) · bırakın: uygulama çalışır · tekerlek: katman · ⌘⌥ tıklama ekler · ⌘ sürükle: bölge"
 		: @"Bölge sürükleyin ya da pencereye tıklayın · Esc";
-	if (watch == 2) text = @"Öğe seçilemiyor: Erişilebilirlik izni çalışmıyor (Evidence › Ayarlar) · bölge sürükleyin · Esc";
-	CGFloat W = watch == 2 ? 690 : watch ? 620 : 470, H = 34;
-	NSView *bar = [[NSView alloc] initWithFrame:NSMakeRect((v.bounds.size.width - W) / 2, v.bounds.size.height - H - 60, W, H)];
+	if (watch == 2) text = @"Öğe seçilemiyor: Erişilebilirlik izni çalışmıyor (Evidence › Ayarlar) · ⌘ basılı sürükleyin: bölge";
+	CGFloat W = watch ? 800 : 470, H = 34;
+	NSRect f = screen.frame;
+	evidenceHint = [[NSPanel alloc] initWithContentRect:NSMakeRect(NSMidX(f) - W / 2, NSMaxY(f) - H - 60, W, H)
+		styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel backing:NSBackingStoreBuffered defer:NO];
+	evidenceHint.level = NSScreenSaverWindowLevel + 1;
+	evidenceHint.opaque = NO;
+	evidenceHint.backgroundColor = [NSColor clearColor];
+	evidenceHint.releasedWhenClosed = NO;
+	evidenceHint.hidesOnDeactivate = NO;
+	evidenceHint.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary;
+	NSView *bar = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, W, H)];
 	bar.wantsLayer = YES;
 	bar.layer.backgroundColor = [[NSColor colorWithWhite:0.08 alpha:0.92] CGColor];
 	bar.layer.borderColor = [[NSColor colorWithWhite:1 alpha:0.35] CGColor];
@@ -53,8 +83,14 @@ void evidenceAddHint(NSView *v, int watch) {
 	b.target = evidenceCancelTarget;
 	b.action = @selector(cancel:);
 	[bar addSubview:b];
-	[v addSubview:bar];
+	evidenceHint.contentView = bar;
 	[bar release];
+	[evidenceHint orderFrontRegardless];
+	if (!watch) return;
+	EvidenceTick *t = [[EvidenceTick alloc] init];
+	evidenceTimer = [[NSTimer timerWithTimeInterval:0.033 target:t selector:@selector(tick:) userInfo:nil repeats:YES] retain];
+	[t release]; // sayaç tutar
+	[[NSRunLoop mainRunLoop] addTimer:evidenceTimer forMode:NSRunLoopCommonModes];
 }
 
 // evidenceTrackMouseAlways: görünümün tamamında fare hareketi, uygulama etkin olmasa da (macOS Evidence'ı öne
@@ -72,6 +108,26 @@ int evidenceTracksMouseAlways(NSView *v) {
 		if ((o & NSTrackingMouseMoved) && (o & NSTrackingActiveAlways)) return 1;
 	}
 	return 0;
+}
+
+// evidenceDrawSelection: sürüklenen bölge ve boyutu.
+void evidenceDrawSelection(NSRect s) {
+	[[NSColor clearColor] set];
+	NSRectFillUsingOperation(s, NSCompositingOperationClear);
+	[[NSColor whiteColor] set];
+	NSFrameRectWithWidth(s, 1.5);
+	NSString *label = [NSString stringWithFormat:@"%.0f × %.0f", s.size.width, s.size.height];
+	NSDictionary *attrs = @{NSFontAttributeName: [NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightSemibold],
+		NSForegroundColorAttributeName: [NSColor whiteColor], NSBackgroundColorAttributeName: [NSColor colorWithWhite:0 alpha:0.6]};
+	[label drawAtPoint:NSMakePoint(NSMinX(s), NSMaxY(s) + 4) withAttributes:attrs];
+}
+
+// evidenceDrawPicked: ⌘⌥ tıklamayla seçilmiş öğe.
+void evidenceDrawPicked(NSRect r) {
+	[[NSColor clearColor] set];
+	NSRectFillUsingOperation(r, NSCompositingOperationClear);
+	[[NSColor systemOrangeColor] set];
+	NSFrameRectWithWidth(r, 3);
 }
 
 // evidenceDrawLayer: öğeyi saran bir katmanın çizgisi.

@@ -35,39 +35,20 @@ static NSMutableArray *evidenceHiddenWindows = nil;
 
 // İzleme modu: seçilen hedefin sahibi süreç ve penceresi (öğeler pick_darwin.go'da).
 static int evidenceSelWatch = 0;
+static NSView *evidenceSelView = nil; // farenin olduğu ekranın katmanı
+static int evidenceSelHeld = 1; // izleme seçimi: ⌘ basılı mı (değilken katman tıklamaları alttaki uygulamaya bırakır)
 static pid_t evidenceSelPid = 0;
 static CGWindowID evidenceSelWid = 0;
 
-// Cocoa global (sol alt) → Quartz global (sol üst, ana ekrana göre).
-static NSPoint evidenceToQuartz(NSPoint p) {
-	CGFloat h = [[NSScreen screens][0] frame].size.height;
-	return NSMakePoint(p.x, h - p.y);
-}
+// Nokta dönüşümü ve noktadaki pencere: overlay_win_darwin.go.
+extern NSPoint evidenceToQuartz(NSPoint p);
+extern NSRect evidenceWindowAtPoint(NSPoint q, pid_t *pid, CGWindowID *wid);
+static NSRect evidenceWindowAt(NSPoint q) { return evidenceWindowAtPoint(q, &evidenceSelPid, &evidenceSelWid); }
 
-// evidenceWindowAt: Quartz noktasındaki en öndeki (kendi süreç dışı, katman 0) pencerenin sınırları;
-// sahibi ve pencere kimliği izleme için evidenceSelPid/Wid'e yazılır.
-static NSRect evidenceWindowAt(NSPoint q) {
-	NSRect found = NSZeroRect;
-	evidenceSelPid = 0;
-	evidenceSelWid = 0;
-	CFArrayRef list = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID);
-	if (list == NULL) return found;
-	for (NSDictionary *w in (__bridge NSArray *)list) {
-		if ([w[(id)kCGWindowOwnerPID] intValue] == getpid() || [w[(id)kCGWindowLayer] intValue] != 0) continue;
-		CGRect r;
-		if (!CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)w[(id)kCGWindowBounds], &r)) continue;
-		if (CGRectContainsPoint(r, NSPointToCGPoint(q))) {
-			found = NSRectFromCGRect(r);
-			evidenceSelPid = [w[(id)kCGWindowOwnerPID] intValue];
-			evidenceSelWid = [w[(id)kCGWindowNumber] unsignedIntValue];
-			break;
-		}
-	}
-	CFRelease(list);
-	return found;
-}
-
+extern void evidenceHideHint(void);
 static void evidenceFinishSelection(int ok, NSRect quartz) {
+	evidenceHideHint();
+	evidenceSelView = nil;
 	evidencePickClose(); // bitmemiş öğe seçimi bırakılır (bitmişin öğeleri pick_darwin.go'da saklı)
 	for (NSWindow *w in evidenceOverlays) [w orderOut:nil];
 	[evidenceOverlays removeAllObjects];
@@ -82,11 +63,13 @@ static void evidenceFinishSelection(int ok, NSRect quartz) {
 @end
 
 // İpucu şeridi, fare izleme alanı ve öne gelme: overlay_ui_darwin.go.
-extern void evidenceAddHint(NSView *v, int watch);
+extern void evidenceShowHint(NSScreen *screen, int watch);
 extern void evidenceTrackMouseAlways(NSView *v);
 extern void evidenceActivateApp(void);
 extern int evidenceTracksMouseAlways(NSView *v);
 extern void evidenceDrawLayer(NSRect r);
+extern void evidenceDrawPicked(NSRect r);
+extern void evidenceDrawSelection(NSRect s);
 extern void evidenceDrawTrail(NSRect r, NSRect bounds, const char *text);
 
 @interface EvidenceSelectView : NSView
@@ -94,6 +77,7 @@ extern void evidenceDrawTrail(NSRect r, NSRect bounds, const char *text);
 @property NSPoint current;
 @property BOOL dragging;
 @property NSRect hover; // izleme modu: fare altındaki öğe (Quartz)
+@property CGFloat wheel; // biriken tekerlek
 @end
 
 @implementation EvidenceSelectView
@@ -110,6 +94,11 @@ extern void evidenceDrawTrail(NSRect r, NSRect bounds, const char *text);
 	return [self convertRect:[self.window convertRectFromScreen:cocoa] fromView:nil];
 }
 - (void)pickAt:(NSPoint)viewPoint {
+	if (evidenceSelView != self) { // fare başka ekrana geçti: eski ekranın vurgusu silinir
+		((EvidenceSelectView *)evidenceSelView).hover = NSZeroRect;
+		[evidenceSelView setNeedsDisplay:YES];
+		evidenceSelView = self;
+	}
 	NSPoint q = evidenceToQuartz([self.window convertPointToScreen:viewPoint]);
 	evidenceWindowAt(q);
 	evidencePickMove(evidenceSelPid, q.x, q.y);
@@ -121,19 +110,21 @@ extern void evidenceDrawTrail(NSRect r, NSRect bounds, const char *text);
 	self.hover = evidencePickHover(&x, &y, &w, &h) ? NSMakeRect(x, y, w, h) : NSZeroRect;
 	[self setNeedsDisplay:YES];
 }
+// Tekerlek katman değiştirir: seçimde klavye odağı izlenen uygulamada kalır, ok tuşları katmana gelmeyebilir.
+- (void)scrollWheel:(NSEvent *)e {
+	if (!evidenceSelWatch || e.momentumPhase != NSEventPhaseNone) return;
+	self.wheel += e.scrollingDeltaY;
+	if (fabs(self.wheel) < (e.hasPreciseScrollingDeltas ? 24 : 1)) return;
+	if (evidencePickLevel(self.wheel > 0)) [self refreshHover];
+	self.wheel = 0;
+}
 - (void)mouseMoved:(NSEvent *)e {
 	if (!evidenceSelWatch || self.dragging) return;
 	[self pickAt:[self convertPoint:e.locationInWindow fromView:nil]];
 }
 - (void)drawPicked {
 	double x, y, w, h;
-	for (int i = 0; evidencePickRect(i, &x, &y, &w, &h); i++) {
-		NSRect v = [self viewRectFromQuartz:NSMakeRect(x, y, w, h)];
-		[[NSColor clearColor] set];
-		NSRectFillUsingOperation(v, NSCompositingOperationClear);
-		[[NSColor systemOrangeColor] set];
-		NSFrameRectWithWidth(v, 3);
-	}
+	for (int i = 0; evidencePickRect(i, &x, &y, &w, &h); i++) evidenceDrawPicked([self viewRectFromQuartz:NSMakeRect(x, y, w, h)]);
 }
 // drawLayers: fare altındaki öğeyi saran katmanlar (dıştan içe ince çizgi) ve yolu.
 - (void)drawLayers {
@@ -145,6 +136,7 @@ extern void evidenceDrawTrail(NSRect r, NSRect bounds, const char *text);
 	}
 }
 - (void)drawRect:(NSRect)dirty {
+	if (evidenceSelWatch && !evidenceSelHeld) { [self drawPicked]; return; } // uygulama kullanılıyor: ekran kararmaz
 	[[NSColor colorWithWhite:0 alpha:0.28] set];
 	NSRectFill(self.bounds);
 	if (evidenceSelWatch && !self.dragging) [self drawPicked];
@@ -156,7 +148,7 @@ extern void evidenceDrawTrail(NSRect r, NSRect bounds, const char *text);
 		[[NSColor systemRedColor] set];
 		NSFrameRectWithWidth(v, 2);
 	}
-	if (evidenceSelWatch && !self.dragging) {
+	if (evidenceSelWatch && !self.dragging && evidenceSelView == self) {
 		// yol öğenin yanında; öğe yoksa (uygulama okunamıyor) neden, farenin yanında
 		NSRect at = self.hover.size.width > 0 ? [self viewRectFromQuartz:self.hover] : NSMakeRect(self.current.x + 12, self.current.y + 8, 0, 0);
 		char *trail = evidencePickTrail();
@@ -165,14 +157,7 @@ extern void evidenceDrawTrail(NSRect r, NSRect bounds, const char *text);
 	}
 	if (!self.dragging) return;
 	NSRect s = [self selection];
-	[[NSColor clearColor] set];
-	NSRectFillUsingOperation(s, NSCompositingOperationClear);
-	[[NSColor whiteColor] set];
-	NSFrameRectWithWidth(s, 1.5);
-	NSString *label = [NSString stringWithFormat:@"%.0f × %.0f", s.size.width, s.size.height];
-	NSDictionary *attrs = @{NSFontAttributeName: [NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightSemibold],
-		NSForegroundColorAttributeName: [NSColor whiteColor], NSBackgroundColorAttributeName: [NSColor colorWithWhite:0 alpha:0.6]};
-	[label drawAtPoint:NSMakePoint(NSMinX(s), NSMaxY(s) + 4) withAttributes:attrs];
+	evidenceDrawSelection(s);
 }
 - (void)mouseDown:(NSEvent *)e {
 	self.start = self.current = [self convertPoint:e.locationInWindow fromView:nil];
@@ -192,7 +177,8 @@ extern void evidenceDrawTrail(NSRect r, NSRect bounds, const char *text);
 		// tek tıklama: tıklanan pencere (izleme modunda: tıklanan öğe, okunamazsa pencere)
 		NSPoint q = evidenceToQuartz([self.window convertPointToScreen:self.current]);
 		if (evidenceSelWatch) {
-			[self pickAt:self.current]; // aynı öğedeyse ↑ ile seçilen seviye korunur
+			// görünen vurgu seçilir; yeniden sorulursa tarayıcı başka (bayat) bir öğe dönebilir
+			if (!NSPointInRect(self.current, [self viewRectFromQuartz:self.hover])) [self pickAt:self.current];
 			if (e.modifierFlags & NSEventModifierFlagOption) { evidencePickToggle(); [self setNeedsDisplay:YES]; return; }
 			if ([self finishPick]) return;
 		}
@@ -223,17 +209,56 @@ extern void evidenceDrawTrail(NSRect r, NSRect bounds, const char *text);
 - (void)rightMouseDown:(NSEvent *)e { evidenceFinishSelection(0, NSZeroRect); }
 @end
 
+// evidenceSelSetHeld: izleme seçiminde ⌘ basıldı / bırakıldı. Basılıyken katman fareyi alır (uygulama tıklamayı
+// görmez), bırakılınca tıklamalar uygulamaya geçer. Süren sürükleme bitmeden değişmez.
+static void evidenceSelSetHeld(int held) {
+	if (!evidenceSelWatch || held == evidenceSelHeld) return;
+	for (NSWindow *w in evidenceOverlays) if (((EvidenceSelectView *)w.contentView).dragging) return;
+	evidenceSelHeld = held;
+	for (NSWindow *w in evidenceOverlays) {
+		EvidenceSelectView *v = (EvidenceSelectView *)w.contentView;
+		w.ignoresMouseEvents = held ? NO : YES;
+		v.hover = NSZeroRect;
+		[v setNeedsDisplay:YES];
+	}
+}
+
+// evidenceSelTick: seçim sürerken saniyede ~30 kez (overlay_ui_darwin.go). Tuşa ve fareye bakar; fare durunca
+// yeniden sorar, çünkü tarayıcı ilk soruya önceki noktanın öğesini dönebiliyor.
+void evidenceSelTick(void) {
+	static NSPoint last;
+	static int still = 0;
+	int was = evidenceSelHeld;
+	evidenceSelSetHeld(([NSEvent modifierFlags] & NSEventModifierFlagCommand) ? 1 : 0);
+	if (!evidenceSelWatch || !evidenceSelHeld) return;
+	NSPoint p = [NSEvent mouseLocation];
+	still = (was && NSEqualPoints(p, last)) ? still + 1 : 0;
+	last = p;
+	if (still != 0 && still != 3 && still != 9) return;
+	for (NSWindow *w in evidenceOverlays) {
+		EvidenceSelectView *v = (EvidenceSelectView *)w.contentView;
+		if (NSPointInRect(p, w.frame) && !v.dragging) [v pickAt:[v convertPoint:[w convertPointFromScreen:p] fromView:nil]];
+	}
+}
+
+// evidenceSelPassesClicks: katman tıklamaları alttaki uygulamaya bırakıyor mu; katman yoksa -1 (test).
+static int evidenceSelPassesClicks(void) {
+	return evidenceOverlays.count == 0 ? -1 : [evidenceOverlays[0] ignoresMouseEvents] ? 1 : 0;
+}
+
 // evidenceStartSelection: Evidence pencerelerini gizler, her ekrana seçim katmanı açar. watch: izleme modu.
 static void evidenceStartSelection(int watch) {
 	evidenceSelWatch = watch;
+	evidenceSelHeld = watch ? 0 : 1;
 	// cgo ARC'sız derler: statik diziler alloc/init ile (autorelease edilmesinler)
 	if (evidenceOverlays == nil) evidenceOverlays = [[NSMutableArray alloc] init];
 	if (evidenceHiddenWindows == nil) evidenceHiddenWindows = [[NSMutableArray alloc] init];
 	[evidenceHiddenWindows removeAllObjects];
 	// Etkinleştirme gizli uygulamanın pencerelerini geri getirir; o yüzden önce açıp hepsini ekrandan kaldırıyoruz
 	// (aksi halde Evidence'ın penceresi seçilen bölgenin görüntüsüne girer). Geri getirmek çağıranın kararı.
-	[NSApp unhide:nil];
-	evidenceActivateApp();
+	// İzlemede etkinleşmez: odak izlenen uygulamada kalır (açık menüsü kapanmasın).
+	if (watch) [NSApp unhideWithoutActivation];
+	else { [NSApp unhide:nil]; evidenceActivateApp(); }
 	for (NSWindow *w in [NSApp windows]) {
 		if ([w canBecomeMainWindow] && ([w isVisible] || [w isMiniaturized])) { [evidenceHiddenWindows addObject:w]; [w orderOut:nil]; }
 	}
@@ -251,14 +276,16 @@ static void evidenceStartSelection(int watch) {
 		// Fare hareketi izleme alanından gelir: Evidence öne gelemese de çalışır (acceptsMouseMovedEvents yalnız anahtar
 		// pencerede çalışır; ikisi birlikte her hareketi iki kez iletir).
 		if (watch) evidenceTrackMouseAlways(v);
-		if (screen == [NSScreen screens][0]) evidenceAddHint(v, watch);
 		[v release];
 		[w setFrame:screen.frame display:YES];
-		[w makeKeyAndOrderFront:nil];
+		w.ignoresMouseEvents = watch ? YES : NO; // izlemede ⌘ basılınca açılır (evidenceSelSetHeld)
+		[w orderFrontRegardless];
+		if (!watch || [NSApp isActive]) [w makeKeyWindow];
 		[w makeFirstResponder:v];
 		[evidenceOverlays addObject:w]; // dizi tutar; diziden çıkınca bırakılır
 		[w release];
 	}
+	evidenceShowHint([NSScreen screens][0], watch);
 }
 
 void evidenceCancelSelection(void) { evidenceFinishSelection(0, NSZeroRect); }
@@ -365,3 +392,7 @@ func selTracksMouse() (open, tracks bool) {
 }
 
 func selHoverAt(x, y int) bool { return C.evidenceSelHoverAt(C.double(x), C.double(y)) == 1 }
+
+// selHold: izleme seçiminde ⌘ basılmış / bırakılmış gibi (test); selPassesClicks: tıklamalar uygulamaya mı gidiyor.
+func selHold(held bool)     { C.evidenceSelSetHeld(boolC(held)) }
+func selPassesClicks() bool { return C.evidenceSelPassesClicks() == 1 }

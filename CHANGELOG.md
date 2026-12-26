@@ -6,6 +6,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 ## [Unreleased]
 
 ### Eklendi
+- **Seçim ile uygulama ayrıldı:** izleme seçimi açıkken uygulama normal çalışır; seçmek için **⌘ basılı tutulur** (vurgu çıkar, tıklama uygulamaya gitmez), bırakınca tıklamalar yine uygulamaya geçer. Böylece menü açıp içindeki öğe seçilebilir. Tekerlek bir dış/iç katmana geçer, ⌘⌥ tıklama öğe ekler, ⌘ ile sürüklemek bölge seçer; vazgeçmek için Durdur ya da ⌃⌥R.
 - **İzleme seçiminde katman katman vurgu:** fareyle bir öğenin üstüne gelince (tıklamadan) onu saran bütün katmanlar pencereye kadar çizilir ve yolu yazılır: `Pencere › Grup › [Düğme "Gönder…"]`. ↑ ve ↓ yolda bir dışa ve içe geçer, tıklama işaretli katmanı seçer.
 - **Uzun takip:** takip edilen iş için kayıt saatlerce (en çok 6 saat) sürebilir: her an ekran görüntüsü alınmaz, yalnız durum değişince ve tıklamada; her durum satırının o anın görüntüsü olur. Takipte çerçeve kartın tamamını kapsar. PR birleşince ya da kapanınca takip kendiliğinden biter ve son hal formda açılır; 1 saat değişiklik olmazsa kayda not düşer. Menü çubuğunda "PR #387 · CI sürüyor · 1:02:03".
 - **İzlemede durum takibi:** takip edilen kartın durumu iki kaynaktan okunur: ekrandaki yazısı (saniyede bir; düğme yazıları sayılmaz) ve kartta PR adresi varsa GitHub (`gh pr view`, 30 sn'de bir, yalnız okuma). Zaman çizgisine `DURUM` satırları düşer: "ekran: açık → CI sürüyor (2 dk sonra)", geri dönüşler "⟲ … 2. kez", ekran ile GitHub uzun süre farklıysa "ayrışma". Evidence ağa yalnız burada, takip sürerken ve senin `gh` girişinle çıkar.
@@ -52,6 +53,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - CSS renkleri tasarım jetonlarına taşındı.
 
 ### Düzeltildi
+- İzleme seçiminde tarayıcıdaki bazı düğmeler vurgulanmıyordu: Chrome büyük bir çizimin üstündeki düğme yerine çizimi, bazen de farenin önceki yerindeki öğeyi bildiriyor. Cevap artık sayfanın öğe ağacıyla düzeltilir ve fare durunca yeniden sorulur. İçi okunamayan büyük çizimlerde (canvas, resim sayılan SVG) bu, yolun yanında yazar.
 - **İzin verilmemiş uygulamada öğe seçimi sessizce çalışmıyordu:** macOS 27 Erişilebilirlik iznini hedef uygulama başına da veriyor. İzin artık izlenen uygulamadan gerçekten okuyarak denetlenir; izin yoksa seçim ekranı farenin yanında nedenini yazar. Ayarlar'daki izin satırında **Ayarları aç** düğmesi izin verilmişken de durur (yeni uygulama eklemek için).
 - İzleme seçiminde vurgu, Evidence öne gelemese de fareyi izler.
 - İzleme seçiminde web içerikli uygulamalarda (KeyLab, Tauri gibi WebKit görünümlü uygulamalar) öğeye tıklayınca öğe yerine bütün pencere seçiliyordu: WebKit erişilebilirlik ağacını ilk sorguda kuruyor. Seçici artık uygulamaya ilk dokunuşta ağaç hazır olana kadar kısa süre bekliyor.
