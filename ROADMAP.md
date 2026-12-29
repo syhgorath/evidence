@@ -70,9 +70,13 @@ Bitti: yeni bir repoda `evidence link` → yeni Claude oturumu → "bulgulara ba
   çoklu seçim (↑/↓/⌥), kimlik (`PR #387`) ve arayüz yeniden çizilince yeniden bulma, ekran + `gh pr view` (salt
   okuma) durumları, geri dönüşler ve süreler, 6 saate kadar kontrol noktalı kayıt, birleşti/kapandı'da biter.
   Gerileme mutantları (`testdata/mutants.txt`) her hata düzeltmesiyle büyür.
-- [ ] **Takibi gerçek GitArc'ta denemek** (sıradaki, kullanıcıda): Chrome'un erişilebilirlik ağacında kimlik çıkıyor
-  mu, GitArc kartlarında PR adresi var mı (yoksa GitHub durumu okunmaz; adres başka yoldan bulunmalı), GitArc'ın
-  gerçek durum yazıları tanınıyor mu.
+- [~] **Takibi gerçek GitArc'ta denemek** (2026-12-29; ayrıntı `docs/izleme.md` "Gerçek GitArc denemeleri"): öğe seçimi
+  ve kayıt çalışıyor. Kalan: düzeltmeden sonra bir PR kartında numaranın izlendiğini görmek (kullanıcıda) ve GitArc'ın
+  gerçek durum yazılarının tanınması.
+- [ ] Takip kapsamı: kimlik seçilen yazının içindeyse kapsam yazıda kalıyor (68×6 pt); kartın tamamına çıkmalı.
+- [ ] Bulgu başlığı seçilen öğenin adını korumalı (öğe kaybolunca yerindeki alanın adı yazılıyor).
+- [ ] GitArc kartlarına PR adresi (GitArc reposunda): olmadan GitHub durumu okunamıyor.
+- [ ] ⌃⌥E ile hızlı kayıttan vazgeçince arkada açık olan Evidence penceresi de gizleniyor.
 - [ ] OCR ile takip kimliği (erişilebilirlik izni yokken).
 - [ ] Aşama 3, içeriden kayıt: izleme başlarken uygulamaya "kaydet", Durdur'da "ver"; dışarıdan görülemeyenler
   (isteklerin içeriği, kod konumu, alt süreç çıktısı). Paket mi protokol mü burada karara bağlanır.
@@ -101,6 +105,7 @@ Bitti: KeyLab'da kısayol → bulgu evidence'ta, bağlamda ekran + sürüm + son
 
 ## 5. Dağıtım
 
+- [ ] **0.3.0 sürümü** (sıradaki): `CHANGELOG.md` `[Unreleased]` birikti; `scripts/release.sh`, kullanıcı onayıyla.
 - [x] Sürümleme ve `CHANGELOG.md`.
 - [x] Sürüm betiği (`scripts/release.sh`): `Evidence.app` zip + CGO'suz CLI ikilileri + SHA256, etiket ve Release. Kalan: GitHub Actions'ta otomatik derleme, imzalı özet.
 - [ ] Uygulama içi güncelleme (KeyLab'daki imzalı güncelleme akışı örnek alınır; kendiliğinden ağa çıkmaz).

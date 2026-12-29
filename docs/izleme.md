@@ -1,8 +1,8 @@
 # İzleme modu (MR) — tasarım taslağı
 
-Durum (2026-12-25): **aşama 1** (dışarıdan arayüz), **aşama 2** (dışarıdan arka uç: süreç, ağ, günlük) ve **takip**
+Durum (2026-12-29): **aşama 1** (dışarıdan arayüz), **aşama 2** (dışarıdan arka uç: süreç, ağ, günlük) ve **takip**
 (bir işi, ör. GitArc'ta bir PR'ı son haline kadar izlemek) uygulandı; hepsi uçtan uca ve gerileme mutantlarıyla
-testli, gerçek GitArc'ta henüz denenmedi. Aşama 3 (içeriden kayıt) ve tarayıcı eklentisi sonra.
+testli. Aşama 3 (içeriden kayıt) ve tarayıcı eklentisi sonra. Gerçek kullanımda görülenler: "Gerçek GitArc denemeleri".
 Kod: `internal/watch` (saf mantık: kayıt, seçim, kimlik, durum), `cmd/evidence/watch_flow.go` (döngü),
 `watch_sample.go` (örnekler), `watch_target.go` (hedef, yeniden bulma), `track_darwin.go` / `track_gh.go` (takip
 durumu), `watch_darwin.go` (çerçeve, panel), `overlay_darwin.go` + `pick_darwin.go` (seçim ekranı), `probe_*.go`
@@ -217,6 +217,25 @@ Gizlilik: Evidence ağa yalnız takip sırasında ve yalnız kullanıcının `gh
 tek komut `gh pr view <adres> --json …`, adres tam bir GitHub PR adresi olarak doğrulanır, kabuk kullanılmaz; yazma
 komutu (`gh pr merge`, `edit`…) hiç çalıştırılmaz (`TestGHArgsReadOnly`, sahte `gh`'nin günlüğü ve mutantla
 denetlenir).
+
+## Gerçek GitArc denemeleri (2026-12-29, GitArc.app 0.10.20)
+
+Çalıştığı görülenler: ⌘ basılıyken vurgu, "⬆ Push main" düğmesinin seçilip kaydedilmesi (push'un `git`/`gh` komutları
+zaman çizgisinde), Durdur'dan sonra Evidence penceresinin arkadaki yerine dönmesi, listedeki süreler.
+
+Bulunup düzeltilenler: "✓ #216 feat/…" yazısında numaranın atlanması, erken Başla'da karesiz takip kaydı, gizli
+pencerenin Dock'tan gelmemesi (hepsinin mutantı var).
+
+Açık kalanlar:
+
+- **PR kartında takip düzeltmeden sonra denenmedi.** Panelde "#216" gibi bir numara görünmeli.
+- **Kapsam kart değil, yazının kendisi olabilir:** kimlik seçilen yazının içindeyse en küçük kapsayıcı o yazıdır.
+  #216'da kapsam 68×6 pt çıktı: görüntü çok küçüktü ve ekrandan durum okunamadı. Numara düzeltmesi bunu değiştirmez.
+- **GitHub durumu okunmaz:** GitArc kartlarında PR adresi yok; adresin eklenmesi GitArc'ta ayrı iş.
+- **Bulgu başlığı yanlış öğeyi alabilir:** düğme push'tan sonra kaybolunca başlık yerindeki alanın adı oldu
+  (`Group "Parabolik Git Dallanma Grafiği"`); seçilen öğenin adı kalmalı.
+
+Erişilebilirlik izni macOS 27'de hedef uygulama başına verilir; öğe seçilemiyorsa önce o uygulamanın iznine bakın.
 
 ## Açık sorular
 
