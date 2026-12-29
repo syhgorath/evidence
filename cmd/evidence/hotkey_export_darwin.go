@@ -22,7 +22,7 @@ func evidenceMenuCapture() {
 
 //export evidenceSelectionDone
 func evidenceSelectionDone(ok C.int, x, y, w, h C.double) {
-	go selectionDone(ok == 1, float64(x), float64(y), float64(w), float64(h))
+	go selectionDone(ok != 0, ok == 2, float64(x), float64(y), float64(w), float64(h))
 }
 
 //export evidenceWatchStopPressed

@@ -28,9 +28,10 @@ import (
 // komutları: "cover" (önüne opak yeşil pencere), "ghost" (önüne neredeyse saydam pencere), "uncover" (önündekini
 // kaldır), "shift" (kartı 10 nokta sağa kaydır), "rebuild" (kartı ve düğmelerini kaldırıp aynı başlıkla başka yerde
 // yeniden kur: eski erişilebilirlik öğeleri geçersizleşir, web arayüzünün yeniden çizilmesi gibi), "where" (kart ve
-// düğmelerin ekran yeri, Quartz: "ad x y w h"), "status <yazı>" (kartın durum yazısı), "title <yazı>" (kartın başlığı). Kartta PR adresi yazılıdır.
+// düğmelerin ekran yeri, Quartz: "ad x y w h"), "status <yazı>" (kartın durum yazısı), "title <yazı>" (kartın başlığı), "still" (öne gelmeyi bırak), "half" (yalnız sağını örten pencere kalır). Kartta PR adresi yazılıdır.
 const e2eTargetSrc = `#import <Cocoa/Cocoa.h>
 static NSWindow *cover = nil;
+static BOOL still = NO; // pencere artık kendini öne almaz
 static NSBox *card = nil;
 static NSButton *createB = nil, *mergeB = nil;
 static NSTextField *statusL = nil;
@@ -68,11 +69,16 @@ static void command(NSString *c, NSWindow *w) {
 	if ([c isEqualToString:@"uncover"]) { [cover orderOut:nil]; return; }
 	if ([c isEqualToString:@"shift"]) { [card setFrameOrigin:NSMakePoint(card.frame.origin.x + 10, card.frame.origin.y)]; return; }
 	if ([c isEqualToString:@"where"]) { where(@"card", card); where(@"create", createB); where(@"merge", mergeB); fflush(stdout); return; }
+	if ([c isEqualToString:@"still"]) { still = YES; return; }
+	BOOL half = [c isEqualToString:@"half"];
+	if (half) { still = YES; [w orderOut:nil]; }
 	BOOL ghost = [c isEqualToString:@"ghost"];
-	if (!ghost && ![c isEqualToString:@"cover"]) return;
+	if (!ghost && !half && ![c isEqualToString:@"cover"]) return;
 	if (cover == nil) cover = [[NSWindow alloc] initWithContentRect:w.frame styleMask:NSWindowStyleMaskBorderless
 		backing:NSBackingStoreBuffered defer:NO];
-	[cover setFrame:w.frame display:YES];
+	NSRect f = w.frame;
+	if (half) { f.origin.x += 80; f.size.width -= 80; }
+	[cover setFrame:f display:YES];
 	cover.backgroundColor = [NSColor colorWithSRGBRed:0 green:1 blue:0 alpha:1];
 	cover.alphaValue = ghost ? 0.05 : 1;
 	[cover orderFrontRegardless];
@@ -92,7 +98,7 @@ int main(void) { @autoreleasepool {
 		n++;
 		w.backgroundColor = (n % 2) ? [NSColor systemRedColor] : [NSColor systemBlueColor];
 		// test, kullanıcının o sırada kullandığı uygulamaların (öne gelen pencerelerinin) arkasında kalmasın
-		[w orderFrontRegardless];
+		if (!still) [w orderFrontRegardless];
 		if (cover.isVisible) [cover orderFrontRegardless];
 	}];
 	dispatch_async(dispatch_get_global_queue(0, 0), ^{

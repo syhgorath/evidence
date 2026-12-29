@@ -53,6 +53,8 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - CSS renkleri tasarım jetonlarına taşındı.
 
 ### Düzeltildi
+- Bölge seçimi başka bir uygulamadan (ör. KeyLab'ın "Hata bildir" düğmesi) başlayınca Esc vazgeçirmiyordu.
+- Tıklanarak seçilen pencerenin önünde başka bir uygulama varsa onun görüntüsü ve yazıları bulguya giriyordu; artık yalnız seçilen pencere alınır. Sürüklenen bölge ekranda göründüğü gibi alınır.
 - ⌃⌥E ile hızlı kayıttan ya da adaptörün bölge seçiminden vazgeçince, arkada açık olan Evidence penceresi gizlenmiyor.
 - PR takibi kartın tamamını kapsar: kapsam numaranın yazısında (68×6) kalıyor, görüntü çok küçük çıkıyor ve durum okunamıyordu. Kartların ayrı bir öğe olmadığı arayüzlerde (GitArc'ın tuvali) bir kartın düğmesi seçilince ilk PR'ın izlenmesi de düzeldi; hangi karta ait olduğu bilinmeyen öğede takip başlamaz.
 - PR kartındaki commit başlığı ve dal adı ("fix: closed tab") artık PR durumu sanılmaz.

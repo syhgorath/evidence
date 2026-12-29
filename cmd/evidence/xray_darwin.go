@@ -103,13 +103,15 @@ static NSDictionary *evidenceAppInfo(pid_t pid) {
 	return d;
 }
 
-// evidenceWindowInfo: Quartz noktasındaki (kendi süreç dışı) pencerenin sahibi ve başlığı.
-static pid_t evidenceWindowInfo(CGPoint q, NSString **title) {
+// evidenceWindowInfo: Quartz noktasındaki (kendi süreç dışı) pencerenin sahibi ve başlığı. onlyPid > 0: yalnız o
+// uygulamanın penceresi (önündeki başka pencerenin başlığı alınmaz).
+static pid_t evidenceWindowInfo(CGPoint q, int onlyPid, NSString **title) {
 	pid_t pid = 0;
 	CFArrayRef list = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID);
 	if (list == NULL) return 0;
 	for (NSDictionary *w in (NSArray *)list) {
 		if ([w[(id)kCGWindowOwnerPID] intValue] == getpid() || [w[(id)kCGWindowLayer] intValue] != 0) continue;
+		if (onlyPid > 0 && [w[(id)kCGWindowOwnerPID] intValue] != onlyPid) continue;
 		CGRect r;
 		if (!CGRectMakeWithDictionaryRepresentation((CFDictionaryRef)w[(id)kCGWindowBounds], &r) || !CGRectContainsPoint(r, q)) continue;
 		pid = [w[(id)kCGWindowOwnerPID] intValue];
@@ -130,7 +132,7 @@ static char *evidenceXRayJSON(double x, double y, double w, double h, int onlyPi
 		out[@"region"] = @{@"x": @((int)x), @"y": @((int)y), @"w": @((int)w), @"h": @((int)h)};
 		CGPoint center = CGPointMake(x + w / 2, y + h / 2);
 		NSString *title = nil;
-		pid_t pid = evidenceWindowInfo(center, &title);
+		pid_t pid = evidenceWindowInfo(center, onlyPid, &title);
 		if (onlyPid > 0) pid = onlyPid;
 		if (title) out[@"window"] = title;
 		if (AXIsProcessTrusted()) {
@@ -245,10 +247,8 @@ import (
 	"evidence/internal/watch"
 )
 
-// xrayRegion: bölgenin x-ray'i (temizlenmemiş; çağıran store.SanitizeXRay'den geçirir). Arka planda çağrılabilir.
-func xrayRegion(r store.XRayRect) *store.XRay { return xrayRegionOf(r, 0) }
-
-// xrayRegionOf: yalnız pid uygulamasının öğeleriyle (0: en üstteki ne ise).
+// xrayRegionOf: bölgenin x-ray'i, yalnız pid uygulamasının öğeleriyle (0: en üstteki ne ise). Temizlenmemiş; çağıran
+// store.SanitizeXRay'den geçirir. Arka planda çağrılabilir.
 func xrayRegionOf(r store.XRayRect, pid int) *store.XRay {
 	cs := C.evidenceXRayJSON(C.double(r.X), C.double(r.Y), C.double(r.W), C.double(r.H), C.int(pid))
 	if cs == nil {

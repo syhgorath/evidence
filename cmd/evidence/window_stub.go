@@ -29,12 +29,13 @@ func setLoginItem(on bool) error                   { return errors.New("yalnız 
 func unregisterHotkey()                            {}
 func registerHotkey(h hotkeySpec, fn func()) error { return errors.New("yalnız Evidence.app içinde") }
 
-func selectRegion(dispatch func(func())) (store.XRayRect, error) {
-	return store.XRayRect{}, errors.New("bölge seçimi yalnız Evidence.app içinde")
+func selectRegion(dispatch func(func())) (regionPick, error) {
+	return regionPick{}, errors.New("bölge seçimi yalnız Evidence.app içinde")
 }
-func restoreWindows()                            {}
-func xrayRegion(r store.XRayRect) *store.XRay    { return nil }
-func accessibilityPermission(prompt bool) string { return "unknown" }
+func restoreWindows()                                    {}
+func xrayRegionOf(r store.XRayRect, pid int) *store.XRay { return nil }
+func windowCovered(wid uint32) bool                      { return false }
+func accessibilityPermission(prompt bool) string         { return "unknown" }
 
 var errSelectionCancelled = errors.New("seçim iptal edildi")
 

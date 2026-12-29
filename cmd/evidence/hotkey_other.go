@@ -31,11 +31,12 @@ func setLoginItem(on bool) error    { return errors.New("yalnız macOS") }
 func pickFolder() pickedFolder      { return pickedFolder{} }
 func unregisterHotkey()             {}
 
-func selectRegion(dispatch func(func())) (store.XRayRect, error) {
-	return store.XRayRect{}, errors.New("bölge seçimi yalnız macOS'ta")
+func selectRegion(dispatch func(func())) (regionPick, error) {
+	return regionPick{}, errors.New("bölge seçimi yalnız macOS'ta")
 }
-func restoreWindows()                            {}
-func xrayRegion(r store.XRayRect) *store.XRay    { return nil }
-func accessibilityPermission(prompt bool) string { return "unknown" }
+func restoreWindows()                                    {}
+func xrayRegionOf(r store.XRayRect, pid int) *store.XRay { return nil }
+func windowCovered(wid uint32) bool                      { return false }
+func accessibilityPermission(prompt bool) string         { return "unknown" }
 
 var errSelectionCancelled = errors.New("seçim iptal edildi")

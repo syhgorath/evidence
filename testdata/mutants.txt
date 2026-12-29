@@ -880,3 +880,47 @@ expect: --- FAIL: TestCaptureCancelKeepsBackgroundWindow/adaptör
 	giveBack := giveBackFunc(dispatch)
 --- new
 	giveBack := func() { dispatch(hideApp) }
+
+=== secimde-esc-calismiyor
+bug: adaptörden başlayan bölge seçiminde Evidence öne gelemeyince Esc vazgeçirmiyordu (gerçek kullanım, KeyLab, 2026-12-29)
+file: cmd/evidence/overlay_win_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestSelectionTakesKeyboardInBackground$' ./cmd/evidence
+expect: --- FAIL: TestSelectionTakesKeyboardInBackground
+--- old
+	if (!watch) style |= NSWindowStyleMaskNonactivatingPanel;
+--- new
+
+
+=== ondeki-uygulama-goruntude
+bug: tıklanan pencerenin önündeki uygulama görüntüye giriyordu (gerçek kullanım, KeyLab, 2026-12-29)
+file: cmd/evidence/capture_flow.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWindowCaptureExcludesCoveringApp$' ./cmd/evidence
+expect: --- FAIL: TestWindowCaptureExcludesCoveringApp
+--- old
+	if p.wid != 0 && windowCovered(p.wid) {
+--- new
+	if p.wid != 0 && p.pid == 0 {
+
+=== ondeki-uygulama-ogelerde
+bug: tıklanan pencerenin önündeki uygulamanın öğeleri x-ray'e giriyordu (gerçek kullanım, KeyLab, 2026-12-29)
+file: cmd/evidence/capture_flow.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWindowCaptureExcludesCoveringApp$' ./cmd/evidence
+expect: --- FAIL: TestWindowCaptureExcludesCoveringApp
+--- old
+	x := xrayRegionOf(p.rect, p.pid)
+--- new
+	x := xrayRegionOf(p.rect, 0)
+
+=== ondeki-pencerenin-basligi
+bug: x-ray'in pencere başlığı öndeki uygulamadan okunuyordu (gerçek kullanım, KeyLab, 2026-12-29)
+file: cmd/evidence/xray_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWindowCaptureExcludesCoveringApp$' ./cmd/evidence
+expect: --- FAIL: TestWindowCaptureExcludesCoveringApp
+--- old
+		if (onlyPid > 0 && [w[(id)kCGWindowOwnerPID] intValue] != onlyPid) continue;
+--- new
+

@@ -42,10 +42,12 @@ static CGWindowID evidenceSelWid = 0;
 
 // Nokta dönüşümü ve noktadaki pencere: overlay_win_darwin.go.
 extern NSPoint evidenceToQuartz(NSPoint p);
+extern NSWindow *evidenceMakeOverlay(NSScreen *screen, int watch); // çağıranın (retain)
 extern NSRect evidenceWindowAtPoint(NSPoint q, pid_t *pid, CGWindowID *wid);
 static NSRect evidenceWindowAt(NSPoint q) { return evidenceWindowAtPoint(q, &evidenceSelPid, &evidenceSelWid); }
 
 extern void evidenceHideHint(void);
+// ok: 0 vazgeçildi, 1 bölge, 2 tıklanan pencere (evidenceTakeSelTarget).
 static void evidenceFinishSelection(int ok, NSRect quartz) {
 	evidenceHideHint();
 	evidenceSelView = nil;
@@ -54,13 +56,6 @@ static void evidenceFinishSelection(int ok, NSRect quartz) {
 	[evidenceOverlays removeAllObjects];
 	evidenceSelectionDone(ok, quartz.origin.x, quartz.origin.y, quartz.size.width, quartz.size.height);
 }
-
-// Kenarlıksız pencere varsayılan olarak anahtar pencere olamaz; o zaman Esc katmana hiç ulaşmıyordu.
-@interface EvidenceOverlayWindow : NSWindow
-@end
-@implementation EvidenceOverlayWindow
-- (BOOL)canBecomeKeyWindow { return YES; }
-@end
 
 // İpucu şeridi, fare izleme alanı ve öne gelme: overlay_ui_darwin.go.
 extern void evidenceShowHint(NSScreen *screen, int watch);
@@ -183,7 +178,7 @@ extern void evidenceDrawTrail(NSRect r, NSRect bounds, const char *text);
 			if ([self finishPick]) return;
 		}
 		NSRect win = evidenceWindowAt(q);
-		evidenceFinishSelection(win.size.width > 0, win);
+		evidenceFinishSelection(win.size.width > 0 ? 2 : 0, win);
 		return;
 	}
 	NSPoint topLeft = evidenceToQuartz(NSMakePoint(NSMinX(inScreen), NSMaxY(inScreen)));
@@ -247,7 +242,7 @@ static int evidenceSelPassesClicks(void) {
 }
 
 // evidenceStartSelection: Evidence pencerelerini gizler, her ekrana seçim katmanı açar. watch: izleme modu.
-static void evidenceStartSelection(int watch) {
+void evidenceStartSelection(int watch) {
 	evidenceSelWatch = watch;
 	evidenceSelHeld = watch ? 0 : 1;
 	// cgo ARC'sız derler: statik diziler alloc/init ile (autorelease edilmesinler)
@@ -263,14 +258,7 @@ static void evidenceStartSelection(int watch) {
 		if ([w canBecomeMainWindow] && ([w isVisible] || [w isMiniaturized])) { [evidenceHiddenWindows addObject:w]; [w orderOut:nil]; }
 	}
 	for (NSScreen *screen in [NSScreen screens]) {
-		NSWindow *w = [[EvidenceOverlayWindow alloc] initWithContentRect:screen.frame styleMask:NSWindowStyleMaskBorderless
-			backing:NSBackingStoreBuffered defer:NO];
-		w.level = NSScreenSaverWindowLevel;
-		w.opaque = NO;
-		w.backgroundColor = [NSColor clearColor];
-		w.hasShadow = NO;
-		w.releasedWhenClosed = NO;
-		w.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary;
+		NSWindow *w = evidenceMakeOverlay(screen, watch);
 		EvidenceSelectView *v = [[EvidenceSelectView alloc] initWithFrame:NSMakeRect(0, 0, screen.frame.size.width, screen.frame.size.height)];
 		w.contentView = v;
 		// Fare hareketi izleme alanından gelir: Evidence öne gelemese de çalışır (acceptsMouseMovedEvents yalnız anahtar
@@ -310,8 +298,21 @@ static int evidenceSelHoverAt(double x, double y) {
 	return 0;
 }
 
+// evidenceSelKey: Esc katmana gelir mi (anahtar pencere); evidenceSelClickAt: Quartz noktasına tek tıklama (ikisi de test).
+static int evidenceSelKey(void) { return evidenceOverlays.count > 0 && [NSApp keyWindow] == evidenceOverlays[evidenceOverlays.count - 1]; }
+static void evidenceSelClickAt(double x, double y) {
+	NSWindow *w = evidenceOverlays[0]; // [NSScreen screens][0]: Quartz başlangıcı bu ekranda
+	NSPoint p = [w convertPointFromScreen:evidenceToQuartz(NSMakePoint(x, y))]; // dönüşüm iki yönde aynı
+	NSEventType kinds[] = {NSEventTypeLeftMouseDown, NSEventTypeLeftMouseUp};
+	for (int i = 0; i < 2; i++) {
+		NSEvent *e = [NSEvent mouseEventWithType:kinds[i] location:p modifierFlags:0 timestamp:0
+			windowNumber:w.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
+		if (i == 0) [w.contentView mouseDown:e]; else [w.contentView mouseUp:e];
+	}
+}
+
 // evidenceTakeSelTarget: izleme seçiminin sahibi süreç ve penceresi.
-static void evidenceTakeSelTarget(int *pid, unsigned int *wid) {
+void evidenceTakeSelTarget(int *pid, unsigned int *wid) {
 	*pid = evidenceSelPid;
 	*wid = evidenceSelWid;
 }
@@ -323,61 +324,6 @@ static void evidenceRestoreWindows(void) {
 }
 */
 import "C"
-
-import (
-	"errors"
-	"time"
-	"unsafe"
-
-	"evidence/internal/store"
-)
-
-// selectRegion: seçim katmanını açar ve kullanıcının seçimini bekler (goroutine'den çağrılır).
-func selectRegion(dispatch func(func())) (store.XRayRect, error) { return selectWith(dispatch, false) }
-
-// selectWatchTarget: izleme modunda seçim (öğe, pencere ya da bölge).
-func selectWatchTarget(dispatch func(func())) (watchTarget, error) {
-	r, err := selectWith(dispatch, true)
-	if err != nil {
-		return watchTarget{}, err
-	}
-	var pid C.int
-	var wid C.uint
-	var els []unsafe.Pointer
-	ch := make(chan struct{})
-	dispatch(func() { C.evidenceTakeSelTarget(&pid, &wid); els = takePicked(); close(ch) })
-	<-ch
-	return watchTarget{rect: r, pid: int(pid), wid: uint32(wid), elems: els}, nil
-}
-
-func selectWith(dispatch func(func()), watch bool) (store.XRayRect, error) {
-	mode := C.int(0) // 1: izleme; 2: izleme ama öğeler okunamıyor (ipucu izni anlatır)
-	if watch {
-		mode = 1
-		if accessibilityPermission(false) != "granted" {
-			mode = 2
-		}
-	}
-	ch := make(chan selection, 1)
-	selMu.Lock()
-	if selCh != nil {
-		selMu.Unlock()
-		return store.XRayRect{}, errors.New("başka bir seçim sürüyor")
-	}
-	selCh = ch
-	selMu.Unlock()
-	dispatch(func() { C.evidenceStartSelection(mode) })
-	select {
-	case s := <-ch:
-		if !s.ok {
-			return store.XRayRect{}, errSelectionCancelled
-		}
-		return s.rect, nil
-	case <-time.After(3 * time.Minute):
-		dispatch(func() { C.evidenceCancelSelection() })
-		return store.XRayRect{}, errSelectionCancelled
-	}
-}
 
 // restoreWindows: seçimden önce açık olan Evidence pencerelerini geri getirir (ana iş parçacığında).
 func restoreWindows() { C.evidenceRestoreWindows() }
@@ -391,6 +337,8 @@ func selTracksMouse() (open, tracks bool) {
 	return r >= 0, r == 1
 }
 
+func selKey() bool             { return C.evidenceSelKey() == 1 }
+func selClickAt(x, y int)      { C.evidenceSelClickAt(C.double(x), C.double(y)) }
 func selHoverAt(x, y int) bool { return C.evidenceSelHoverAt(C.double(x), C.double(y)) == 1 }
 
 // selHold: izleme seçiminde ⌘ basılmış / bırakılmış gibi (test); selPassesClicks: tıklamalar uygulamaya mı gidiyor.
