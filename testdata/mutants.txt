@@ -757,3 +757,36 @@ expect: not ok 2 - refreshAgo
     if (text === n.dataset.agoText) continue;
 --- new
     if (n.dataset.agoText) continue;
+
+=== takip-isaretten-sonra-numara
+bug: "✓ #216 feat/duvar-kura…" yazısında numara atlanıp kesik dal adı izleniyordu (gerçek kullanım, GitArc, 2026-12-29)
+file: internal/watch/ident.go
+run: go test -count=1 -run '^TestFindKey$' ./internal/watch
+expect: --- FAIL: TestFindKey
+--- old
+	numKey    = regexp.MustCompile(`(?i)(?:\b(PR|MR|issue)\s*)?#(\d{1,7})\b`) // "✓ #216 feat/x": numaranın önü işaret olabilir
+--- new
+	numKey    = regexp.MustCompile(`(?i)\b(PR|MR|issue)?\s*#(\d{1,7})\b`)
+
+=== erken-basla-karesiz
+bug: Başla ilk örnekten önce gelince takip kaydı karesiz kalıp Durdur'da atılıyordu (gerçek kullanım, GitArc, 2026-12-29)
+file: cmd/evidence/watch_flow.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestBeginBeforeFirstSample$' ./cmd/evidence
+expect: --- FAIL: TestBeginBeforeFirstSample
+--- old
+		s := w.sample()
+		w.armed = &s
+--- new
+		w.armed = &watch.Sample{}
+
+=== dock-pencereyi-acmiyor
+bug: gizli pencere Dock simgesine tıklayınca geri gelmiyordu (gerçek kullanım, 2026-12-29)
+file: cmd/evidence/reopen_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestReopenShowsWindow$' ./cmd/evidence
+expect: --- FAIL: TestReopenShowsWindow
+--- old
+func handleReopen() { C.evidenceHandleReopen() }
+--- new
+func handleReopen() {}

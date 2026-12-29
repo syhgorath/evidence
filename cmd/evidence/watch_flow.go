@@ -267,7 +267,11 @@ func (w *watcher) begin() {
 		w.rec.Note(0, "takip edilen: "+w.ident.Key)
 	}
 	w.trackStart()
-	if w.armed != nil && len(w.armed.PNG) > 0 {
+	if w.armed == nil { // Başla ilk örnekten önce geldi; takipte kare yalnız durum değişince alınır, kayıt karesiz kalırdı
+		s := w.sample()
+		w.armed = &s
+	}
+	if len(w.armed.PNG) > 0 {
 		before := *w.armed
 		before.At = 0
 		w.add(before)

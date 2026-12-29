@@ -32,14 +32,14 @@ static void evidenceOrderFrontWindows(void) {
 	}
 }
 
-static void evidenceShowWindow(void) {
+void evidenceShowWindow(void) { // reopen_darwin.go da çağırır
 	[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
 	[NSApp unhide:nil];
 	evidenceOrderFrontWindows();
 	[NSApp activateIgnoringOtherApps:YES];
 }
 
-static void evidenceHideWindow(void) {
+void evidenceHideWindow(void) {
 	for (NSWindow *w in [NSApp windows]) [w orderOut:nil];
 	[NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
 }
@@ -246,6 +246,7 @@ func installStatusItem(hotkeyLabel string, onCapture func(), watchLabel string, 
 	defer C.free(unsafe.Pointer(cs))
 	defer C.free(unsafe.Pointer(cw))
 	C.evidenceInstallStatusItem(cs, cw)
+	handleReopen()
 }
 
 func fireMenuWatch() {

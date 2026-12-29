@@ -53,6 +53,9 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - CSS renkleri tasarım jetonlarına taşındı.
 
 ### Düzeltildi
+- PR takibi, numaranın önünde işaret olan kartta ("✓ #216 feat/…") numarayı atlayıp kesik dal adını izliyordu.
+- PR takibinde Başla'ya seçimden hemen sonra basılınca ve durum değişmeyince kayıt Durdur'da sessizce atılıyordu.
+- Gizlenmiş Evidence penceresi Dock simgesine tıklayınca geri gelmiyordu.
 - İzleme seçiminde ⌘'ye basıp hemen tıklayınca tıklama uygulamaya kaçabiliyordu; tuşa artık dört kat sık bakılır.
 - Evidence başka bir uygulamanın arkasında açıkken izleme seçiminden vazgeçilince (Durdur, Esc) penceresi kayboluyordu; artık arkadaki yerine döner.
 - Açık duran pencerede listedeki süreler ("34 dk önce") güncellenmiyordu.

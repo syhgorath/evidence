@@ -37,7 +37,7 @@ const (
 )
 
 var (
-	numKey    = regexp.MustCompile(`(?i)\b(PR|MR|issue)?\s*#(\d{1,7})\b`)
+	numKey    = regexp.MustCompile(`(?i)(?:\b(PR|MR|issue)\s*)?#(\d{1,7})\b`) // "✓ #216 feat/x": numaranın önü işaret olabilir
 	branchKey = regexp.MustCompile(`\b(?:feat|fix|chore|docs|refactor|test|perf|ci|build|release|hotfix)/[\w.\-/]*\w`)
 )
 

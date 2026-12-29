@@ -46,6 +46,7 @@ func cardTree(prefix, key string, x int) infoTree {
 func TestFindKey(t *testing.T) {
 	for in, want := range map[string]string{
 		"PR #387 · Parsel": "PR #387", "pr  #12 açık": "PR #12", "Issue #9": "ISSUE #9", "kuyruk #44 durdu": "#44",
+		"✓ #216 feat/duvar-kura…": "#216", "#7 hazır": "#7", "(#8)": "#8",
 		"dal feat/takip-modu hazır": "feat/takip-modu", "fix/ci. bitti": "fix/ci", "renk #fff": "", "sürüm 1.2": "",
 	} {
 		if got := FindKey(in); got != want {
