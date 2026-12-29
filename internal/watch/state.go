@@ -50,8 +50,13 @@ var screenRules = []struct {
 	{regexp.MustCompile(`(?i)(^|\s)açık(\s|$)|\bopen\b`), StOpen},
 }
 
+var commitLine = regexp.MustCompile(`(?m)^\s*(?:feat|fix|chore|docs|refactor|test|perf|ci|build|release|hotfix|style|revert)(?:\([^)\n]*\))?!?: .*$`)
+
 // ScreenState: kartın (düğme dışı) yazısından durum; tanınmazsa false.
+// Dal adları ve commit başlıkları ("fix: closed tab") durum sayılmaz: kartta PR'ın kendi durumu gibi okunup takibi
+// bitirebilirler.
 func ScreenState(text string) (PRState, bool) {
+	text = branchKey.ReplaceAllString(commitLine.ReplaceAllString(text, ""), "")
 	for _, r := range screenRules {
 		if r.re.MatchString(text) {
 			return r.st, true

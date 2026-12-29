@@ -53,6 +53,9 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - CSS renkleri tasarım jetonlarına taşındı.
 
 ### Düzeltildi
+- PR takibi kartın tamamını kapsar: kapsam numaranın yazısında (68×6) kalıyor, görüntü çok küçük çıkıyor ve durum okunamıyordu. Kartların ayrı bir öğe olmadığı arayüzlerde (GitArc'ın tuvali) bir kartın düğmesi seçilince ilk PR'ın izlenmesi de düzeldi; hangi karta ait olduğu bilinmeyen öğede takip başlamaz.
+- PR kartındaki commit başlığı ve dal adı ("fix: closed tab") artık PR durumu sanılmaz.
+- İzleme bulgusunun başlığı seçilen öğenin (ya da takip edilen işin) adıyla başlar: düğme sonradan kaybolunca yerindeki alanın adı yazılıyordu.
 - PR takibi, numaranın önünde işaret olan kartta ("✓ #216 feat/…") numarayı atlayıp kesik dal adını izliyordu.
 - PR takibinde Başla'ya seçimden hemen sonra basılınca ve durum değişmeyince kayıt Durdur'da sessizce atılıyordu.
 - Gizlenmiş Evidence penceresi Dock simgesine tıklayınca geri gelmiyordu.

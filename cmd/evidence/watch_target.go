@@ -39,7 +39,8 @@ func (w *watcher) describeTarget() string {
 	case w.hasIdent:
 		target = w.ident.Key
 	case w.mode == modeElem:
-		target = w.clickDesc(w.rect.X+w.rect.W/2, w.rect.Y+w.rect.H/2)
+		w.elemName = w.elemDesc()
+		target = w.elemName
 	case w.mode == modeWindow && xr != nil && xr.Window != "":
 		target = xr.Window
 	}
@@ -47,6 +48,30 @@ func (w *watcher) describeTarget() string {
 		return target
 	}
 	return app + " › " + target
+}
+
+// elemDesc: seçilen (ilk) öğenin rolü ve yazısı; yazısı yoksa ortasındaki öğenin.
+func (w *watcher) elemDesc() string {
+	if w.trusted {
+		if n := (axTree{w.t.pid}).Info(w.t.elem()); n.Text != "" {
+			name := []rune(n.Text)
+			return watch.DescribeElem(store.XRayElem{Role: n.Role, Title: string(name[:min(len(name), maxElemName)])})
+		}
+	}
+	return w.clickDesc(w.rect.X+w.rect.W/2, w.rect.Y+w.rect.H/2)
+}
+
+// maxElemName: öğe adının en çok bu kadar harfi (panel, not ve başlık için).
+const maxElemName = 80
+
+// noteTarget: kayda izlenenin adı; öğe sonradan kaybolsa da bulgunun başlığı bundan üretilir (suggestTitle).
+func (w *watcher) noteTarget() {
+	switch {
+	case w.hasIdent:
+		w.rec.Note(0, "takip edilen: "+w.ident.Key)
+	case w.mode == modeElem && w.elemName != "":
+		w.rec.Note(0, "izlenen: "+w.elemName)
+	}
 }
 
 // watchGoto: menüdeki izleme satırı: izlenen uygulamayı öne getirir, çerçeveyi gösterir (ana iş parçacığında).

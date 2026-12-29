@@ -66,6 +66,7 @@ type watcher struct {
 	idleNoted bool
 	scopeRect store.XRayRect                      // takipte kartın (kapsamın) son yeri
 	marks     []store.XRayRect                    // çoklu seçimde çerçevede işaretli öğe yerleri
+	elemName  string                              // seçilen öğenin adı (Button "Merge"); kimlik varsa boş
 	quiet     bool                                // Detay formunda Tamam: bulgu kaydedildi, form açılmaz
 	onDetail  func(shots [][]byte, x *store.XRay) // Detay: o ana kadarki hali forma gönderir
 	title     string                              // menü ve panelde: "Google Chrome › Button "Merge""
@@ -263,9 +264,7 @@ func (w *watcher) begin() {
 	}
 	w.recording, w.start = true, time.Now()
 	w.probeStart()
-	if w.hasIdent {
-		w.rec.Note(0, "takip edilen: "+w.ident.Key)
-	}
+	w.noteTarget()
 	w.trackStart()
 	if w.armed == nil { // Başla ilk örnekten önce geldi; takipte kare yalnız durum değişince alınır, kayıt karesiz kalırdı
 		s := w.sample()

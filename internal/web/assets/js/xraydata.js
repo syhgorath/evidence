@@ -46,12 +46,24 @@ export const TL_KINDS = { click: 'TIK', ui: 'ARAYÜZ', text: 'YAZI', frame: 'KAR
 // tlTime: kaydın başından saniye, Go TimelineEvent.Line ile aynı biçim (+2.10).
 export const tlTime = (ms) => `+${Math.floor(ms / 1000)}.${String(Math.floor((ms % 1000) / 10)).padStart(2, '0')}`;
 
-// suggestTitle: izleme kaydından başlık önerisi: son yeni çıkan yazı, yoksa son yeni öğe. Kaydın kendi özet
-// satırları ("+ … ve 16 satır daha") yazı sayılmaz.
+// watchedName: kaydın başındaki nottan izlenenin adı: seçilen öğe ('izlenen: Button "Merge"') ya da takip edilen iş.
+function watchedName(timeline) {
+  for (const e of timeline) {
+    if (e.kind !== 'note') continue;
+    const m = /^takip edilen: (.+)$/s.exec(e.text) || /^izlenen: \S+ "(.*)"$/s.exec(e.text);
+    if (m) return m[1].replace(/\\n/g, ' ').replace(/\\(["\\])/g, '$1').slice(0, 60);
+  }
+  return '';
+}
+
+// suggestTitle: izleme kaydından başlık önerisi: izlenenin adı ve son yeni çıkan yazı ("Merge: Kuyruk koşusu durdu");
+// ikisi de yoksa son yeni öğe. Kaydın kendi özet satırları ("+ … ve 16 satır daha") yazı sayılmaz.
 export function suggestTitle(timeline) {
   const rev = [...(timeline || [])].reverse();
+  const name = watchedName(timeline || []);
   const text = rev.find((e) => e.kind === 'text' && e.text.startsWith('+ ') && !e.text.startsWith('+ …'));
-  if (text) return text.text.slice(2).replace(/^"|"$/g, '').slice(0, 120);
+  if (text) return [name, text.text.slice(2).replace(/^"|"$/g, '')].filter(Boolean).join(': ').slice(0, 120);
+  if (name) return name;
   const ui = rev.find((e) => e.kind === 'ui' && e.text.startsWith('yeni öğe: '));
   return ui ? ui.text.slice('yeni öğe: '.length).slice(0, 120) : '';
 }

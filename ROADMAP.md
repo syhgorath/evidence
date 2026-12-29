@@ -73,9 +73,9 @@ Bitti: yeni bir repoda `evidence link` → yeni Claude oturumu → "bulgulara ba
 - [~] **Takibi gerçek GitArc'ta denemek** (2026-12-29; ayrıntı `docs/izleme.md` "Gerçek GitArc denemeleri"): öğe seçimi
   ve kayıt çalışıyor. Kalan: düzeltmeden sonra bir PR kartında numaranın izlendiğini görmek (kullanıcıda) ve GitArc'ın
   gerçek durum yazılarının tanınması.
-- [ ] Takip kapsamı: kimlik seçilen yazının içindeyse kapsam yazıda kalıyor (68×6 pt); kartın tamamına çıkmalı.
-- [ ] Bulgu başlığı seçilen öğenin adını korumalı (öğe kaybolunca yerindeki alanın adı yazılıyor).
-- [ ] GitArc kartlarına PR adresi (GitArc reposunda): olmadan GitHub durumu okunamıyor.
+- [x] Takip kapsamı kartın tamamı (kart ağaçta yoksa öğe dizisi, `internal/watch/card.go`).
+- [x] Bulgu başlığı seçilen öğenin adıyla başlar.
+- [ ] GitArc kartlarına PR adresi (olmadan GitHub durumu okunamıyor) ve `role="group"` + ad (GitArc reposunda).
 - [ ] ⌃⌥E ile hızlı kayıttan vazgeçince arkada açık olan Evidence penceresi de gizleniyor.
 - [ ] OCR ile takip kimliği (erişilebilirlik izni yokken).
 - [ ] Aşama 3, içeriden kayıt: izleme başlarken uygulamaya "kaydet", Durdur'da "ver"; dışarıdan görülemeyenler

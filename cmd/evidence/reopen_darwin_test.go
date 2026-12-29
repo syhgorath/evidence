@@ -4,6 +4,7 @@ package main
 
 import (
 	"testing"
+	"unsafe"
 
 	"evidence/internal/store"
 )
@@ -41,6 +42,26 @@ func TestBeginBeforeFirstSample(t *testing.T) {
 	}
 	if _, x := w.result(); countKind(x, store.TLClick) != 0 {
 		t.Fatal("tıklama beklenmiyordu")
+	}
+	onMainThread(func() { setWatchMenu("") })
+}
+
+// Kayıt, seçilen öğenin adıyla başlar; bulgunun başlığı ondan üretilir (gerçek kullanım, GitArc, 2026-12-29: düğme
+// push'tan sonra kaybolunca başlık altındaki alanın adı oluyordu).
+func TestRecordingNamesPickedElement(t *testing.T) {
+	requireAX(t)
+	tg := startE2ETarget(t)
+	tg.say(t, "title Parsel")
+	g := tg.where(t)
+	hoverOn(t, tg, g["create"])
+	var els []unsafe.Pointer
+	onMainThread(func() { pickFinish(); els = takePicked() })
+	w := newWatcher(watchTarget{rect: g["create"], pid: tg.pid, wid: tg.wid, elems: els}, mainDispatch)
+	defer releaseAll(els)
+	w.begin()
+	_, x := w.result()
+	if len(x.Timeline) == 0 || x.Timeline[0].Text != `izlenen: Button "Create PR"` {
+		t.Fatalf("ilk satır seçilen öğe değil: %+v", x.Timeline)
 	}
 	onMainThread(func() { setWatchMenu("") })
 }

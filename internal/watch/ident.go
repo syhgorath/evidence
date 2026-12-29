@@ -27,6 +27,7 @@ type Ident struct {
 	KeyDepth int        // kimliği taşıyan yazı kapsamın kaç seviye altında (yeniden bulmada önce o seviyeye çıkılır)
 	Up       []int      // her seçilen öğeden kapsama kaç seviye (0: öğenin kendisi)
 	Sigs     []NodeInfo // her seçilen öğenin rolü ve yazısı
+	Flat     bool       // kart ağaçta yok: kapsamın çocuklarının bir dizisi (card.go)
 }
 
 const (
@@ -71,30 +72,49 @@ func keyMatcher(key string) func(string) bool {
 }
 
 // Anchor: seçilen öğelerin kimliği: ilk öğeden yukarı doğru, yazısında (kendisi ve içindekiler) kimlik geçen en küçük
-// kapsayıcı kapsamdır; bütün seçilen öğeler onun içinde olmalı. Bulunamazsa false.
+// kapsayıcıdan karta çıkılır (cardAt); bütün seçilen öğeler onun içinde olmalı. Bulunamazsa false.
 func Anchor[H any](t TextTree[H], picked []H) (Ident, bool) {
 	if len(picked) == 0 {
 		return Ident{}, false
 	}
 	chain := ancestors(t, picked[0], maxScopeUp) // chain[0] öğenin kendisi
 	defer releaseFrom(t, chain, 1)
-	for _, a := range chain {
+	for i, a := range chain {
 		key := FindKey(subtreeText(t, a, maxSubtree))
 		if key == "" {
 			continue
 		}
-		id := Ident{Key: key, Scope: t.Info(a).Role, KeyDepth: keyDepth(t, a, key)}
-		for _, p := range picked {
-			up, ok := levelsTo(t, p, a, maxScopeUp)
-			if !ok {
-				return Ident{}, false // seçilenler aynı kartta değil
-			}
-			id.Up = append(id.Up, up)
-			id.Sigs = append(id.Sigs, t.Info(p))
+		c, ok := cardAt(t, chain, i, key)
+		if !ok {
+			return Ident{}, false
 		}
-		return id, true
+		return identIn(t, picked, chain[c.level], c)
 	}
 	return Ident{}, false
+}
+
+// identIn: seçilen öğelerin scope'a göre kimliği; aynı kartta değillerse false.
+func identIn[H any](t TextTree[H], picked []H, scope H, c card) (Ident, bool) {
+	id := Ident{Key: c.key, Scope: t.Info(scope).Role, KeyDepth: keyDepth(t, scope, c.key), Flat: c.flat}
+	for _, p := range picked {
+		up, ok := levelsTo(t, p, scope, maxScopeUp)
+		if !ok || (c.flat && !inFlat(t, p, up, c.key)) {
+			return Ident{}, false
+		}
+		id.Up = append(id.Up, up)
+		id.Sigs = append(id.Sigs, t.Info(p))
+	}
+	return id, true
+}
+
+// inFlat: p, up seviye üstündeki kapsamda key'in dizisinde mi.
+func inFlat[H any](t TextTree[H], p H, up int, key string) bool {
+	if up == 0 {
+		return false
+	}
+	run, ok := Members(t, p, Ident{Key: key, Up: []int{up}, Flat: true})
+	releaseFrom(t, run, 0)
+	return ok
 }
 
 // Refind: root'un (pencere) içinde kimliği taşıyan kapsamı ve onun içinde seçilen öğeleri bulur: kimliği taşıyan
@@ -109,17 +129,21 @@ func Refind[H any](t TextTree[H], root H, id Ident) ([]H, bool) {
 		}
 		chain := ancestors(t, n, maxRefindUp)
 		defer releaseFrom(t, chain, 1)
+		if id.Flat {
+			found = refindFlat(t, chain, id)
+			return found == nil
+		}
 		if d := id.KeyDepth; d < len(chain) && t.Info(chain[d]).Role == id.Scope { // yapı aynıysa tam yeri
-			if els, ok := pickIn(t, chain[d], id); ok {
+			if els, ok := pickIn(t, chain[d:d+1], id); ok {
 				found = els
 				return false
 			}
 		}
-		for _, a := range chain {
+		for i, a := range chain {
 			if t.Info(a).Role != id.Scope {
 				continue
 			}
-			if els, ok := pickIn(t, a, id); ok {
+			if els, ok := pickIn(t, chain[i:i+1], id); ok {
 				found = els
 				return false
 			}
@@ -129,15 +153,34 @@ func Refind[H any](t TextTree[H], root H, id Ident) ([]H, bool) {
 	return found, found != nil
 }
 
-// pickIn: kapsamın içinde seçilen öğeler (Up 0: kapsamın kendisi); biri eksikse hiçbiri (false).
-func pickIn[H any](t TextTree[H], scope H, id Ident) ([]H, bool) {
+// refindFlat: kimliği taşıyan yazının (chain[0]) kart dizisinde seçilen öğeler; yoksa nil.
+func refindFlat[H any](t TextTree[H], chain []H, id Ident) []H {
+	for i := 1; i < len(chain); i++ {
+		if t.Info(chain[i]).Role != id.Scope {
+			continue
+		}
+		run, ok := flatCard(t, chain[i], chain[i-1], id.Key)
+		if !ok {
+			continue
+		}
+		els, ok := pickIn(t, run, id)
+		releaseFrom(t, run, 0)
+		if ok {
+			return els
+		}
+	}
+	return nil
+}
+
+// pickIn: kartın (scope: kapsam ya da dizi) içinde seçilen öğeler (Up 0: kapsamın kendisi); biri eksikse hiçbiri (false).
+func pickIn[H any](t TextTree[H], scope []H, id Ident) ([]H, bool) {
 	var out []H
 	for i, sig := range id.Sigs {
 		if id.Up[i] == 0 {
-			out = append(out, t.Retain(scope))
+			out = append(out, t.Retain(scope[0]))
 			continue
 		}
-		el, ok := findSig(t, scope, sig)
+		el, ok := findSig(t, scope, sig, id.Key)
 		if !ok {
 			for _, h := range out {
 				t.Release(h)
@@ -184,17 +227,28 @@ func StateText[H any](t TextTree[H], scope H) string {
 	return b.String()
 }
 
-// findSig: kapsamın içinde rolü ve yazısı aynı öğe; sahiplik çağıranın.
-func findSig[H any](t TextTree[H], scope H, sig NodeInfo) (H, bool) {
-	var out H
-	ok := false
-	walk(t, scope, maxSubtree, func(n H) bool {
-		if t.Info(n) == sig {
-			out, ok = t.Retain(n), true
-			return false
+// findSig: kartın içinde rolü ve yazısı aynı öğe; sahiplik çağıranın. Kimliği taşıyan yazı durumla değişir
+// ("PR #301 · CI Çalışıyor" → "… CI Failed"): aynısı yoksa kimliği taşıyan aynı roldeki öğe.
+func findSig[H any](t TextTree[H], scope []H, sig NodeInfo, key string) (H, bool) {
+	out, ok := findIn(t, scope, func(n NodeInfo) bool { return n == sig })
+	if has := keyMatcher(key); !ok && has(sig.Text) {
+		return findIn(t, scope, func(n NodeInfo) bool { return n.Role == sig.Role && has(n.Text) })
+	}
+	return out, ok
+}
+
+func findIn[H any](t TextTree[H], scope []H, match func(NodeInfo) bool) (out H, ok bool) {
+	for _, s := range scope {
+		walk(t, s, maxSubtree, func(n H) bool {
+			if match(t.Info(n)) {
+				out, ok = t.Retain(n), true
+			}
+			return !ok
+		})
+		if ok {
+			break
 		}
-		return true
-	})
+	}
 	return out, ok
 }
 

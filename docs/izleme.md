@@ -224,16 +224,21 @@ denetlenir).
 zaman çizgisinde), Durdur'dan sonra Evidence penceresinin arkadaki yerine dönmesi, listedeki süreler.
 
 Bulunup düzeltilenler: "✓ #216 feat/…" yazısında numaranın atlanması, erken Başla'da karesiz takip kaydı, gizli
-pencerenin Dock'tan gelmemesi (hepsinin mutantı var).
+pencerenin Dock'tan gelmemesi, kapsamın yazıda (68×6) kalması, başlığın seçilen öğeyi kaybetmesi (hepsinin mutantı var).
+
+GitArc'ın tuvalinde kart erişilebilirlik ağacında yoktur: bütün kartların yazı ve düğmeleri tek grubun çocuklarıdır.
+Kart bu yüzden numarayı taşıyan çocuktan başlayıp başka numaraya ya da boşluğa kadar süren dizidir
+(`internal/watch/card.go`).
 
 Açık kalanlar:
 
-- **PR kartında takip düzeltmeden sonra denenmedi.** Panelde "#216" gibi bir numara görünmeli.
-- **Kapsam kart değil, yazının kendisi olabilir:** kimlik seçilen yazının içindeyse en küçük kapsayıcı o yazıdır.
-  #216'da kapsam 68×6 pt çıktı: görüntü çok küçüktü ve ekrandan durum okunamadı. Numara düzeltmesi bunu değiştirmez.
+- **PR kartında takip kurulu GitArc'ta düzeltmelerden sonra denenmedi.** Panelde "#216" gibi bir numara görünmeli,
+  Başla'dan sonra çerçeve kartın tamamını sarmalı. (GitArc'ın kart HTML'i ayrı bir pencerede denendi: her öğe kendi
+  kartını buluyor.)
+- **Birleşmiş kart ("✓ #216") durum yazısı taşımaz:** ekrandan durum okunmaz.
+- **"⇄ Cross-PR #12" uyarısı olan açık kartta** uyarıdan sonraki düğmeler #12'ye ait sanılır; kesin çözüm GitArc'ın
+  kartlara `role="group"` ve ad vermesi.
 - **GitHub durumu okunmaz:** GitArc kartlarında PR adresi yok; adresin eklenmesi GitArc'ta ayrı iş.
-- **Bulgu başlığı yanlış öğeyi alabilir:** düğme push'tan sonra kaybolunca başlık yerindeki alanın adı oldu
-  (`Group "Parabolik Git Dallanma Grafiği"`); seçilen öğenin adı kalmalı.
 
 Erişilebilirlik izni macOS 27'de hedef uygulama başına verilir; öğe seçilemiyorsa önce o uygulamanın iznine bakın.
 

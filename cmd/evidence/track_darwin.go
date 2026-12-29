@@ -76,15 +76,19 @@ func (w *watcher) trackTick() {
 // scopeText: kartın (kimliği taşıyan kapsam) düğme dışı yazıları ve bağlantı adresleri.
 func (w *watcher) scopeText() (string, bool) {
 	tree := axTree{w.t.pid}
-	scope, ok := watch.ScopeOf[unsafe.Pointer](tree, w.t.elems[0], w.ident.Up[0])
+	card, ok := watch.Members[unsafe.Pointer](tree, w.t.elems[0], w.ident)
 	if !ok {
 		return "", false
 	}
-	defer tree.Release(scope)
-	if r, ok := elemRect(scope); ok {
+	defer releaseAll(card)
+	if r, ok, _ := elemsRect(card); ok {
 		w.scopeRect = r // takipte çerçeve ve görüntü kartı kapsar (durum yazısı seçilen düğmenin dışında olabilir)
 	}
-	return watch.StateText[unsafe.Pointer](tree, scope), true
+	text := ""
+	for _, m := range card {
+		text += watch.StateText[unsafe.Pointer](tree, m)
+	}
+	return text, true
 }
 
 func (w *watcher) observeScreen(text string) {

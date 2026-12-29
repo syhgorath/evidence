@@ -265,8 +265,8 @@ func xrayRegionOf(r store.XRayRect, pid int) *store.XRay {
 // axTree: bir uygulamanın erişilebilirlik ağacı (watch.Tree, watch.TextTree). Arka planda da kullanılabilir.
 type axTree struct{ pid int }
 
-// maxAXChildren: bir öğenin en çok bu kadar çocuğu okunur (uzun listeler).
-const maxAXChildren = 256
+// maxAXChildren: bir öğenin en çok bu kadar çocuğu okunur (uzun listeler; GitArc'ın tuvalinde bütün kartlar tek öğenin çocuklarıdır).
+const maxAXChildren = 1024
 
 func (t axTree) At(x, y int) (unsafe.Pointer, bool) {
 	el := C.evidenceAXAt(C.int(t.pid), C.double(x), C.double(y))
