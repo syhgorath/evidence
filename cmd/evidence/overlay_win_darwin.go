@@ -11,7 +11,7 @@ package main
 #import <CoreGraphics/CoreGraphics.h>
 #include <unistd.h>
 
-// Kenarlıksız pencere varsayılan olarak anahtar pencere olamaz; o zaman Esc katmana hiç ulaşmıyordu.
+// Kenarlıksız pencere varsayılan olarak anahtar pencere olamaz.
 @interface EvidenceOverlayWindow : NSPanel
 @end
 @implementation EvidenceOverlayWindow
@@ -19,7 +19,7 @@ package main
 @end
 
 // evidenceMakeOverlay: bir ekranın seçim katmanı. Etkinleştirmeyen paneldir: macOS arkadaki Evidence'ı öne almayı
-// reddedince de (seçim adaptörden başladı) klavye katmana gelir. İzlemede odak uygulamada kalır, düz pencere yeter.
+// reddedince de (seçim adaptörden başladı) katman anahtar pencere olur. İzlemede odak uygulamada kalır, düz pencere yeter.
 NSWindow *evidenceMakeOverlay(NSScreen *screen, int watch) {
 	NSWindowStyleMask style = NSWindowStyleMaskBorderless;
 	if (!watch) style |= NSWindowStyleMaskNonactivatingPanel;

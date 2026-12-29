@@ -97,7 +97,7 @@ Amaç: Jam/Shake benzeri — kayıt uygulamanın içinden açılır, AI'ın işi
 - [~] ~~Modül yolu / store paketini dışa açmak~~: yerine yerel HTTP protokolü (`/api/ingest`) seçildi — adaptör Evidence'ın koduna bağımlı olmaz, kayıt yine kullanıcının önizlemesinden geçer.
 - [x] **Adaptör API'si**: masaüstü uygulaması çalışırken `api.json` (port + adaptör jetonu, `0600`) yazar; adaptörler bununla `POST /api/ingest` çağırır. Jeton tarayıcı oturum çerezinden ayrıdır. Protokol: `docs/adapters.md`.
 - [ ] **Bağlam sözleşmesi** (`context` alanları için ortak adlar): `app`, `version`, `screen`/`route`, `url`, `os`, `console` (son N satır), `network` (son başarısız istekler: yöntem, yol, durum — gövde yok), `error` (yığın izi). Boyut sınırları ve **gizli bilgi maskeleme** (token, parola, Authorization başlığı) adaptörde zorunlu.
-- [x] **KeyLab adaptörü** (KeyLab reposu, `feat/evidence-adaptor` dalı): üst çubukta "Hata bildir" (⌃⌥B), yalnız Evidence açıkken görünür. Açık sayfa, sunucu adı, sekme, sürüm, son konsol hataları ve başarısız istekler arka uçtan `/api/ingest`'e gider; Evidence bölge seçtirip x-ray ile birleştirir. Sunucu adresi/kullanıcı, gövde, başlık, sorgu dizesi gönderilmez.
+- [x] **KeyLab adaptörü** (KeyLab main'inde, v4.0.16'da; 2026-12-29'da yalıtılmış bir kopyayla uçtan uca denendi): üst çubukta "Hata bildir" (⌃⌥B), yalnız Evidence açıkken görünür. Açık sayfa, sunucu adı, sekme, sürüm, son konsol hataları ve başarısız istekler arka uçtan `/api/ingest`'e gider; Evidence bölge seçtirip x-ray ile birleştirir. Sunucu adresi/kullanıcı, gövde, başlık, sorgu dizesi gönderilmez.
 - [ ] **Web adaptörü** (JS, tek dosya): geliştirme ortamında kısayolla açılan küçük form; konsol ve ağ halkası tamponu; ekran görüntüsü olarak sekme yakalama ya da masaüstü uygulamasının bölge seçimi.
 - [ ] İleride: iOS/Swift ve Flutter adaptörleri (simülatörde sallama hareketi).
 
@@ -105,7 +105,7 @@ Bitti: KeyLab'da kısayol → bulgu evidence'ta, bağlamda ekran + sürüm + son
 
 ## 5. Dağıtım
 
-- [ ] **0.3.0 sürümü** (sıradaki): `CHANGELOG.md` `[Unreleased]` birikti; `scripts/release.sh`, kullanıcı onayıyla.
+- [ ] **0.3.0 sürümü** (ertelendi, kullanıcı kararı 2026-12-29): `CHANGELOG.md` `[Unreleased]` birikti; `scripts/release.sh`, kullanıcı onayıyla.
 - [x] Sürümleme ve `CHANGELOG.md`.
 - [x] Sürüm betiği (`scripts/release.sh`): `Evidence.app` zip + CGO'suz CLI ikilileri + SHA256, etiket ve Release. Kalan: GitHub Actions'ta otomatik derleme, imzalı özet.
 - [ ] Uygulama içi güncelleme (KeyLab'daki imzalı güncelleme akışı örnek alınır; kendiliğinden ağa çıkmaz).

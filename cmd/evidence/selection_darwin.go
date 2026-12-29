@@ -41,7 +41,7 @@ func selectionDone(ok, window bool, x, y, w, h float64) {
 	}
 }
 
-// errSelectionCancelled: kullanıcı Esc ile vazgeçti (ya da tıklanan yerde pencere yoktu).
+// errSelectionCancelled: kullanıcı vazgeçti (ya da tıklanan yerde pencere yoktu).
 var errSelectionCancelled = errors.New("seçim iptal edildi")
 
 // watchTarget: izleme seçiminin hedefi. elems doluysa öğe(ler) izlenir; çerçeve hepsini kapsar (releaseAll).

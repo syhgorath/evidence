@@ -192,7 +192,7 @@ func statusLoop(st *store.Store, dispatch func(func())) {
 }
 
 // quickCapture: kısayol/menü → bölge seçimi → pencere öne gelir, yeni bulgu formu görselle açılır.
-// İzin yoksa seçim başlatılmaz, pencere izin kartıyla açılır. İptalde (Esc) pencere eski haline döner.
+// İzin yoksa seçim başlatılmaz, pencere izin kartıyla açılır. İptalde pencere eski haline döner.
 func quickCapture(srv *web.Server, front func(js string), dispatch func(func())) {
 	if screenPermission() == "denied" {
 		front("window.evidenceNeedPermission && evidenceNeedPermission()")

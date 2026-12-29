@@ -3,7 +3,7 @@
 package main
 
 // Yerel bölge seçici: her ekrana yarı saydam bir katman açar; sürükleyerek bölge seçilir, tek tıklama
-// tıklanan pencereyi seçer, Esc iptal eder. İzleme modunda fare altındaki arayüz öğesi vurgulanır ve tek tıklama
+// tıklanan pencereyi seçer, Durdur ya da sağ tık vazgeçirir. İzleme modunda fare altındaki arayüz öğesi vurgulanır ve tek tıklama
 // o öğeyi seçer (öğe erişilebilirlikten okunamazsa pencereyi); seçilen hedef evidenceTakeSelTarget ile alınır. Seçim sırasında Evidence'ın kendi pencereleri gizlenir.
 // Sonuç ekran koordinatıdır (nokta, ana ekranın sol üst köşesi başlangıç) — screencapture -R ve erişilebilirlik
 // sorgusu aynı koordinatları kullanır. //export'lu geri çağırma hotkey_export_darwin.go'dadır.
@@ -195,7 +195,7 @@ extern void evidenceDrawTrail(NSRect r, NSRect bounds, const char *text);
 }
 - (void)keyDown:(NSEvent *)e {
 	switch (e.keyCode) {
-	case 53: evidenceFinishSelection(0, NSZeroRect); return; // Esc
+	case 53: evidenceFinishSelection(0, NSZeroRect); return; // Esc: gerçek kullanımda gelmedi (2026-12-29), arayüzde vaat edilmez
 	case 126: if (evidenceSelWatch && evidencePickLevel(1)) [self refreshHover]; return; // ↑
 	case 125: if (evidenceSelWatch && evidencePickLevel(0)) [self refreshHover]; return; // ↓
 	case 36: case 76: if (evidenceSelWatch) [self finishPick]; return; // Enter
@@ -298,7 +298,7 @@ static int evidenceSelHoverAt(double x, double y) {
 	return 0;
 }
 
-// evidenceSelKey: Esc katmana gelir mi (anahtar pencere); evidenceSelClickAt: Quartz noktasına tek tıklama (ikisi de test).
+// evidenceSelKey: katman anahtar pencere mi; evidenceSelClickAt: Quartz noktasına tek tıklama (ikisi de test).
 static int evidenceSelKey(void) { return evidenceOverlays.count > 0 && [NSApp keyWindow] == evidenceOverlays[evidenceOverlays.count - 1]; }
 static void evidenceSelClickAt(double x, double y) {
 	NSWindow *w = evidenceOverlays[0]; // [NSScreen screens][0]: Quartz başlangıcı bu ekranda

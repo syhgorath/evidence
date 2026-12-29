@@ -53,7 +53,7 @@ void evidenceHideHint(void) {
 void evidenceShowHint(NSScreen *screen, int watch) {
 	evidenceHideHint();
 	NSString *text = watch ? @"⌘ basılı tutun: seçim (tıkla) · bırakın: uygulama çalışır · tekerlek: katman · ⌘⌥ tıklama ekler · ⌘ sürükle: bölge"
-		: @"Bölge sürükleyin ya da pencereye tıklayın · Esc";
+		: @"Bölge sürükleyin ya da pencereye tıklayın";
 	if (watch == 2) text = @"Öğe seçilemiyor: Erişilebilirlik izni çalışmıyor (Evidence › Ayarlar) · ⌘ basılı sürükleyin: bölge";
 	CGFloat W = watch ? 800 : 470, H = 34;
 	NSRect f = screen.frame;

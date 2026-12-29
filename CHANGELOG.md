@@ -21,7 +21,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - **Proje ayarları** (araç çubuğunda proje adının yanındaki ⚙): yeniden adlandırma (bulgular, çöpteki bulgular ve bağlı klasördeki `.evidence.json` yeni ada geçer; dolu ada birleştirme yapılmaz), proje klasörü (AI'a bağlama komutu kopyalanabilir) ve disk özeti (bulgu, görsel, boyut, çöp). `evidence link` bağladığı klasörü kendisi kaydeder.
 - **Adaptör alımı** (`POST /api/ingest`, `docs/adapters.md`): başka bir uygulama (ör. KeyLab) içeriden bağlamını (konsol hataları, başarısız istekler, ekran, sürüm) gönderir; Evidence bölge seçiciyi açar, dışarıdan x-ray ile birleştirir ve formu proje/başlık/bağlam dolu açar. Oturum çerezi değil ayrı anahtar; adres ve anahtar Evidence açıkken `api.json`'da (0600). `direct: true` doğrudan kaydeder.
 - **X-ray (dışarıdan):** yakalanan bölgenin altındaki yapı bulguya eklenir: uygulama (ad, sürüm), pencere başlığı, web içeriğinde sayfa adresi, bölgedeki arayüz öğeleri (rol, başlık, değer, geliştirici kimliği, HTML id ve sınıfları, konum, üst öğe zinciri — macOS erişilebilirlik) ve görüntüdeki yazılar (OCR, Vision; Türkçe destekli). Kaydetmeden önce önizlenir, parça parça çıkarılabilir; ayrıntıda açılır kart; MCP `evidence_get` ve Markdown okunur özetini verir.
-- **Yerel bölge seçici:** sürükleyerek bölge, tek tıklamayla pencere seçimi, Esc iptal; seçim sırasında Evidence pencereleri gizlenir. Görüntü seçilen koordinatlarla alınır (x-ray aynı koordinatları kullanır).
+- **Yerel bölge seçici:** sürükleyerek bölge, tek tıklamayla pencere seçimi, Durdur ya da sağ tıkla vazgeçme; seçim sırasında Evidence pencereleri gizlenir. Görüntü seçilen koordinatlarla alınır (x-ray aynı koordinatları kullanır).
 - Gizlilik: parola alanlarının değeri hiç alınmaz; token/anahtar/JWT ve `password=`, `Authorization:` gibi değerler maskelenir (tireli adlar, UUID'ler maskelenmez).
 - Ayarlar'da Erişilebilirlik izni bölümü (izin yoksa x-ray uygulama, pencere ve OCR ile sınırlı kalır). `evidence ocr <görsel>` komutu.
 - **`evidence link`:** projeyi AI'a bağlar: `.evidence.json` (yoksa), `.mcp.json` (Claude Code), `-cursor` ile `.cursor/mcp.json`, `-hook` ile oturum başı hatırlatması (`.claude/settings.local.json`). Dosyadaki diğer sunucular/hook'lar korunur; önce neyin değişeceğini gösterir, onay ister (`-yes`, `-dry-run`); dosya git'te takip ediliyorsa uyarır. Codex için yapılandırma parçasını yazar.
@@ -53,7 +53,6 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - CSS renkleri tasarım jetonlarına taşındı.
 
 ### Düzeltildi
-- Bölge seçimi başka bir uygulamadan (ör. KeyLab'ın "Hata bildir" düğmesi) başlayınca Esc vazgeçirmiyordu.
 - Tıklanarak seçilen pencerenin önünde başka bir uygulama varsa onun görüntüsü ve yazıları bulguya giriyordu; artık yalnız seçilen pencere alınır. Sürüklenen bölge ekranda göründüğü gibi alınır.
 - ⌃⌥E ile hızlı kayıttan ya da adaptörün bölge seçiminden vazgeçince, arkada açık olan Evidence penceresi gizlenmiyor.
 - PR takibi kartın tamamını kapsar: kapsam numaranın yazısında (68×6) kalıyor, görüntü çok küçük çıkıyor ve durum okunamıyordu. Kartların ayrı bir öğe olmadığı arayüzlerde (GitArc'ın tuvali) bir kartın düğmesi seçilince ilk PR'ın izlenmesi de düzeldi; hangi karta ait olduğu bilinmeyen öğede takip başlamaz.
@@ -63,7 +62,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - PR takibinde Başla'ya seçimden hemen sonra basılınca ve durum değişmeyince kayıt Durdur'da sessizce atılıyordu.
 - Gizlenmiş Evidence penceresi Dock simgesine tıklayınca geri gelmiyordu.
 - İzleme seçiminde ⌘'ye basıp hemen tıklayınca tıklama uygulamaya kaçabiliyordu; tuşa artık dört kat sık bakılır.
-- Evidence başka bir uygulamanın arkasında açıkken izleme seçiminden vazgeçilince (Durdur, Esc) penceresi kayboluyordu; artık arkadaki yerine döner.
+- Evidence başka bir uygulamanın arkasında açıkken izleme seçiminden vazgeçilince (Durdur) penceresi kayboluyordu; artık arkadaki yerine döner.
 - Açık duran pencerede listedeki süreler ("34 dk önce") güncellenmiyordu.
 - Vurgu çerçevesi öğenin dışına çizilir; küçük kartlarda yazının üstünü kapatıyordu.
 - İzleme seçiminde tarayıcıdaki bazı düğmeler vurgulanmıyordu: Chrome büyük bir çizimin üstündeki düğme yerine çizimi, bazen de farenin önceki yerindeki öğeyi bildiriyor. Cevap artık sayfanın öğe ağacıyla düzeltilir ve fare durunca yeniden sorulur. İçi okunamayan büyük çizimlerde (canvas, resim sayılan SVG) bu, yolun yanında yazar.
@@ -74,7 +73,7 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - Uzun kayıtta uygulamanın arka plandaki düzenli bağlantıları bağlantı sınırını doldurup tıklamaya bağlı bağlantıları düşürebiliyordu; tıklamasız kayıtta arka plan işleri özetlenmiyordu.
 - İzleme çerçevesi ve paneli, form açılınca (Detay, Durdur sonrası özet) bulunulan masaüstüne geliyor ve Durdur ya da Kaydet'ten sonra da ekranda donmuş halde ("Kaydediliyor 0:17") kalıyordu: pencereyi öne getirme, Evidence'ın bütün pencerelerini (çerçeve ve panel dahil) öne alıyordu; artık yalnız asıl pencereleri getirir.
 - İzlemede bölge seçilince kayıt ekranın o köşesinde o an ne varsa onu alıyordu: başka masaüstüne ya da uygulamaya geçince onlar (ve Evidence'ın kendi formu) kayda giriyordu. Bölge artık altındaki pencerenin kendi görüntüsünden kesilir; altında pencere yoksa kullanıcı başka masaüstündeyken örnek alınmaz.
-- Seçim ekranında Esc çalışmıyordu (kenarlıksız katman klavyeyi alamıyordu); ⌃⌥E ve ⌃⌥R seçiminde artık Esc ve üstteki Durdur vazgeçirir.
+- Seçim ekranından çıkılamıyordu; ⌃⌥E ve ⌃⌥R seçiminde artık üstteki Durdur vazgeçirir. Esc güvenilir çalışmadığı için ipucundan çıkarıldı.
 - İzlemede ekranı dolduran bir pencere seçilince Durdur paneli ekranın dışına (Dock altına) düşüyordu; panel artık sığmazsa çerçevenin içinde sağ üst köşede durur ve hep görünür alanda kalır. Panel hiç gizlenmez (yalnız çerçeve, önüne pencere gelince); görünmez saydam pencereler "örtüyor" sayılmaz.
 - İzleme çerçevesi ve paneli her pencerenin üstünde duruyordu (izlenen yerin önüne Evidence ya da başka bir pencere gelince de görünüyordu). Artık izlenen pencere öndeyken görünür, önüne başka pencere gelince gizlenir; kayıt sürer.
 - İzleme özetinde başlık önerisi, çok satır yazı çıkınca kaydın kendi özet satırını ("… ve 16 satır daha") başlık yapıyordu.

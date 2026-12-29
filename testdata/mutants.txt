@@ -881,8 +881,8 @@ expect: --- FAIL: TestCaptureCancelKeepsBackgroundWindow/adaptör
 --- new
 	giveBack := func() { dispatch(hideApp) }
 
-=== secimde-esc-calismiyor
-bug: adaptörden başlayan bölge seçiminde Evidence öne gelemeyince Esc vazgeçirmiyordu (gerçek kullanım, KeyLab, 2026-12-29)
+=== secimde-klavye-odagi-arkada
+bug: adaptörden başlayan bölge seçiminde Evidence öne gelemeyince klavye odağı arkadaki uygulamada kalıyordu (gerçek kullanım, KeyLab, 2026-12-29)
 file: cmd/evidence/overlay_win_darwin.go
 goos: darwin
 run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestSelectionTakesKeyboardInBackground$' ./cmd/evidence

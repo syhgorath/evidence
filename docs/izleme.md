@@ -27,7 +27,7 @@ sözle anlatmak zordur. İzleme modu bu süreci kaydeder ("MR"): değişiklik an
 
 ## Detay ve Durdur (kullanıcı kararı, 2026-12-23)
 
-- **Durdur** her yerde izlemeyi bitirir: seçim ekranında (üstteki şeritte; Esc ve ⌃⌥R de vazgeçirir), hazırda ve
+- **Durdur** her yerde izlemeyi bitirir: seçim ekranında (üstteki şeritte; ⌃⌥R de vazgeçirir), hazırda ve
   kayıt sürerken. Kayıt varsa son hali formda açılır: Kaydet = bulgu, Vazgeç = atılır (izleme bitmiştir).
 - **Detay** (yalnız kayıt sürerken) izlemeyi bitirmeden o ana kadarkini formda gösterir. Formda **Kaydet** bulguyu
   kaydeder ve izlemeyi bitirir; **Vazgeç** formu kapatır, izleme kaldığı yerden sürer.
@@ -68,7 +68,7 @@ değil, aynı zaman çizgisine yeni türler. Açık karar ve ayrıntılar: ROADM
 
 ```
 İzle kısayolu (öneri ⌃⌥R) ya da menü çubuğu › "İzle…"
-  → seçici: fare bir öğenin üstündeyken öğe vurgulanır (tıkla = öğe), sürükle = bölge, Esc = vazgeç
+  → seçici: fare bir öğenin üstündeyken öğe vurgulanır (tıkla = öğe), sürükle = bölge, Durdur = vazgeç
   → silik çerçeve + kenarında küçük panel:  ● Hazır — Başla ya da içine tıklayın   [Başla] [Durdur]
   → çerçeve içinde ilk tıklama:              ● Kaydediliyor 0:07         [Durdur]
   → Durdur → özet penceresi → Kaydet → bulgu

@@ -11,8 +11,8 @@ import (
 	"evidence/internal/store"
 )
 
-// Seçim başka uygulamadan başlayınca (adaptör) macOS Evidence'ı öne almayabilir; klavye yine katmanda olmalı ki Esc
-// vazgeçirsin (gerçek kullanım, KeyLab, 2026-12-29: Esc KeyLab'a gidiyordu).
+// Seçim başka uygulamadan başlayınca (adaptör) macOS Evidence'ı öne almayabilir; klavye odağı yine
+// katmanda olmalı. Tuşun ulaştığını ölçmez: gerçek kullanımda Esc bununla da çalışmadı (2026-12-29).
 func TestSelectionTakesKeyboardInBackground(t *testing.T) {
 	var active, key bool
 	done := make(chan error, 1)
@@ -21,7 +21,7 @@ func TestSelectionTakesKeyboardInBackground(t *testing.T) {
 	onMainThread(func() { active, key = windowVisible(), selKey(); cancelSelection() })
 	<-done
 	if !key {
-		t.Fatalf("seçim katmanı klavyeyi almadı (Evidence etkin=%v): Esc vazgeçirmez", active)
+		t.Fatalf("seçim katmanı klavyeyi almadı (Evidence etkin=%v)", active)
 	}
 }
 
