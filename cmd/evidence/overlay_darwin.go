@@ -68,7 +68,8 @@ extern void evidenceTrackMouseAlways(NSView *v);
 extern void evidenceActivateApp(void);
 extern int evidenceTracksMouseAlways(NSView *v);
 extern void evidenceDrawLayer(NSRect r);
-extern void evidenceDrawPicked(NSRect r);
+extern void evidenceDrawPicked(NSRect r, NSRect bounds);
+extern void evidenceDrawHover(NSRect r, NSRect bounds);
 extern void evidenceDrawSelection(NSRect s);
 extern void evidenceDrawTrail(NSRect r, NSRect bounds, const char *text);
 
@@ -124,7 +125,7 @@ extern void evidenceDrawTrail(NSRect r, NSRect bounds, const char *text);
 }
 - (void)drawPicked {
 	double x, y, w, h;
-	for (int i = 0; evidencePickRect(i, &x, &y, &w, &h); i++) evidenceDrawPicked([self viewRectFromQuartz:NSMakeRect(x, y, w, h)]);
+	for (int i = 0; evidencePickRect(i, &x, &y, &w, &h); i++) evidenceDrawPicked([self viewRectFromQuartz:NSMakeRect(x, y, w, h)], self.bounds);
 }
 // drawLayers: fare altındaki öğeyi saran katmanlar (dıştan içe ince çizgi) ve yolu.
 - (void)drawLayers {
@@ -145,8 +146,7 @@ extern void evidenceDrawTrail(NSRect r, NSRect bounds, const char *text);
 		[[NSColor clearColor] set];
 		NSRectFillUsingOperation(v, NSCompositingOperationClear);
 		[self drawLayers];
-		[[NSColor systemRedColor] set];
-		NSFrameRectWithWidth(v, 2);
+		evidenceDrawHover(v, self.bounds);
 	}
 	if (evidenceSelWatch && !self.dragging && evidenceSelView == self) {
 		// yol öğenin yanında; öğe yoksa (uygulama okunamıyor) neden, farenin yanında
@@ -223,14 +223,14 @@ static void evidenceSelSetHeld(int held) {
 	}
 }
 
-// evidenceSelTick: seçim sürerken saniyede ~30 kez (overlay_ui_darwin.go). Tuşa ve fareye bakar; fare durunca
-// yeniden sorar, çünkü tarayıcı ilk soruya önceki noktanın öğesini dönebiliyor.
-void evidenceSelTick(void) {
+// evidenceSelTick: seçim sürerken tuşa her çağrıda, fareye hover'da ve tuşa basılınca bakar (sıklık
+// overlay_ui_darwin.go'da); fare durunca yeniden sorar, çünkü tarayıcı ilk soruya önceki noktanın öğesini dönebiliyor.
+void evidenceSelTick(int hover) {
 	static NSPoint last;
 	static int still = 0;
 	int was = evidenceSelHeld;
 	evidenceSelSetHeld(([NSEvent modifierFlags] & NSEventModifierFlagCommand) ? 1 : 0);
-	if (!evidenceSelWatch || !evidenceSelHeld) return;
+	if (!evidenceSelWatch || !evidenceSelHeld || (was && !hover)) return;
 	NSPoint p = [NSEvent mouseLocation];
 	still = (was && NSEqualPoints(p, last)) ? still + 1 : 0;
 	last = p;

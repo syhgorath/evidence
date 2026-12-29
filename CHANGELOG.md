@@ -53,6 +53,10 @@ Sürüm artırma: `VERSION` + bu dosyada `[Unreleased]` içeriğini `## [X.Y.Z] 
 - CSS renkleri tasarım jetonlarına taşındı.
 
 ### Düzeltildi
+- İzleme seçiminde ⌘'ye basıp hemen tıklayınca tıklama uygulamaya kaçabiliyordu; tuşa artık dört kat sık bakılır.
+- Evidence başka bir uygulamanın arkasında açıkken izleme seçiminden vazgeçilince (Durdur, Esc) penceresi kayboluyordu; artık arkadaki yerine döner.
+- Açık duran pencerede listedeki süreler ("34 dk önce") güncellenmiyordu.
+- Vurgu çerçevesi öğenin dışına çizilir; küçük kartlarda yazının üstünü kapatıyordu.
 - İzleme seçiminde tarayıcıdaki bazı düğmeler vurgulanmıyordu: Chrome büyük bir çizimin üstündeki düğme yerine çizimi, bazen de farenin önceki yerindeki öğeyi bildiriyor. Cevap artık sayfanın öğe ağacıyla düzeltilir ve fare durunca yeniden sorulur. İçi okunamayan büyük çizimlerde (canvas, resim sayılan SVG) bu, yolun yanında yazar.
 - **İzin verilmemiş uygulamada öğe seçimi sessizce çalışmıyordu:** macOS 27 Erişilebilirlik iznini hedef uygulama başına da veriyor. İzin artık izlenen uygulamadan gerçekten okuyarak denetlenir; izin yoksa seçim ekranı farenin yanında nedenini yazar. Ayarlar'daki izin satırında **Ayarları aç** düğmesi izin verilmişken de durur (yeni uygulama eklemek için).
 - İzleme seçiminde vurgu, Evidence öne gelemese de fareyi izler.

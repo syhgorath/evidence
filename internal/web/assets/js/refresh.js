@@ -1,5 +1,6 @@
 // Periyodik yenileme: veri değişmediyse yeniden çizmez.
 
+import { refreshAgo } from './ago.js';
 import { state, toast } from './core.js';
 import { loadDetail } from './detail.js';
 import { loadList } from './list.js';
@@ -10,6 +11,7 @@ import { loadMCP } from './system.js';
 
 let busy = false;
 export async function refresh(withDetail) {
+  refreshAgo(document.querySelectorAll('[data-ago]')); // veri aynıysa liste yeniden çizilmez, süreler yine ilerler
   if (busy) return;
   busy = true;
   try {

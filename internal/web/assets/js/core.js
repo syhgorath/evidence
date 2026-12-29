@@ -93,20 +93,7 @@ export function confirmDialog({ title, text = '', ok = 'Tamam', danger = false }
   });
 }
 
-export function fmtTime(s) {
-  const d = new Date(s);
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-export function ago(s) {
-  const sec = Math.max(0, (Date.now() - new Date(s).getTime()) / 1000);
-  if (sec < 60) return 'şimdi';
-  if (sec < 3600) return Math.floor(sec / 60) + ' dk önce';
-  if (sec < 86400) return Math.floor(sec / 3600) + ' sa önce';
-  if (sec < 86400 * 30) return Math.floor(sec / 86400) + ' gün önce';
-  return fmtTime(s).slice(0, 10);
-}
+export { ago, fmtTime } from './ago.js';
 
 export const pill = (st) => el('span', { class: 'pill ' + st }, STATUS[st] || st);
 export const imgURL = (f, name) =>

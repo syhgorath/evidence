@@ -714,3 +714,46 @@ expect: --- FAIL: TestDeeper
 		if !within(ns[p].Rect, x, y) {
 --- new
 		if false {
+
+=== secim-hizli-tiklama-kaciyor
+bug: ⌘'ye saniyede 30 kez bakılıyordu; basıp hemen tıklayınca tıklama izlenen uygulamaya gidiyordu (gerçek kullanım, GitArc, 2026-12-29)
+file: cmd/evidence/overlay_ui_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchSelectionTracksMouseInactive$' ./cmd/evidence
+expect: --- FAIL: TestWatchSelectionTracksMouseInactive
+--- old
+#define EVIDENCE_KEY_POLL 0.008
+--- new
+#define EVIDENCE_KEY_POLL 0.033
+
+=== vazgecince-pencere-kayboluyor
+bug: Evidence arkada açıkken izleme seçiminden vazgeçilince penceresi gizleniyordu (gerçek kullanım, GitArc, 2026-12-29)
+file: cmd/evidence/watch_flow.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchCancelKeepsBackgroundWindow$' ./cmd/evidence
+expect: --- FAIL: TestWatchCancelKeepsBackgroundWindow
+--- old
+	if onMain(dispatch, windowOnScreen) {
+--- new
+	if onMain(dispatch, windowVisible) {
+
+=== vurgu-yaziyi-ortuyor
+bug: vurgu çerçevesi öğenin içine çiziliyor, küçük karttaki yazıyı örtüyordu (gerçek kullanım, GitArc, 2026-12-29)
+file: cmd/evidence/overlay_ui_darwin.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestFrameAroundKeepsText$' ./cmd/evidence
+expect: --- FAIL: TestFrameAroundKeepsText
+--- old
+	return NSIntersectionRect(NSInsetRect(r, -width, -width), bounds);
+--- new
+	return r;
+
+=== liste-sureleri-eskiyor
+bug: açık duran pencerede "34 dk önce" günlerce aynı kalıyordu: veri değişmeyince liste yeniden çizilmiyor
+file: internal/web/assets/js/ago.js
+run: cd internal/web && node --test --test-reporter=tap jstest/ago.test.mjs
+expect: not ok 2 - refreshAgo
+--- old
+    if (text === n.dataset.agoText) continue;
+--- new
+    if (n.dataset.agoText) continue;

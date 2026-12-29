@@ -35,13 +35,25 @@ static char *evidencePickFolder(void) {
 	return strdup(p.URL.path.fileSystemRepresentation);
 }
 
-// evidenceWindowVisible: uygulama etkin ve ana penceresi görünür mü.
-static int evidenceWindowVisible(void) {
-	if (![NSApp isActive] || [NSApp isHidden]) return 0;
+// evidenceWindowOnScreen: ana pencere açık mı (başka uygulamanın arkasında olsa da).
+static int evidenceWindowOnScreen(void) {
+	if ([NSApp isHidden]) return 0;
 	for (NSWindow *w in [NSApp windows]) {
 		if ([w canBecomeMainWindow] && [w isVisible] && ![w isMiniaturized]) return 1;
 	}
 	return 0;
+}
+
+// evidenceWindowVisible: uygulama etkin ve ana penceresi görünür mü.
+static int evidenceWindowVisible(void) { return [NSApp isActive] && evidenceWindowOnScreen(); }
+
+// evidenceTestWindow: açık bir ana pencere (test); close ile kapanır.
+static void evidenceTestWindow(int close) {
+	static NSWindow *w = nil;
+	if (close) { [w close]; w = nil; return; }
+	w = [[NSWindow alloc] initWithContentRect:NSMakeRect(40, 40, 120, 80) styleMask:NSWindowStyleMaskTitled
+		backing:NSBackingStoreBuffered defer:NO]; // close bırakır (releasedWhenClosed)
+	[w orderFrontRegardless];
 }
 
 // evidenceFrontmostApp: ön plandaki uygulamanın adı (Evidence'ın kendisiyse NULL). Dönen bellek free edilmeli.
@@ -85,6 +97,12 @@ func hideApp() { C.evidenceHideApp() }
 
 // windowVisible: ana iş parçacığında.
 func windowVisible() bool { return C.evidenceWindowVisible() == 1 }
+
+// windowOnScreen: Evidence etkin olmasa da penceresi açık mı; ana iş parçacığında.
+func windowOnScreen() bool { return C.evidenceWindowOnScreen() == 1 }
+
+// testWindow: test için ana pencere açar / kapatır; ana iş parçacığında.
+func testWindow(open bool) { C.evidenceTestWindow(boolC(!open)) }
 
 // frontmostApp: ana iş parçacığında; Evidence öndeyse boş.
 func frontmostApp() string {

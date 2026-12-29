@@ -1,7 +1,8 @@
 // Orta sütun: bulgu listesi ve çöp listesi (geri alma, kalıcı silme).
 
-import { $, ago, api, confirmDialog, el, pill, postJSON, state, toast } from './core.js';
+import { $, api, confirmDialog, el, pill, postJSON, state, toast } from './core.js';
 import { selectFinding } from './detail.js';
+import { refreshAgo } from './ago.js';
 import { priorityBadge, tagChips, searchTag } from './meta.js';
 import { matches, passesFilters, sortForList } from './search.js';
 import { loadProjects, loadTrash } from './sidebar.js';
@@ -45,11 +46,18 @@ export function renderList() {
         f.source === 'ai' ? el('span', { class: 'ai' }, 'AI') : null,
         f.images && f.images.length ? el('span', {}, '🖼 ' + f.images.length) : null,
         f.xray && f.xray.timeline && f.xray.timeline.length ? el('span', { title: 'İzleme kaydı (zaman çizgisi)' }, '⏺') : null,
-        el('span', {}, ago(f.updated_at)),
+        agoSpan(f.updated_at),
         ...tagChips(f.tags, searchTag),
       ),
     ));
   }
+}
+
+// agoSpan: "34 dk önce"; açık duran listede refresh.js günceller.
+function agoSpan(time, prefix = '') {
+  const n = el('span', { 'data-ago': time, 'data-ago-prefix': prefix });
+  refreshAgo([n]);
+  return n;
 }
 
 // visibleList: arama, kaynak ve görsel süzgecinden geçen bulgular, öncelik sırasıyla.
@@ -77,7 +85,7 @@ export function renderTrashList(box) {
     box.append(el('div', { class: 'trash-item' },
       el('div', { class: 'top' }, el('span', { class: 'id' }, `${t.project} #${t.id}`), ' ', el('b', {}, t.title)),
       el('div', { class: 'meta' }, pill(t.status), t.images ? el('span', {}, '🖼 ' + t.images) : null,
-        el('span', {}, 'silindi ' + ago(t.deleted_at))),
+        agoSpan(t.deleted_at, 'silindi ')),
       el('div', { class: 'acts' },
         el('button', { class: 'btn small', onclick: () => restoreItem(t) }, 'Geri al'),
         el('button', { class: 'btn small danger', onclick: () => purgeItem(t) }, 'Kalıcı sil'),

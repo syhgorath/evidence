@@ -26,12 +26,15 @@ extern void evidenceCancelSelection(void);
 @end
 static EvidenceCancelTarget *evidenceCancelTarget = nil;
 
-// EvidenceTick: seçim sürerken tuş ve fareye bakan sayaç.
-extern void evidenceSelTick(void);
+// EvidenceTick: seçim sürerken tuş ve fareye bakan sayaç. Tuşa sık bakılır: ⌘'ye basıp hemen tıklayınca katman daha
+// fareyi almamışsa tıklama uygulamaya kaçar. Öğe sorgusu pahalıdır, dört vuruşta bir (~30 kez/sn) yapılır.
+#define EVIDENCE_KEY_POLL 0.008
+extern void evidenceSelTick(int hover);
 @interface EvidenceTick : NSObject
+@property int beats;
 @end
 @implementation EvidenceTick
-- (void)tick:(NSTimer *)t { evidenceSelTick(); }
+- (void)tick:(NSTimer *)t { self.beats++; evidenceSelTick(self.beats % 4 == 0); }
 @end
 static NSPanel *evidenceHint = nil;
 static NSTimer *evidenceTimer = nil;
@@ -88,7 +91,7 @@ void evidenceShowHint(NSScreen *screen, int watch) {
 	[evidenceHint orderFrontRegardless];
 	if (!watch) return;
 	EvidenceTick *t = [[EvidenceTick alloc] init];
-	evidenceTimer = [[NSTimer timerWithTimeInterval:0.033 target:t selector:@selector(tick:) userInfo:nil repeats:YES] retain];
+	evidenceTimer = [[NSTimer timerWithTimeInterval:EVIDENCE_KEY_POLL target:t selector:@selector(tick:) userInfo:nil repeats:YES] retain];
 	[t release]; // sayaç tutar
 	[[NSRunLoop mainRunLoop] addTimer:evidenceTimer forMode:NSRunLoopCommonModes];
 }
@@ -122,12 +125,27 @@ void evidenceDrawSelection(NSRect s) {
 	[label drawAtPoint:NSMakePoint(NSMinX(s), NSMaxY(s) + 4) withAttributes:attrs];
 }
 
+// evidenceKeyPoll: seçim açıkken tuşa bakma aralığı (sn); seçim yoksa 0 (test).
+static double evidenceKeyPoll(void) { return evidenceTimer ? evidenceTimer.timeInterval : 0; }
+
+// evidenceFrameAround: öğenin dışını saran çerçeve (içine çizilince küçük öğenin yazısını örtüyordu); ekran kenarına
+// dayanan öğede çerçeve ekranın içinde kalır.
+static NSRect evidenceFrameAround(NSRect r, CGFloat width, NSRect bounds) {
+	return NSIntersectionRect(NSInsetRect(r, -width, -width), bounds);
+}
+
+// evidenceDrawHover: fare altındaki öğe.
+void evidenceDrawHover(NSRect r, NSRect bounds) {
+	[[NSColor systemRedColor] set];
+	NSFrameRectWithWidth(evidenceFrameAround(r, 2, bounds), 2);
+}
+
 // evidenceDrawPicked: ⌘⌥ tıklamayla seçilmiş öğe.
-void evidenceDrawPicked(NSRect r) {
+void evidenceDrawPicked(NSRect r, NSRect bounds) {
 	[[NSColor clearColor] set];
 	NSRectFillUsingOperation(r, NSCompositingOperationClear);
 	[[NSColor systemOrangeColor] set];
-	NSFrameRectWithWidth(r, 3);
+	NSFrameRectWithWidth(evidenceFrameAround(r, 3, bounds), 3);
 }
 
 // evidenceDrawLayer: öğeyi saran bir katmanın çizgisi.
@@ -162,3 +180,20 @@ void evidenceActivateApp(void) {
 }
 */
 import "C"
+
+import "time"
+
+// selKeyPoll: seçim açıkken ⌘'ye bakma aralığı; seçim yoksa 0 (test).
+func selKeyPoll() time.Duration {
+	return time.Duration(float64(C.evidenceKeyPoll()) * float64(time.Second))
+}
+
+// frameAround: r'yi saran çerçeve, bounds'un içinde ([x y w h]; test).
+func frameAround(r, bounds [4]float64, width float64) [4]float64 {
+	f := C.evidenceFrameAround(nsRect(r), C.CGFloat(width), nsRect(bounds))
+	return [4]float64{float64(f.origin.x), float64(f.origin.y), float64(f.size.width), float64(f.size.height)}
+}
+
+func nsRect(r [4]float64) C.NSRect {
+	return C.NSMakeRect(C.CGFloat(r[0]), C.CGFloat(r[1]), C.CGFloat(r[2]), C.CGFloat(r[3]))
+}

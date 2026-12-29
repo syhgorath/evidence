@@ -93,13 +93,7 @@ func watchFlow(srv *web.Server, front func(js string), dispatch func(func())) {
 	defer watchActive.Store(false)
 	app := onMain(dispatch, frontmostApp)
 	visible := onMain(dispatch, windowVisible)
-	giveBack := func() {
-		if visible {
-			dispatch(restoreWindows)
-		} else {
-			dispatch(hideApp)
-		}
-	}
+	giveBack := giveBackFunc(dispatch)
 	t, err := selectWatchTarget(dispatch)
 	if err != nil {
 		giveBack()
@@ -113,6 +107,15 @@ func watchFlow(srv *web.Server, front func(js string), dispatch func(func())) {
 		}
 		front(quickCaptureJS(id, opts))
 	}, giveBack)
+}
+
+// giveBackFunc: seçimden önce çağrılır; vazgeçilince pencereyi eski haline döndüren işi verir. Evidence arkada açıksa
+// (öndeki uygulama başka) penceresi yine geri gelir: seçim Evidence'ı etkinleştirmediği için öne geçmez.
+func giveBackFunc(dispatch func(func())) func() {
+	if onMain(dispatch, windowOnScreen) {
+		return func() { dispatch(restoreWindows) }
+	}
+	return func() { dispatch(hideApp) }
 }
 
 // watchOutput: izlemenin sonucu forma gider; live: Detay'dan (izleme sürüyor).

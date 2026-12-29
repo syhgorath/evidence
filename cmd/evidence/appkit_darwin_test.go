@@ -122,3 +122,39 @@ func TestDrainClicksBeforeStop(t *testing.T) {
 		t.Fatalf("bekleyen tıklamalar işlenmedi: %d tıklama, kanalda %d", n, len(clicks))
 	}
 }
+
+// Evidence başka uygulamanın arkasında açıkken izleme seçiminden vazgeçilince penceresi geri gelir (gerçek kullanım,
+// GitArc, 2026-12-29: Durdur'dan sonra pencere kayboluyordu).
+func TestWatchCancelKeepsBackgroundWindow(t *testing.T) {
+	var active, before, during, after bool
+	onMainThread(func() { testWindow(true); active, before = windowVisible(), windowOnScreen() })
+	defer onMainThread(func() { testWindow(false) })
+	if active || !before {
+		t.Skipf("pencere arkada açılamadı (etkin=%v, açık=%v)", active, before)
+	}
+	giveBack := giveBackFunc(mainDispatch)
+	done := make(chan error, 1)
+	go func() { _, err := selectWatchTarget(mainDispatch); done <- err }()
+	waitFor(t, "seçim katmanı açıldı", func() (open bool) { onMainThread(func() { open, _ = selTracksMouse() }); return open })
+	onMainThread(func() { during = windowOnScreen(); cancelSelection() })
+	<-done
+	giveBack()
+	onMainThread(func() { after = windowOnScreen() })
+	if during || !after {
+		t.Fatalf("pencere seçim sürerken açık=%v, vazgeçince açık=%v; beklenen false, true", during, after)
+	}
+}
+
+// Vurgu çerçevesi öğenin dışındadır (içine çizilince küçük karttaki yazıyı örtüyordu); ekran kenarında ekranda kalır.
+func TestFrameAroundKeepsText(t *testing.T) {
+	screen := [4]float64{0, 0, 1440, 900}
+	for r, want := range map[[4]float64][4]float64{
+		{100, 100, 70, 8}: {98, 98, 74, 12},
+		{0, 0, 1440, 900}: screen,
+		{0, 200, 50, 20}:  {0, 198, 52, 24},
+	} {
+		if got := frameAround(r, screen, 2); got != want {
+			t.Errorf("%v çerçevesi %v, beklenen %v", r, got, want)
+		}
+	}
+}
