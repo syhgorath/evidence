@@ -192,7 +192,7 @@ func statusLoop(st *store.Store, dispatch func(func())) {
 }
 
 // quickCapture: kısayol/menü → bölge seçimi → pencere öne gelir, yeni bulgu formu görselle açılır.
-// İzin yoksa seçim başlatılmaz, pencere izin kartıyla açılır. İptalde (Esc) hiçbir şey olmaz.
+// İzin yoksa seçim başlatılmaz, pencere izin kartıyla açılır. İptalde (Esc) pencere eski haline döner.
 func quickCapture(srv *web.Server, front func(js string), dispatch func(func())) {
 	if screenPermission() == "denied" {
 		front("window.evidenceNeedPermission && evidenceNeedPermission()")
@@ -204,13 +204,10 @@ func quickCapture(srv *web.Server, front func(js string), dispatch func(func()))
 	// Seçimden önce: hangi uygulama öndeydi (bağlam için) ve pencere açık mıydı (sonra geri gizlenmek için).
 	app := onMain(dispatch, frontmostApp)
 	visible := onMain(dispatch, windowVisible)
+	giveBack := giveBackFunc(dispatch)
 	data, xr, err := captureWithXRay(dispatch)
 	if errors.Is(err, capture.ErrCancelled) {
-		if visible {
-			dispatch(restoreWindows)
-		} else {
-			dispatch(hideApp)
-		}
+		giveBack()
 		return
 	}
 	if err != nil {
@@ -219,6 +216,15 @@ func quickCapture(srv *web.Server, front func(js string), dispatch func(func()))
 	}
 	id := srv.AddPending(data, xr)
 	front(quickCaptureJS(id, map[string]any{"app": app, "returnAfter": !visible}))
+}
+
+// giveBackFunc: seçimden önce çağrılır; vazgeçilince pencereyi eski haline döndüren işi verir. Evidence arkada açıksa
+// (öndeki uygulama başka) penceresi yine geri gelir: seçim Evidence'ı etkinleştirmediği için öne geçmez.
+func giveBackFunc(dispatch func(func())) func() {
+	if onMain(dispatch, windowOnScreen) {
+		return func() { dispatch(restoreWindows) }
+	}
+	return func() { dispatch(hideApp) }
 }
 
 // quickCaptureJS: arayüzde bekleyen yakalamayla yeni bulgu formunu açan çağrı.

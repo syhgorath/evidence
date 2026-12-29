@@ -7,6 +7,7 @@ import (
 	"unsafe"
 
 	"evidence/internal/store"
+	"evidence/internal/web"
 )
 
 // Gizlenmiş pencere Dock'tan geri gelir (gerçek kullanım, 2026-12-29: uygulama öne geliyor, pencere çıkmıyordu).
@@ -64,4 +65,34 @@ func TestRecordingNamesPickedElement(t *testing.T) {
 		t.Fatalf("ilk satır seçilen öğe değil: %+v", x.Timeline)
 	}
 	onMainThread(func() { setWatchMenu("") })
+}
+
+// Evidence başka uygulamanın arkasında açıkken ⌃⌥E'den ya da adaptörün bölge seçiminden vazgeçilince penceresi geri gelir.
+func TestCaptureCancelKeepsBackgroundWindow(t *testing.T) {
+	if screenPermission() == "denied" {
+		t.Skip("ekran kaydı izni yok")
+	}
+	front := func(js string) { t.Errorf("vazgeçilince arayüz çağrıldı: %s", js) }
+	for name, flow := range map[string]func(){
+		"kısayol": func() { quickCapture(nil, front, mainDispatch) },
+		"adaptör": func() { ingestFlow(nil, web.IngestRequest{}, nil, mainDispatch, front) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			var active, before, during, after bool
+			onMainThread(func() { testWindow(true); active, before = windowVisible(), windowOnScreen() })
+			defer onMainThread(func() { testWindow(false) })
+			if active || !before {
+				t.Skipf("pencere arkada açılamadı (etkin=%v, açık=%v)", active, before)
+			}
+			done := make(chan struct{})
+			go func() { flow(); close(done) }()
+			waitFor(t, "bölge seçimi açıldı", selectionActive)
+			onMainThread(func() { during = windowOnScreen(); cancelSelection() })
+			<-done
+			onMainThread(func() { after = windowOnScreen() })
+			if during || !after {
+				t.Fatalf("pencere seçim sürerken açık=%v, vazgeçince açık=%v; beklenen false, true", during, after)
+			}
+		})
+	}
 }

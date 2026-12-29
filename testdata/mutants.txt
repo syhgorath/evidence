@@ -728,7 +728,7 @@ expect: --- FAIL: TestWatchSelectionTracksMouseInactive
 
 === vazgecince-pencere-kayboluyor
 bug: Evidence arkada açıkken izleme seçiminden vazgeçilince penceresi gizleniyordu (gerçek kullanım, GitArc, 2026-12-29)
-file: cmd/evidence/watch_flow.go
+file: cmd/evidence/ui.go
 goos: darwin
 run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestWatchCancelKeepsBackgroundWindow$' ./cmd/evidence
 expect: --- FAIL: TestWatchCancelKeepsBackgroundWindow
@@ -858,3 +858,25 @@ expect: --- FAIL: TestRecordingNamesPickedElement
 --- old
 	w.noteTarget()
 --- new
+
+=== hizli-kayit-vazgecince-pencere
+bug: Evidence arkada açıkken ⌃⌥E'den vazgeçilince penceresi gizleniyordu (2026-12-29)
+file: cmd/evidence/ui.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestCaptureCancelKeepsBackgroundWindow$' ./cmd/evidence
+expect: --- FAIL: TestCaptureCancelKeepsBackgroundWindow/kısayol
+--- old
+	giveBack := giveBackFunc(dispatch)
+--- new
+	giveBack := func() { dispatch(hideApp) }
+
+=== adaptor-vazgecince-pencere
+bug: Evidence arkada açıkken adaptörün bölge seçiminden vazgeçilince penceresi gizleniyordu (2026-12-29)
+file: cmd/evidence/ingest.go
+goos: darwin
+run: CGO_ENABLED=1 go test -count=1 -tags webview -run '^TestCaptureCancelKeepsBackgroundWindow$' ./cmd/evidence
+expect: --- FAIL: TestCaptureCancelKeepsBackgroundWindow/adaptör
+--- old
+	giveBack := giveBackFunc(dispatch)
+--- new
+	giveBack := func() { dispatch(hideApp) }

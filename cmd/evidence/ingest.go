@@ -38,15 +38,12 @@ func writeAPIInfo(root string, srv *web.Server) func() {
 // ingestFlow: adaptör isteğini işler (goroutine'de). Vazgeçilirse pencere eski haline döner.
 func ingestFlow(srv *web.Server, req web.IngestRequest, img []byte, dispatch func(func()), front func(string)) {
 	visible := onMain(dispatch, windowVisible)
+	giveBack := giveBackFunc(dispatch)
 	var outside *store.XRay
 	if req.Capture != "none" {
 		data, x, err := captureWithXRay(dispatch)
 		if errors.Is(err, capture.ErrCancelled) {
-			if visible {
-				dispatch(restoreWindows)
-			} else {
-				dispatch(hideApp)
-			}
+			giveBack()
 			return
 		}
 		if err != nil {
